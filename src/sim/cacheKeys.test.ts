@@ -169,6 +169,19 @@ describe('a cache that tracks keys', () => {
     expect(refilled).toBe(16);
   });
 
+  it('stays empty while it is down, even as answers to its old calls come back', () => {
+    const engine = runFor(design({ keys: 16 }), 15);
+    expect(engine.snapshot().nodes.c1!.cachedKeys).toBe(16);
+    engine.injectFailure('c1', 'restart', { downMs: 1000 });
+    let most = 0;
+    // Frame by frame through the second it is down.
+    for (let i = 0; i < 58; i++) {
+      engine.advance(1000 / 60);
+      most = Math.max(most, engine.snapshot().nodes.c1!.cachedKeys!);
+    }
+    expect(most).toBe(0);
+  });
+
   it('fills only from reads, and a write forgets its key', () => {
     // The database decides which calls are writes. Every one is here, so
     // nothing is ever filled and nothing is ever answered from a copy.

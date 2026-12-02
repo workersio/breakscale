@@ -462,7 +462,7 @@ const KIND_BLURB: Record<NodeKind, string> = {
   service:
     'The workhorse. How many it handles at once, divided by how long each takes, is the ceiling everything else queues behind.',
   cache:
-    'Answers hits without touching downstream. Each cache rolls its own hit chance, independently of the others, so stacking them multiplies misses rather than treating later caches as filters on earlier misses.',
+    'Answers hits without touching downstream. With a set hit rate, each cache rolls its own chance, so stacking them multiplies misses. Turn on remembering keys and a later cache only sees what the earlier one could not keep.',
   db: 'Works on a few requests at once. When they are all busy, the rest wait in line here.',
   queue:
     'A buffer. Depth is the whole story: it absorbs bursts up to the limit, then turns work away.',
@@ -476,7 +476,7 @@ const KIND_BLURB: Record<NodeKind, string> = {
     'Watches one node and adds capacity when it runs hot. New capacity takes warmup time to arrive, so load always leads it.',
   region:
     'Sends traffic to one region at a time. If that region dies, failover costs you a full outage window before the next one takes over.',
-  cdn: 'An edge cache in front of everything. At a 0.9 hit rate one CDN leaves a tenth of the traffic for the origin, and that chance is rolled independently of every other cache on the path. It is still the cheapest capacity you will ever add.',
+  cdn: 'An edge cache in front of everything. At a 0.9 hit rate one CDN leaves a tenth of the traffic for the origin, and with a set hit rate that chance is rolled independently of every other cache on the path. It is still the cheapest capacity you will ever add.',
   ratelimiter:
     'A token bucket. Refuses excess traffic instantly instead of queueing it, which is what stops a busy system turning into a dead one.',
   breaker:

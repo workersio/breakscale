@@ -99,17 +99,20 @@ describe('glossary wiring', () => {
   });
 
   it('states independent hit-rate rolls on the cache and CDN inspector copy', () => {
-    // Issue #31: the engine is a per-hop coin flip. The inspector blurbs
-    // and the hit-rate hint have to say so, or stacking caches reads as a
-    // hierarchy the numbers do not model.
+    // Issue #31: with a set hit rate the engine is a per-hop coin flip. The
+    // inspector blurbs and the hit-rate hint have to say so, or stacking
+    // caches reads as a hierarchy that model does not have.
     const inspector = Object.entries(SOURCES).find(([path]) =>
       path.endsWith('/Inspector.tsx'),
     )?.[1];
     expect(inspector, 'Inspector.tsx not in the glob').toBeTruthy();
     expect(inspector).toMatch(
-      /Each cache rolls its own hit chance, independently of the others/,
+      /With a set hit rate, each cache rolls its own chance, so stacking them multiplies misses/,
     );
-    expect(inspector).toMatch(/treating later caches as filters on earlier misses/);
+    // And it points at the model that does treat a later cache as a filter.
+    expect(inspector).toMatch(
+      /a later cache only sees what the earlier one could not keep/,
+    );
     expect(inspector).toMatch(/rolled independently of every other cache on the path/);
     expect(inspector).toMatch(/Each cache or CDN rolls this chance on its own/);
     expect(inspector).toMatch(

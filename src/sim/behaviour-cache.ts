@@ -53,6 +53,9 @@ export const KEYED_CACHE_HOOKS = {
   ): void => {
     const capacity = effectiveCacheKeys(state.config);
     if (capacity === 0) return;
+    // A cache that is down holds nothing, and an answer to a call it made
+    // before it went down is not let back in.
+    if (ctx.isCrashed(state.id)) return;
     // A store downstream may be the one that decides a request is a write,
     // so the answer, not the lookup, is where that is known for sure.
     if (child.isWrite) held(state).invalidate(child.key);
