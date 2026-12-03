@@ -66,6 +66,11 @@ export type Probe =
   | { readonly of: 'stale'; readonly node: string }
   /** A rate limiter's admissions a second: requests that spent a token. */
   | { readonly of: 'admitted'; readonly node: string }
+  /** Load shedder: admitted or shed a second, by priority. */
+  | {
+      readonly of: 'highAdmitted' | 'highShed' | 'lowAdmitted' | 'lowShed';
+      readonly node: string;
+    }
   /** Links a key-tracking cache holds right now. */
   | { readonly of: 'cachedKeys'; readonly node: string }
   /** Requests answered well across the whole system, a second. */
@@ -256,6 +261,14 @@ export function probeValue(
       return s.cachedKeys ?? null;
     case 'admitted':
       return s.admittedRate ?? null;
+    case 'highAdmitted':
+      return s.highAdmittedRate ?? null;
+    case 'highShed':
+      return s.highSheddedRate ?? null;
+    case 'lowAdmitted':
+      return s.lowAdmittedRate ?? null;
+    case 'lowShed':
+      return s.lowSheddedRate ?? null;
     case 'stale':
       return topology.nodes.some((n) => n.id === probe.node && n.kind === 'replica')
         ? s.staleReadRate
