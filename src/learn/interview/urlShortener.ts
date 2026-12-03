@@ -107,7 +107,7 @@ export const URL_SHORTENER: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'failing' }, label: 'clicks failing' },
         { probe: { of: 'goodput' }, label: 'answered a second' },
       ],
@@ -117,7 +117,7 @@ export const URL_SHORTENER: Question = {
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The {first} fills up first. It is {dbBusy} busy and can only finish {dbDone} clicks a second, so {failing} of clicks fail.',
+      why: 'The {first} fills up first. It is {dbBusy} full and can only finish {dbDone} clicks a second, so {failing} of clicks fail.',
       interviewers: {
         ask: 'What is your read to write ratio, and how did you get it?',
         hint: 'The sources assume anything from 10 reads per new link up to 1,000. Say which you assume and why.',
@@ -152,7 +152,7 @@ export const URL_SHORTENER: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'arriving', node: 'db' }, label: 'reaching the database' },
         { probe: { of: 'failing' }, label: 'clicks failing' },
       ],
@@ -228,7 +228,7 @@ export const URL_SHORTENER: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
         },
-        say: 'In this design every click goes through the cache, so while it was down up to {failPeak} of clicks failed. It came back empty and has refilled to {keys} links. A common design lets clicks fall back to the database, which then takes the rush.',
+        say: 'In this design every click goes through the cache, so while it was down up to {failPeak} of clicks failed. It came back empty and has refilled to {keys} links.',
       },
     },
     {
@@ -261,7 +261,7 @@ export const URL_SHORTENER: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'failing' }, label: 'clicks failing' },
         {
           probe: { of: 'stale', node: 'db' },
@@ -282,7 +282,7 @@ export const URL_SHORTENER: Question = {
         },
         stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
       },
-      why: 'The {copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} busy and {failing} of clicks fail. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
+      why: 'The {copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} full and {failing} of clicks fail. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
       interviewers: {
         ask: 'Where is the single point of failure now?',
         hint: 'The System Design Primer sends cache misses to read replicas and writes to a master that has a standby. Think about what happens to new links if the primary goes down.',
@@ -307,7 +307,7 @@ export const URL_SHORTENER: Question = {
             probe: { of: 'stale', node: 'db' },
             label: 'reads from a copy that was behind',
           },
-          { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+          { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         ],
         facts: {
           lag: {
@@ -340,7 +340,7 @@ export const URL_SHORTENER: Question = {
       figs: [
         { probe: { of: 'arriving', node: 'client' }, label: 'clicks arriving' },
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'failing' }, label: 'clicks failing' },
       ],
       facts: {
@@ -351,7 +351,7 @@ export const URL_SHORTENER: Question = {
         apiPeak: { probe: { of: 'busy', node: 'api' }, as: 'pct', peak: true },
         failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: 'At the peak, {peakLoad} clicks a second arrived, and the cache answered {hit} of them. At their busiest the database side was {dbPeak} busy, the cache {cachePeak} and the first API server {apiPeak}. The cache absorbing the hot link is why the load moved to the API servers. At the worst moment {failPeak} of clicks failed.',
+      why: 'At the peak, {peakLoad} clicks a second arrived, and the cache answered {hit} of them. At their busiest the database side was {dbPeak} full, the cache {cachePeak} and the first API server {apiPeak}. The cache absorbing the hot link is why the load moved to the API servers. At the worst moment {failPeak} of clicks failed.',
       interviewers: {
         ask: 'What breaks first at 10 times the traffic, and how would you scale just that?',
         hint: 'Hello Interview splits reading (opening a link) and writing (creating one) into separate services, so each can grow on its own.',
@@ -389,7 +389,7 @@ export const URL_SHORTENER: Question = {
         { probe: { of: 'arriving', node: 'limiter' }, label: 'creates asked for' },
         { probe: { of: 'admitted', node: 'limiter' }, label: 'let through' },
         { probe: { of: 'refused', node: 'limiter' }, label: 'turned away' },
-        { probe: { of: 'busy', node: 'links' }, label: 'write path busy' },
+        { probe: { of: 'busy', node: 'links' }, label: 'write path full' },
       ],
       facts: {
         asked: { probe: { of: 'arriving', node: 'limiter' }, as: 'rate' },
@@ -397,7 +397,7 @@ export const URL_SHORTENER: Question = {
         refused: { probe: { of: 'refused', node: 'limiter' }, as: 'rate' },
         linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
       },
-      why: 'Creators asked for {asked} new links a second. The limiter let {admitted} through and turned away {refused}, so the write path stayed {linksBusy} busy.',
+      why: 'Creators asked for {asked} new links a second. The limiter let {admitted} through and turned away {refused}, so the write path stayed {linksBusy} full.',
       interviewers: {
         ask: 'Do you limit per IP address, per user or per API key, and where does the limiter run?',
         hint: "ByteByteGo says to limit by IP address or other rules. Stripe's article limits each user. Pick one and say why.",
@@ -414,7 +414,7 @@ export const URL_SHORTENER: Question = {
         ],
         figs: [
           { probe: { of: 'admitted', node: 'limiter' }, label: 'let through' },
-          { probe: { of: 'busy', node: 'links' }, label: 'write path busy' },
+          { probe: { of: 'busy', node: 'links' }, label: 'write path full' },
           { probe: { of: 'served', node: 'links' }, label: 'new links finished' },
         ],
         facts: {
@@ -422,7 +422,7 @@ export const URL_SHORTENER: Question = {
           linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
           linksDone: { probe: { of: 'served', node: 'links' }, as: 'rate' },
         },
-        say: 'With no limit, {admitted} creates a second reached the write path. The write path was {linksBusy} busy and could finish only {linksDone} a second, so the rest waited or failed.',
+        say: 'With no limit, {admitted} creates a second reached the write path. The write path was {linksBusy} full and could finish only {linksDone} a second, so the rest waited or failed.',
       },
     },
     {
@@ -442,9 +442,9 @@ export const URL_SHORTENER: Question = {
       ],
       figs: [
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'refused', node: 'limiter' }, label: 'creates turned away' },
-        { probe: { of: 'busy', node: 'links' }, label: 'write path busy' },
+        { probe: { of: 'busy', node: 'links' }, label: 'write path full' },
       ],
       facts: {
         hit: { probe: { of: 'hits', node: 'cache' }, as: 'pct' },
@@ -452,7 +452,7 @@ export const URL_SHORTENER: Question = {
         refused: { probe: { of: 'refused', node: 'limiter' }, as: 'rate' },
         linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
       },
-      why: 'Final numbers: the cache answers {hit} of clicks and the database side is {dbBusy} busy. The rate limiter turns away {refused} creates a second, and the write path is {linksBusy} busy.',
+      why: 'Final numbers: the cache answers {hit} of clicks and the database side is {dbBusy} full. The rate limiter turns away {refused} creates a second, and the write path is {linksBusy} full.',
       wrapUp: {
         cannotShow: [
           {

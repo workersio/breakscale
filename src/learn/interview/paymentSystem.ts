@@ -4,6 +4,7 @@ import {
   LONG_DEADLINE_MS,
   TRIES,
   startDesign,
+  withDurableLedger,
   withLedger,
   withSlowProvider,
 } from './paymentSystem.designs';
@@ -177,10 +178,9 @@ export const PAYMENT_SYSTEM: Question = {
         { probe: { of: 'goodput' }, label: 'payments finished a second' },
       ],
       facts: {
-        p99: { probe: { of: 'p99' }, as: 'ms' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'With a deadline, 99 in 100 checkouts finished within {p99} instead of waiting on, but {failing} of them failed.',
+      why: 'With a deadline, checkout stopped waiting and {failing} of checkouts failed. That is more than the share who gave up when checkout waited on the provider, as the step before showed.',
       interviewers: {
         ask: 'How do you pick the timeout?',
         hint: "Above the provider's normal slow times, below what a customer will wait.",
@@ -426,6 +426,38 @@ export const PAYMENT_SYSTEM: Question = {
         },
         say: 'Lost entries fell to {lost}. A ledger that is on disk before it says "saved" had nothing to lose in this restart.',
       },
+    },
+    {
+      id: 'what-you-built',
+      name: 'What you built',
+      banner:
+        'Customers go to checkout, which waits a short time for the provider, tries again with a key so a repeat is never charged twice, and writes every payment to a ledger on disk before it says saved. The ledger restarts while it runs. Give it a few seconds.',
+      setup: withDurableLedger,
+      watch: [
+        {
+          when: [
+            { probe: { of: 'fault', node: 'ledger', kind: 'restart' }, atLeast: 1 },
+          ],
+        },
+        {
+          when: [
+            { probe: { of: 'fault', node: 'ledger', kind: 'restart' }, below: 1 },
+            { probe: { of: 'goodput' }, atLeast: 60 },
+          ],
+          holdMs: 3000,
+        },
+      ],
+      figs: [
+        { probe: { of: 'goodput' }, label: 'payments finished a second' },
+        { probe: { of: 'failing' }, label: 'checkouts failing' },
+        { probe: { of: 'doubleCharges' }, label: 'recent payments charged twice' },
+      ],
+      facts: {
+        goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
+        failing: { probe: { of: 'failing' }, as: 'pct' },
+        doubleCharges: { probe: { of: 'doubleCharges' }, as: 'count' },
+      },
+      why: "Final numbers: {goodputRps} payments a second finish, {failing} of checkouts fail and {doubleCharges} recent payments were charged twice. The ledger writes to disk before it says saved, so its restart lost no confirmed payment, as the run's own check confirms.",
       wrapUp: {
         cannotShow: [
           {

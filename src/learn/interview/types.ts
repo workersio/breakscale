@@ -18,8 +18,18 @@ export type FactFormat = 'pct' | 'rate' | 'ms' | 'count';
 
 /** One number (or name) a sentence reads from the run. */
 export type Fact =
-  /** A reading, written as `as`. `peak` keeps the highest value seen while watching. */
-  | { readonly probe: Probe; readonly as: FactFormat; readonly peak?: boolean }
+  /**
+   * A reading, written as `as`. `peak` keeps the highest value seen while
+   * watching. `before` keeps the highest value seen while the student read,
+   * before the button, so a sentence can set the state they guessed about
+   * beside the new one.
+   */
+  | {
+      readonly probe: Probe;
+      readonly as: FactFormat;
+      readonly peak?: boolean;
+      readonly before?: boolean;
+    }
   /** The part the engine says is holding the system back, by name. */
   | { readonly first: true };
 

@@ -52,8 +52,11 @@ function drive(
   const step = Q.steps[i]!;
   let topology = opts.from?.topology ?? designAt(Q, i);
   let engine = new Engine(topology, seed);
-  runFor(engine, THINK_MS);
   let s = enter(Q, i);
+  for (let at = 0; at < THINK_MS; at += 100) {
+    runFor(engine, 100);
+    s = advanceSession(s, step, topology, engine.snapshot());
+  }
   if (s.phase === 'predict') s = choose(s, step.predict!.answer);
   if (step.act) {
     const c = step.act.change;
@@ -225,25 +228,36 @@ describe('every step holds its lesson, at several seeds', () => {
     }
   });
 
-  it('6: a feed cache that remembers real feeds answers most reads', () => {
+  it('6: a restarted feed cache hands its work to the posts database, and the step runs the restart', () => {
     for (const seed of SEEDS) {
       const r = drive(5, seed);
+      const p = r.session.peaks;
       const c = node(r.snap, 'feed-cache');
       expect(c.hitRate).toBeGreaterThanOrEqual(0.85);
       expect(c.cachedKeys ?? 0).toBeGreaterThan(10);
+      // Settled again: the database is back below where the restart pushed it.
       expect(node(r.snap, 'posts').utilization).toBeLessThan(0.6);
+      expect(p.dbPeak).toBeGreaterThan(node(r.snap, 'posts').utilization * 2);
+      expect(p.dbPeak).toBeGreaterThan(0.4);
+      // Nothing else suffers first: the fan-out workers stay well under the database.
+      expect(node(r.snap, 'fan-workers').utilization).toBeLessThan(p.dbPeak);
+      expect(r.session.why).toMatch(/^The feed cache held up to \d+ remembered feeds/);
       logAt1(seed, '6', r.session.why);
     }
   });
 
-  it('6 what-if: a restarted feed cache hands its work to the posts database', () => {
+  it('6 what-if: a cache that holds only a few feeds sends most reads to the database', () => {
     for (const seed of SEEDS) {
       const calm = drive(5, seed);
       const r = drive(5, seed, { whatIf: true });
-      const p = r.session.peaks;
-      expect(p.dbPeak).toBeGreaterThan(calm.snap.nodes.posts!.utilization * 2);
-      expect(p.dbPeak).toBeGreaterThan(0.4);
-      expect(node(r.snap, 'feed-cache').hitRate).toBeGreaterThanOrEqual(0.85);
+      expect(node(r.snap, 'feed-cache').hitRate).toBeLessThan(0.7);
+      expect(node(r.snap, 'feed-cache').hitRate).toBeLessThan(
+        node(calm.snap, 'feed-cache').hitRate,
+      );
+      expect(node(r.snap, 'posts').utilization).toBeGreaterThan(
+        node(calm.snap, 'posts').utilization,
+      );
+      expect(r.session.said).toMatch(/^With room for only 6 feeds/);
       logAt1(seed, '6 what-if', r.session.said);
     }
   });

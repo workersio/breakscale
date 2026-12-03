@@ -51,8 +51,11 @@ function drive(
   const step = Q.steps[i]!;
   let topology = opts.from?.topology ?? designAt(Q, i);
   let engine = new Engine(topology, seed);
-  runFor(engine, THINK_MS);
   let s = enter(Q, i);
+  for (let at = 0; at < THINK_MS; at += 100) {
+    runFor(engine, 100);
+    s = advanceSession(s, step, topology, engine.snapshot());
+  }
   if (s.phase === 'predict') s = choose(s, step.predict!.answer);
   if (step.act) {
     const c = step.act.change;
@@ -191,17 +194,17 @@ describe('every step holds its lesson, at several seeds', () => {
 
   it('c: a clumpy client under the limit is cut off by a small bucket, not by a big one', () => {
     for (const seed of SEEDS) {
-      const small = opened(2, seed);
-      const smallRefused = mean(small.engine, small.topology, 8000, (s) =>
-        read(small.topology, s, { of: 'refused', node: 'limiter' }),
+      const big = opened(2, seed);
+      const bigRefused = mean(big.engine, big.topology, 8000, (s) =>
+        read(big.topology, s, { of: 'refused', node: 'limiter' }),
       );
-      const smallP99 = mean(small.engine, small.topology, 8000, (s) => s.system.p99);
-      const smallAsked = mean(small.engine, small.topology, 8000, (s) =>
-        read(small.topology, s, { of: 'arriving', node: 'limiter' }),
+      const bigP99 = mean(big.engine, big.topology, 8000, (s) => s.system.p99);
+      const bigAsked = mean(big.engine, big.topology, 8000, (s) =>
+        read(big.topology, s, { of: 'arriving', node: 'limiter' }),
       );
-      // The average is under the limit, so the cuts are the bucket's doing.
-      expect(smallAsked).toBeLessThan(LIMIT);
-      expect(smallRefused).toBeGreaterThan(smallAsked * 0.3);
+      // The average is under the limit, so any cuts would be the bucket's doing.
+      expect(bigAsked).toBeLessThan(LIMIT);
+      expect(bigRefused).toBeLessThan(bigAsked * 0.05);
 
       const r = drive(2, seed);
       const refused = mean(r.engine, r.topology, 8000, (s) =>
@@ -212,30 +215,18 @@ describe('every step holds its lesson, at several seeds', () => {
       );
       const p99 = mean(r.engine, r.topology, 8000, (s) => s.system.p99);
       expect(asked).toBeLessThan(LIMIT);
-      expect(refused).toBeLessThan(asked * 0.05);
-      expect(refused).toBeLessThan(smallRefused * 0.1);
-      // The cost named in the copy: let through whole, clumps hit the server at once.
-      expect(p99).toBeGreaterThan(smallP99);
-      expect(r.session.why).toMatch(/^With room for 80 tokens, the limiter let/);
+      expect(refused).toBeGreaterThan(asked * 0.3);
+      expect(refused).toBeGreaterThan(bigRefused * 10);
+      // The cost named in the what-if: let through whole, clumps hit the server at once.
+      expect(bigP99).toBeGreaterThan(p99);
+      expect(r.session.why).toMatch(/^With room for only 3 tokens, /);
       if (seed === 1) {
         console.log('[c seed 1]', r.tookMs, 'ms', r.session.why);
-        console.log(
-          '  small: refused',
-          smallRefused.toFixed(0),
-          'of',
-          smallAsked.toFixed(0),
-          'p99',
-          smallP99.toFixed(0),
-          '| big: refused',
-          refused.toFixed(1),
-          'p99',
-          p99.toFixed(0),
-        );
       }
     }
   });
 
-  it('c what-if: shrinking the bucket again turns away most of the clumps', () => {
+  it('c what-if: a big bucket again lets the clumps in whole', () => {
     for (const seed of SEEDS) {
       const r = drive(2, seed, { whatIf: true });
       const refused = mean(r.engine, r.topology, 6000, (s) =>
@@ -245,8 +236,8 @@ describe('every step holds its lesson, at several seeds', () => {
         read(r.topology, s, { of: 'arriving', node: 'limiter' }),
       );
       expect(asked).toBeLessThan(LIMIT);
-      expect(refused).toBeGreaterThan(asked * 0.3);
-      expect(r.session.said).toMatch(/^With room for only 3 tokens,/);
+      expect(refused).toBeLessThan(asked * 0.05);
+      expect(r.session.said).toMatch(/^With room for 80 tokens, the limiter let/);
       if (seed === 1) console.log('[c what-if seed 1]', r.tookMs, 'ms', r.session.said);
     }
   });

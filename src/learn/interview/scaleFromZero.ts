@@ -113,8 +113,8 @@ export const SCALE_FROM_ZERO: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'web' }, label: 'web server busy' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'web' }, label: 'web server full' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'failing' }, label: 'visits failing' },
         { probe: { of: 'goodput' }, label: 'answered a second' },
       ],
@@ -126,7 +126,7 @@ export const SCALE_FROM_ZERO: Question = {
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
         offeredRps: { probe: { of: 'load' }, as: 'rate' },
       },
-      why: 'The {first} filled up first. It was {webBusy} busy while the database was only {dbBusy} busy, and {failing} of visits failed. Only {goodputRps} of {offeredRps} visits a second were answered.',
+      why: 'The {first} filled up first. It was {webBusy} full while the database was only {dbBusy} full, and {failing} of visits failed. Only {goodputRps} of {offeredRps} visits a second were answered.',
       interviewers: {
         ask: 'Scale up or scale out, and why?',
         hint: 'ByteByteGo and the Primer both say a bigger machine is simple but has a ceiling, costs a lot and leaves one machine that can fail. Adding more machines is what large systems end up doing.',
@@ -145,15 +145,15 @@ export const SCALE_FROM_ZERO: Question = {
           },
         ],
         figs: [
-          { probe: { of: 'busy', node: 'web' }, label: 'web server busy' },
-          { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+          { probe: { of: 'busy', node: 'web' }, label: 'web server full' },
+          { probe: { of: 'busy', node: 'db' }, label: 'database full' },
           { probe: { of: 'failing' }, label: 'visits failing' },
         ],
         facts: {
           dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'With a bigger web server the database became the limit: it was {dbBusy} busy and {failing} of visits still failed. The sources call a bigger machine vertical scaling.',
+        say: 'With a bigger web server the database became the limit: it was {dbBusy} full and {failing} of visits still failed. The sources call a bigger machine vertical scaling.',
       },
     },
     {
@@ -185,7 +185,7 @@ export const SCALE_FROM_ZERO: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'arriving', node: 'db' }, label: 'reaching the database' },
         { probe: { of: 'failing' }, label: 'visits failing' },
       ],
@@ -194,7 +194,7 @@ export const SCALE_FROM_ZERO: Question = {
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
         dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
       },
-      why: 'With three web servers, {dbArr} requests a second reached the database and it finished only {dbDone}. It was {dbBusy} busy. More web servers sent it more work, not more capacity.',
+      why: 'With three web servers, {dbArr} requests a second reached the database and it finished only {dbDone}. It was {dbBusy} full. More web servers sent it more work, not more capacity.',
       interviewers: {
         ask: 'What does stateless mean, and where do sessions go?',
         hint: 'ByteByteGo moves session data out of the servers into a shared store, such as a database or Redis, so any copy can serve any visitor. Servers that keep sessions need sticky sessions, which make adding and removing servers harder. The simulator does not model sessions.',
@@ -226,7 +226,7 @@ export const SCALE_FROM_ZERO: Question = {
       figs: [
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
         { probe: { of: 'arriving', node: 'db' }, label: 'reaching the database' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'failing' }, label: 'visits failing' },
       ],
       facts: {
@@ -235,7 +235,7 @@ export const SCALE_FROM_ZERO: Question = {
         cacheArr: { probe: { of: 'arriving', node: 'cache' }, as: 'rate' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The cache answered {hit} of requests, so the database saw {dbArr} a second instead of {cacheArr}, and only {failing} of visits failed.',
+      why: 'The cache answered {hit} of requests, so the database saw {dbArr} a second instead of {cacheArr}, and {failing} of visits failed.',
       interviewers: {
         ask: 'How long do you keep an answer, and what do you drop when the cache is full?',
         hint: "ByteByteGo's example expires entries after an hour and says a short expiry reloads the database too often while a long one serves stale data. Hello Interview describes dropping the least recently used entry.",
@@ -264,7 +264,7 @@ export const SCALE_FROM_ZERO: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
         },
-        say: 'While it was down {failPeak} of visits failed, because every visit goes through it here. It came back empty and refilled to {keys} items. A common design lets visits fall back to the database.',
+        say: 'While it was down {failPeak} of visits failed, because every visit goes through it here. It came back empty and refilled to {keys} items.',
       },
     },
     {
@@ -297,7 +297,7 @@ export const SCALE_FROM_ZERO: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         { probe: { of: 'failing' }, label: 'visits failing' },
         {
           probe: { of: 'stale', node: 'db' },
@@ -317,7 +317,7 @@ export const SCALE_FROM_ZERO: Question = {
         },
         stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
       },
-      why: '{copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} busy. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
+      why: '{copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} full. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
       interviewers: {
         ask: 'What happens when the primary fails?',
         hint: 'ByteByteGo says promoting a copy is hard because it may hold older data. The Primer lists lost writes if the primary dies before copying, and growing lag as copies multiply.',
@@ -342,7 +342,7 @@ export const SCALE_FROM_ZERO: Question = {
             probe: { of: 'stale', node: 'db' },
             label: 'reads from a copy that was behind',
           },
-          { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+          { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         ],
         facts: {
           lag: {
@@ -385,7 +385,7 @@ export const SCALE_FROM_ZERO: Question = {
       figs: [
         { probe: { of: 'arriving', node: 'uploads' }, label: 'uploads arriving' },
         { probe: { of: 'waiting', node: 'line' }, label: 'jobs waiting in the line' },
-        { probe: { of: 'busy', node: 'workers' }, label: 'workers busy' },
+        { probe: { of: 'busy', node: 'workers' }, label: 'workers full' },
         { probe: { of: 'failing' }, label: 'uploads failing' },
       ],
       facts: {
@@ -393,7 +393,7 @@ export const SCALE_FROM_ZERO: Question = {
         waitPeak: { probe: { of: 'waiting', node: 'line' }, as: 'count', peak: true },
         workerBusy: { probe: { of: 'busy', node: 'workers' }, as: 'pct', peak: true },
       },
-      why: 'With the queue, {failPeak} of uploads failed at worst, against the burst. The line peaked at {waitPeak} jobs and the workers were {workerBusy} busy as they drained it.',
+      why: 'Each burst failed most uploads when the resizer was asked directly, and with the queue {failPeak} failed at worst. The line peaked at {waitPeak} jobs and the workers were {workerBusy} full as they drained it.',
       interviewers: {
         ask: 'What if a job is delivered twice, or the queue fills?',
         hint: 'The Primer says to cap the queue and answer with an "unavailable, try later" response when it is full, and to have clients retry with growing waits. The engine can inject duplicate delivery, but this lesson does not use it.',
@@ -408,6 +408,11 @@ export const SCALE_FROM_ZERO: Question = {
             when: [
               { probe: { of: 'fault', node: 'workers', kind: 'pause' }, atLeast: 1 },
               { probe: { of: 'waiting', node: 'line' }, atLeast: 30 },
+            ],
+          },
+          {
+            when: [
+              { probe: { of: 'fault', node: 'workers', kind: 'pause' }, below: 1 },
             ],
           },
         ],
@@ -460,10 +465,11 @@ export const SCALE_FROM_ZERO: Question = {
       ],
       facts: {
         after: { probe: { of: 'served', node: 'store' }, as: 'rate' },
+        before: { probe: { of: 'served', node: 'store' }, as: 'rate', before: true },
         failing: { probe: { of: 'failing' }, as: 'pct' },
         avgBusy: { probe: { of: 'shardAverage', node: 'store' }, as: 'pct' },
       },
-      why: 'Four shards finished {after} writes a second and only {failing} failed. The shards averaged {avgBusy} busy.',
+      why: 'The one store finished at most {before} writes a second. Four shards finished {after} writes a second, and {failing} of writes failed. The shards averaged {avgBusy} full.',
       interviewers: {
         ask: 'How do you pick the shard key, and what is the hot spot problem?',
         hint: 'ByteByteGo describes user_id % 4, the "celebrity" problem where one key overloads a shard, and the pain of joins and moving data when you add shards. It treats sharding as the last step, after everything else.',
@@ -494,7 +500,7 @@ export const SCALE_FROM_ZERO: Question = {
           avgBusy: { probe: { of: 'shardAverage', node: 'store' }, as: 'pct' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'One shard ran {maxBusy} busy while the average was {avgBusy}, and {failing} of writes failed. Adding more shards does not help, because one key still lives on one shard.',
+        say: 'One shard ran {maxBusy} full while the average was {avgBusy}, and {failing} of writes failed. Adding more shards does not help, because one key still lives on one shard.',
       },
     },
     {
@@ -515,7 +521,7 @@ export const SCALE_FROM_ZERO: Question = {
       ],
       figs: [
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
         {
           probe: { of: 'shardAverage', node: 'store' },
           label: 'shards busy on average',
@@ -529,7 +535,7 @@ export const SCALE_FROM_ZERO: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
       },
-      why: 'Final numbers: the cache answers {hit} of reads and the database side is {dbBusy} busy. The shards average {avgBusy} busy. {goodputRps} requests a second are answered and {failing} fail.',
+      why: 'Final numbers: the cache answers {hit} of reads and the database side is {dbBusy} full. The shards average {avgBusy} full. {goodputRps} requests a second are answered and {failing} fail.',
       wrapUp: {
         cannotShow: [
           {

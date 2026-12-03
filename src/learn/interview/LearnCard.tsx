@@ -251,7 +251,9 @@ export function LearnCard({
           </div>
         ) : null}
 
-        {lastStep && phase === 'why' && step.wrapUp ? (
+        {lastStep &&
+        (phase === 'why' || phase === 'ask' || phase === 'asked') &&
+        step.wrapUp ? (
           <>
             <div className="learn-block">
               <h3 className="learn-more-title">
@@ -278,7 +280,7 @@ export function LearnCard({
           </>
         ) : null}
 
-        {lastStep && phase === 'why' ? (
+        {lastStep && revealed ? (
           <div className="learn-more">
             <p className="learn-more-title">More questions</p>
             <div className="learn-more-actions">

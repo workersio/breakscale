@@ -53,8 +53,11 @@ function drive(
   const step = Q.steps[i]!;
   let topology = designAt(Q, i);
   let engine = new Engine(topology, seed);
-  runFor(engine, opts.thinkMs ?? THINK_MS);
   let s = enter(Q, i);
+  for (let at = 0; at < (opts.thinkMs ?? THINK_MS); at += 100) {
+    runFor(engine, 100);
+    s = advanceSession(s, step, topology, engine.snapshot());
+  }
   if (s.phase === 'predict') s = choose(s, step.predict!.answer);
   if (step.act) {
     const c = step.act.change;

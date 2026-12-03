@@ -29,12 +29,12 @@ const HELLO_NOTIFY: Ref = {
   href: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/notification-system',
 };
 const COURSE_NOTES: Ref = {
-  text: 'Course notes: one queue per channel',
+  text: 'KodeKloud notes: one queue per channel',
   href: 'https://notes.kodekloud.com/docs/System-Design-for-Interview-Prep/Fan-Out-One-Event-Many-Readers/Notification-System-One-Queue-Per-Channel/page',
 };
 const AWS_RETRIES: Ref = {
   text: "AWS Builders' Library: Timeouts, retries and backoff with jitter",
-  href: 'https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter',
+  href: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/',
 };
 const STRIPE_IDEM: Ref = {
   text: 'Stripe: Idempotency',
@@ -68,7 +68,7 @@ export const NOTIFICATION_SYSTEM: Question = {
         'Never drop a notification the system has accepted.',
         'A high-priority message still arrives within 5 seconds while a campaign is being sent.',
         'The system delivers at least once, so it has to stop duplicates itself.',
-        'The course notes we read also pick at-least-once, because they treat a duplicate as a smaller failure than a lost notification. The two sources agree on the choice. How you stop the duplicates is step five.',
+        'The KodeKloud course notes, linked at the end, also pick at-least-once, because they treat a duplicate as a smaller failure than a lost notification. The two sources agree on the choice. How you stop the duplicates is step five.',
         "Hello Interview's page is partly paywalled, so this path only relies on the parts anyone can read.",
       ],
     },
@@ -80,12 +80,12 @@ export const NOTIFICATION_SYSTEM: Question = {
       },
       {
         by: 'Hello Interview assumes',
-        say: 'A 9am campaign sends 1 million notifications within 5 minutes, which is over 3,000 a second (1,000,000 / 300).',
+        say: 'a 9am campaign sends 1 million notifications within 5 minutes, which is over 3,000 a second (1,000,000 / 300).',
         ref: { text: 'Hello Interview', href: HELLO_NOTIFY.href },
       },
       {
         by: 'Hello Interview assumes',
-        say: 'The design is sized for 5,000 a second, about 50 times the steady rate, because the spike drives the design, not the average.',
+        say: 'the design is sized for 5,000 a second, about 50 times the steady rate, because the spike drives the design, not the average.',
         ref: { text: 'Hello Interview', href: HELLO_NOTIFY.href },
       },
     ],
@@ -126,8 +126,8 @@ export const NOTIFICATION_SYSTEM: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'notify' }, label: 'notify service busy' },
-        { probe: { of: 'busy', node: 'provider' }, label: 'provider busy' },
+        { probe: { of: 'busy', node: 'notify' }, label: 'notify service full' },
+        { probe: { of: 'busy', node: 'provider' }, label: 'provider full' },
         { probe: { of: 'failing' }, label: 'requests failing' },
         { probe: { of: 'goodput' }, label: 'answered a second' },
       ],
@@ -136,10 +136,10 @@ export const NOTIFICATION_SYSTEM: Question = {
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
         offeredRps: { probe: { of: 'load' }, as: 'rate' },
       },
-      why: 'Our service does only a few milliseconds of work itself, yet it is {svcBusy} busy, because every call holds a slot while it waits for the provider. For now all {goodputRps} of the {offeredRps} requests a second are answered. The provider sets the pace, and that is the danger.',
+      why: 'Our service does only a few milliseconds of work itself, yet it is {svcBusy} full, because every call holds a slot while it waits for the provider. For now {goodputRps} of the {offeredRps} requests a second are answered. The provider sets the pace, and that is the danger.',
       interviewers: {
         ask: 'Why not just call the provider in the request?',
-        hint: 'A provider is slow and sometimes down, so a direct call lets its problems reach every sender. The course notes and Hello Interview both put a queue in between.',
+        hint: 'A provider is slow and sometimes down, so a direct call lets its problems reach every sender. The KodeKloud notes and Hello Interview both put a queue in between.',
       },
       whatIf: {
         label: 'What if the provider slows down?',
@@ -191,17 +191,17 @@ export const NOTIFICATION_SYSTEM: Question = {
         { probe: { of: 'waiting', node: 'queue' }, label: 'messages waiting in line' },
         { probe: { of: 'failing' }, label: 'requests failing' },
         { probe: { of: 'p99' }, label: 'slowest requests' },
-        { probe: { of: 'busy', node: 'provider' }, label: 'provider busy' },
+        { probe: { of: 'busy', node: 'provider' }, label: 'provider full' },
       ],
       facts: {
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
         queuePeak: { probe: { of: 'waiting', node: 'queue' }, as: 'count', peak: true },
         providerBusy: { probe: { of: 'busy', node: 'provider' }, as: 'pct' },
       },
-      why: 'With the queue, senders still got {goodputRps} answers a second while the provider, {providerBusy} busy, worked through the line at its own pace. The line peaked at {queuePeak} waiting messages. It cannot grow forever: a full line has to turn work away.',
+      why: 'With the queue, senders still got {goodputRps} answers a second while the provider, {providerBusy} full, worked through the line at its own pace. The line peaked at {queuePeak} waiting messages. It cannot grow forever: a full line has to turn work away.',
       interviewers: {
         ask: 'What if the line fills up?',
-        hint: 'A full queue must turn work away or shed it, so size it and watch its depth. The course notes watch queue length and time in line to decide when to add workers.',
+        hint: 'A full queue must turn work away or shed it, so size it and watch its depth. The KodeKloud notes watch queue length and time in line to decide when to add workers.',
       },
       whatIf: {
         label: 'What if the provider slows down again?',
@@ -273,11 +273,16 @@ export const NOTIFICATION_SYSTEM: Question = {
           peak: true,
         },
         pushServed: { probe: { of: 'served', node: 'prov-push' }, as: 'rate' },
+        sharedWaiting: {
+          probe: { of: 'waiting', node: 'queue' },
+          as: 'count',
+          before: true,
+        },
       },
-      why: 'With a line each, the push line never held more than {pushWaiting} waiting while the email line grew to {emailWaiting}. Push kept delivering {pushServed} a second, and only email waits.',
+      why: 'With one shared line, up to {sharedWaiting} messages of every channel were waiting, push ones among them. With a line each, the push line never held more than {pushWaiting} waiting while the email line grew to {emailWaiting}. Push delivered {pushServed} a second, and only email waits.',
       interviewers: {
         ask: 'Why a queue per channel, not one for everything?',
-        hint: "Head-of-line blocking: one slow message at the front of a shared line holds up everything behind it. Channels also scale and fail on their own. This is the course notes' reasoning. We could not check it in a first-party engineering post, so treat it as a common design, not a rule.",
+        hint: "Head-of-line blocking: one slow message at the front of a shared line holds up everything behind it. Channels also scale and fail on their own. This is the KodeKloud notes' reasoning. We could not check it in a first-party engineering post, so treat it as a common design, not a rule.",
       },
       whatIf: {
         label: 'What if the email provider gets even slower?',
@@ -349,8 +354,9 @@ export const NOTIFICATION_SYSTEM: Question = {
         },
         delivered: { probe: { of: 'delivered', node: 'retryq' }, as: 'rate' },
         deadLetters: { probe: { of: 'deadLetters', node: 'retryq' }, as: 'count' },
+        deadShare: { probe: { of: 'deadShare', node: 'retryq' }, as: 'pct' },
       },
-      why: 'At its busiest, {redeliveryRate} failed tries a second were sent again, and {delivered} a second got through. The dead letter shelf holds {deadLetters} so far, counted instead of lost.',
+      why: 'At its busiest, {redeliveryRate} failed tries a second were sent again, and {delivered} a second got through. So far {deadLetters} messages ran out of tries and sit on the dead letter shelf, counted instead of lost. That is {deadShare} of the messages the retry line has finished with.',
       interviewers: {
         ask: 'How do you retry safely?',
         hint: "Cap the attempts, wait longer each time, add randomness (jitter) so clients do not retry in step, retry at one layer only, and only retry operations that are safe to repeat. The AWS Builders' Library gives an example: 3 retries at each of 5 layers means up to 243 times the load on the bottom layer (3 to the 5th).",
@@ -446,7 +452,7 @@ export const NOTIFICATION_SYSTEM: Question = {
       why: 'The sender still tried again at up to {redeliveryRate} a second, because late answers look like failures. But with IDs on, the provider answered each repeat from its first answer, and the count of messages sent twice stayed at {sentTwice}.',
       interviewers: {
         ask: 'Where do you check for duplicates?',
-        hint: "Use a stable notification ID as the key. Stripe describes a repeat key returning the first result instead of redoing the work. The course notes check in a shared store just before the provider call. Stripe's write-up is about payments, so we borrow the idea, not the details.",
+        hint: "Use a stable notification ID as the key. Stripe describes a repeat key returning the first result instead of redoing the work. The KodeKloud notes check in a shared store just before the provider call. Stripe's write-up is about payments, so we borrow the idea, not the details.",
       },
       whatIf: {
         label: 'What if the provider forgets the IDs?',
@@ -540,7 +546,7 @@ export const NOTIFICATION_SYSTEM: Question = {
           peak: true,
         },
       },
-      why: 'At the peak, {offeredRps} messages a second arrived. Urgent traffic kept {highKept} a second, with {highRefused} turned away, while {lowRefused} a second of low priority were turned away. The push line peaked at {queuePeak}.',
+      why: "At the peak, {offeredRps} messages a second arrived. Urgent traffic kept {highKept} a second, with {highRefused} turned away, while {lowRefused} a second of low priority were turned away. The push line peaked at {queuePeak}. The top bar's Failing counts the messages turned away on purpose.",
       interviewers: {
         ask: 'How do you stop sending too many notifications to one person?',
         hint: "LinkedIn's write-up has one central gateway decide whether, when and on which channel each notification goes. It rate-limits upstream senders and batches, delays and drops duplicate or expired items. Hello Interview marks frequency capping out of scope. The simulator's limiter is global, not per user.",
@@ -670,7 +676,7 @@ export const NOTIFICATION_SYSTEM: Question = {
           },
           {
             ref: COURSE_NOTES,
-            note: 'Commercial course notes, so a secondary source. Read it for head-of-line blocking, backoff, the dead letter queue and checking for duplicates by notification ID.',
+            note: 'Commercial KodeKloud course notes, so a secondary source. Read it for head-of-line blocking, backoff, the dead letter queue and checking for duplicates by notification ID.',
           },
           {
             ref: AWS_RETRIES,

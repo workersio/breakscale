@@ -53,8 +53,11 @@ function drive(
   const step = Q.steps[i]!;
   let topology = opts.from?.topology ?? designAt(Q, i);
   let engine = new Engine(topology, seed);
-  runFor(engine, THINK_MS);
   let s = enter(Q, i);
+  for (let at = 0; at < THINK_MS; at += 100) {
+    runFor(engine, 100);
+    s = advanceSession(s, step, topology, engine.snapshot());
+  }
   if (s.phase === 'predict') s = choose(s, step.predict!.answer);
   if (step.act) {
     const c = step.act.change;
@@ -194,8 +197,10 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'prov-sms').throughput).toBeGreaterThan(25);
       expect(node(r.snap, 'q-sms').queued).toBeLessThan(10);
       expect(r.session.why).toMatch(
-        /^With a line each, the push line never held more than \d+ waiting/,
+        /^With one shared line, up to \d+ messages of every channel were waiting, push ones among them\. With a line each, the push line never held more than \d+ waiting/,
       );
+      // The "before" figures in the sentence are the shared line's own, read at the press.
+      expect(r.session.peaks.sharedWaiting).toBeGreaterThan(100);
       const w = drive(2, seed, { whatIf: true });
       expect(w.session.peaks.emailWaiting).toBeGreaterThanOrEqual(450);
       expect(node(w.snap, 'prov-push').throughput).toBeGreaterThan(85);
@@ -214,6 +219,8 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(val(r, { of: 'deadLetters', node: 'retryq' })).toBeGreaterThanOrEqual(1);
       expect(r.session.peaks.redeliveryRate).toBeGreaterThan(3);
       expect(r.tookMs).toBeLessThan(25_000);
+      // The share the sentence quotes is the one the prediction names.
+      expect(val(r, { of: 'deadShare', node: 'retryq' })).toBeLessThan(0.01);
       // Over a longer run: the share of messages that ran out of tries.
       const e = new Engine(r.topology, seed);
       let shelf = 0;

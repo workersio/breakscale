@@ -99,16 +99,7 @@ export function useLearn(
   useEffect(() => {
     if (qid !== undefined && at !== undefined) rememberStep(qid, at);
   }, [qid, at]);
-  const last = question ? question.steps.length - 1 : -1;
   const sentFinish = useRef<string | null>(null);
-  const reachedEnd =
-    run !== null && run.session.step === last && run.session.phase === 'why';
-  useEffect(() => {
-    if (!reachedEnd || qid === undefined || sentFinish.current === qid) return;
-    sentFinish.current = qid;
-    rememberFinished(qid);
-    trackLearn('learn_finish', qid);
-  }, [reachedEnd, qid]);
 
   const open = useCallback((q: Question, i: number, intro = false) => {
     hostRef.current.install(designAt(q, i));
@@ -165,8 +156,15 @@ export function useLearn(
   );
   const next = useCallback(() => {
     if (!run || !question) return;
-    if (run.session.step >= question.steps.length - 1) setRun(null);
-    else go(run.session.step + 1);
+    if (run.session.step >= question.steps.length - 1) {
+      // A question counts as done when the student presses Finish, not on reaching the last step.
+      if (sentFinish.current !== question.id) {
+        sentFinish.current = question.id;
+        rememberFinished(question.id);
+        trackLearn('learn_finish', question.id);
+      }
+      setRun(null);
+    } else go(run.session.step + 1);
   }, [run, question, go]);
   const back = useCallback(() => {
     if (run && run.session.step > 0) go(run.session.step - 1);

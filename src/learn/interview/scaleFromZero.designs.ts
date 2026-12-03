@@ -175,7 +175,7 @@ export function withCopies(t: Topology): Topology {
         ? {
             ...n,
             kind: 'replica' as const,
-            label: 'Database and copies',
+            label: 'Database + copies',
             config: { ...defaultConfig('replica'), ...COPIES },
           }
         : n,

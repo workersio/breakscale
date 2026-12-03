@@ -136,3 +136,13 @@ export function withLedger(t: Topology): Topology {
   });
   return { ...next, faults: restarts };
 }
+
+/** The last step: the ledger writes to disk before it says saved, so a restart loses nothing. */
+export function withDurableLedger(t: Topology): Topology {
+  return {
+    ...t,
+    nodes: t.nodes.map((n) =>
+      n.id === 'ledger' ? { ...n, config: { ...n.config, flushEveryMs: 0 } } : n,
+    ),
+  };
+}

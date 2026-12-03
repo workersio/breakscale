@@ -54,8 +54,11 @@ function drive(i: number, seed: number, opts: { whatIf?: boolean } = {}): Run {
   const step = Q.steps[i]!;
   let topology = designAt(Q, i);
   let engine = fresh(topology, seed);
-  runFor(engine, THINK_MS);
   let s = enter(Q, i);
+  for (let at = 0; at < THINK_MS; at += 100) {
+    runFor(engine, 100);
+    s = advanceSession(s, step, topology, engine.snapshot());
+  }
   if (s.phase === 'predict') s = choose(s, step.predict!.answer);
   if (step.act) {
     const c = step.act.change;
@@ -233,6 +236,20 @@ describe('every payment step holds its lesson, at seeds 1 to 5', () => {
     }
   });
 
+  it('6: the final design restarts its ledger and loses nothing, with no double charge', () => {
+    for (const seed of SEEDS) {
+      const r = drive(5, seed);
+      // The engine's own check over the whole run, not a readout that may be absent.
+      const log = r.engine.readOpLog()!;
+      expect(checkLostAckedWrites(log, 0, r.snap.system.timeMs).count).toBe(0);
+      expect(r.snap.system.goodputRps).toBeGreaterThan(60);
+      expect(r.session.why).toMatch(
+        /^Final numbers: [\d,.]+k? payments a second finish, [\d.]+% of checkouts fail and 0 recent payments were charged twice\./,
+      );
+      if (seed === 1) console.log('[6 seed 1]', r.session.why);
+    }
+  });
+
   it('5: the restarts keep coming for ten minutes, so a what-if never waits long', () => {
     expect(LEDGER_RESTARTS_MS[0]).toBe(10_000);
     expect(LEDGER_RESTARTS_MS.at(-1)!).toBeGreaterThan(500_000);
@@ -274,8 +291,8 @@ describe('the copy', () => {
       expect(h).toMatch(/^https:\/\//);
   });
 
-  it('gives every step an interviewer line', () => {
-    for (const s of Q.steps) {
+  it('gives every step but the wrap-up an interviewer line', () => {
+    for (const s of Q.steps.slice(0, -1)) {
       expect(s.interviewers?.ask.length ?? 0).toBeGreaterThan(10);
       expect(s.interviewers?.hint.length ?? 0).toBeGreaterThan(10);
     }
@@ -293,7 +310,7 @@ describe('the copy', () => {
   });
 
   it('puts the right choice at a valid index in every step', () => {
-    for (const s of Q.steps) {
+    for (const s of Q.steps.slice(0, -1)) {
       expect(s.predict).toBeDefined();
       expect(s.predict!.choices.length).toBeGreaterThanOrEqual(2);
       expect(s.predict!.choices.length).toBeLessThanOrEqual(3);

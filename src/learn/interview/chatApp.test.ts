@@ -43,8 +43,11 @@ function drive(i: number, seed: number, opts: { whatIf?: boolean } = {}): Run {
   const step = Q.steps[i]!;
   let topology = designAt(Q, i);
   let engine = new Engine(topology, seed);
-  runFor(engine, THINK_MS);
   let s = enter(Q, i);
+  for (let at = 0; at < THINK_MS; at += 100) {
+    runFor(engine, 100);
+    s = advanceSession(s, step, topology, engine.snapshot());
+  }
   if (s.phase === 'predict') s = choose(s, step.predict!.answer);
   if (step.act) {
     const c = step.act.change;
@@ -267,7 +270,7 @@ describe('the guesses', () => {
     const answers = Q.steps.map((s) => s.predict?.choices[s.predict.answer]);
     expect(answers).toEqual([
       'Open connection slots on the gateway',
-      'The sender saw "sent" but the message is gone',
+      'Some, confirmed to the sender but in memory only',
       'Five',
       'It grows, then drains',
       'No, the busy chat still lives on one store',

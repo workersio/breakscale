@@ -1,5 +1,12 @@
 import { defaultConfig } from '../../sim/presets';
-import type { NodeConfig, NodeKind, SimEdge, SimNode, Topology } from '../../sim/types';
+import type {
+  FaultEvent,
+  NodeConfig,
+  NodeKind,
+  SimEdge,
+  SimNode,
+  Topology,
+} from '../../sim/types';
 import { layoutTopology } from './layout';
 
 /* ------------------------------------------------------------------ *
@@ -119,6 +126,7 @@ export const REMEMBERED_FEEDS: Partial<NodeConfig> = {
   cacheTtlMs: 30_000,
   hitRate: 0,
 };
+export const SMALL_FEED_CACHE: Partial<NodeConfig> = { cacheKeys: 6 };
 /** A burst of posts, then quiet. */
 export const POST_BURSTS: Partial<NodeConfig> = {
   rps: 50,
@@ -273,4 +281,34 @@ export function withHybrid(t: Topology): Topology {
     'readers',
     { keySkew: HOT_READS },
   );
+}
+
+/** When the feed cache restarts in step six, and how long it stays down. */
+export const CACHE_RESTART_AT_MS = 12_000;
+export const CACHE_DOWN_MS = 2000;
+
+/** Step six's button: the feed cache holds real feeds, then restarts once it is warm. */
+export function withRememberedFeeds(t: Topology): Topology {
+  const restart: FaultEvent = {
+    atMs: CACHE_RESTART_AT_MS,
+    action: 'inject',
+    nodeId: 'feed-cache',
+    kind: 'restart',
+    opts: { downMs: CACHE_DOWN_MS },
+  };
+  return {
+    ...t,
+    nodes: t.nodes.map((n) =>
+      n.id === 'feed-cache'
+        ? { ...n, config: { ...n.config, ...REMEMBERED_FEEDS } }
+        : n,
+    ),
+    faults: [restart],
+  };
+}
+
+/** The last step runs without the scripted restart, so its numbers are the settled ones. */
+export function withoutFaults(t: Topology): Topology {
+  const { faults: _gone, ...rest } = t;
+  return rest;
 }

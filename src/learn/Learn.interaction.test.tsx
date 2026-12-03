@@ -363,11 +363,13 @@ describe('the interview question', { timeout: 60_000 }, () => {
     // The next question in course order is offered, with the whole list.
     expect(maybeButton('Next question: Design a rate limiter')).toBeDefined();
     expect(maybeButton('All questions')).toBeDefined();
+    // Reaching the wrap-up does not count: only Finish does.
+    expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').done ?? []).toEqual([]);
+    press(button('Finish'));
+    expect(card()).toBeNull();
     expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').done).toEqual([
       'url-shortener',
     ]);
-    press(button('Finish'));
-    expect(card()).toBeNull();
   });
 
   it('changes a setting in place for a what-if on the rate limiter', () => {

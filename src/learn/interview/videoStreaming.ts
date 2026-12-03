@@ -63,7 +63,7 @@ export const VIDEO_STREAMING: Question = {
     quoted: [
       {
         by: 'Hello Interview assumes',
-        say: 'About 1 million uploads a day and 100 million views a day, with videos tens of GB each. That is about 12 uploads a second and about 1,160 views a second, so roughly 100 views for every upload.',
+        say: 'about 1 million uploads a day and 100 million views a day, with videos tens of GB each. That is about 12 uploads a second and about 1,160 views a second, so roughly 100 views for every upload.',
         ref: { text: 'Hello Interview', href: HELLO_YOUTUBE.href },
       },
       {
@@ -106,7 +106,7 @@ export const VIDEO_STREAMING: Question = {
       ],
       figs: [
         { probe: { of: 'waiting', node: 'servers' }, label: 'waiting at the servers' },
-        { probe: { of: 'busy', node: 'blobs' }, label: 'storage busy' },
+        { probe: { of: 'busy', node: 'blobs' }, label: 'storage full' },
         { probe: { of: 'failing' }, label: 'requests failing' },
         { probe: { of: 'goodput' }, label: 'answered a second' },
       ],
@@ -117,7 +117,7 @@ export const VIDEO_STREAMING: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         storeBusy: { probe: { of: 'busy', node: 'blobs' }, as: 'pct' },
       },
-      why: 'The {first} filled up first. {goodputRps} of {offeredRps} requests a second were answered and {failing} failed. Object storage was only {storeBusy} busy.',
+      why: 'The {first} filled up first. {goodputRps} of {offeredRps} requests a second were answered and {failing} failed. Object storage was only {storeBusy} full.',
       interviewers: {
         ask: 'Why not send big uploads and downloads through your app servers?',
         hint: 'Both sources hand the client a time-limited upload address (a presigned URL), so the file goes straight to storage and the app servers only deal with small requests. The simulator cannot show this.',
@@ -206,7 +206,7 @@ export const VIDEO_STREAMING: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cdn' }, as: 'count' },
         },
-        say: 'In this design every view goes through the CDN, so while it was down up to {failPeak} of views failed. It came back empty and refilled to {keys} videos. A common design lets views fall back to the origin, which then takes the rush.',
+        say: 'In this design every view goes through the CDN, so while it was down up to {failPeak} of views failed. It came back empty and refilled to {keys} videos.',
       },
     },
     {
@@ -294,6 +294,7 @@ export const VIDEO_STREAMING: Question = {
             { probe: { of: 'served', node: 'farm' }, atLeast: 0.5 },
             { probe: { of: 'output', node: 'farm' }, atLeast: 3 },
           ],
+          holdMs: 3000,
         },
       ],
       figs: [
@@ -339,12 +340,16 @@ export const VIDEO_STREAMING: Question = {
       id: 'burst',
       name: 'An upload burst',
       banner:
-        'Uploads arrive in waves. The queue absorbs a wave, and the farm works through it. If uploads come in faster than the farm finishes them, the line only grows.',
+        'Uploads arrive in waves. The queue absorbs a wave, and the farm works through it. If uploads come in faster than the farm finishes them, the line grows until you add more encoders.',
       setup: withBurst,
       predict: {
-        ask: 'Uploads jump to 10 a second, faster than the farm can finish them. What does the waiting line do?',
-        choices: ['Grows and keeps growing', 'Levels off by itself', 'Empties'],
-        answer: 0,
+        ask: 'Uploads jump to 10 a second, faster than the farm can finish them. We add more encoders. What does the waiting line do?',
+        choices: [
+          'It never builds up at all',
+          'It grows at first, then the new encoders empty it',
+          'It keeps growing anyway',
+        ],
+        answer: 1,
       },
       act: {
         label: 'Add more encoders to the farm',

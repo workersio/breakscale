@@ -47,6 +47,8 @@ export interface Session {
   readonly progress: TaskProgress;
   /** Highest value seen of each peak fact since the watch began. */
   readonly peaks: Readonly<Record<string, number>>;
+  /** Highest value seen of each `before` fact while the student read, before the button. */
+  readonly lead: Readonly<Record<string, number>>;
   /** The step's sentence, written when it ticked. */
   readonly why: string | null;
   /** The what-if's sentence, written when it ticked. */
@@ -63,6 +65,7 @@ export function enter(q: Question, step: number): Session {
     pick: null,
     progress: TASK_START,
     peaks: {},
+    lead: {},
     why: null,
     said: null,
   };
@@ -77,7 +80,8 @@ export function choose(s: Session, i: number): Session {
 /** The button was pressed: watch the engine from now. */
 export function acted(s: Session): Session {
   if (s.phase !== 'do' && s.phase !== 'predict') return s;
-  return { ...s, phase: 'watch', progress: TASK_START, peaks: {} };
+  // What was seen while the student read carries into the sentence, as `before` facts.
+  return { ...s, phase: 'watch', progress: TASK_START, peaks: s.lead };
 }
 
 /** The what-if was pressed. */
@@ -158,9 +162,10 @@ function valueOf(
     const label = topology.nodes.find((n) => n.id === v.nodeId)?.label;
     return label ? lowerFirst(label) : NA;
   }
-  const v = fact.peak
-    ? (peaks[name] ?? null)
-    : probeValue(fact.probe, topology, snapshot);
+  const v =
+    fact.peak || fact.before
+      ? (peaks[name] ?? null)
+      : probeValue(fact.probe, topology, snapshot);
   return write(v, fact.as);
 }
 
@@ -194,10 +199,11 @@ function withPeaks(
   peaks: Readonly<Record<string, number>>,
   topology: Topology,
   snapshot: SimSnapshot,
+  kind: 'peak' | 'before' = 'peak',
 ): Readonly<Record<string, number>> {
   let out: Record<string, number> | null = null;
   for (const [name, fact] of Object.entries(facts)) {
-    if ('first' in fact || !fact.peak) continue;
+    if ('first' in fact || !fact[kind]) continue;
     const v = probeValue(fact.probe, topology, snapshot);
     if (v === null) continue;
     if (v > (peaks[name] ?? Number.NEGATIVE_INFINITY)) {
@@ -219,6 +225,10 @@ export function advanceSession(
   topology: Topology,
   snapshot: SimSnapshot,
 ): Session {
+  if (s.phase === 'predict' || s.phase === 'do') {
+    const lead = withPeaks(step.facts, s.lead, topology, snapshot, 'before');
+    return lead === s.lead ? s : { ...s, lead };
+  }
   if (s.phase !== 'watch' && s.phase !== 'ask') return s;
   const watching = s.phase === 'watch';
   const what = step.whatIf;

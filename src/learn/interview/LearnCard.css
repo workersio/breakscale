@@ -55,7 +55,7 @@
 /* A thin rule between the marks, so they read as a path. Decorative. */
 .learn-strip-item + .learn-strip-item::before {
   content: '';
-  width: 14px;
+  width: 8px;
   height: var(--bw);
   margin-right: var(--sp-2);
   background: var(--border-strong);

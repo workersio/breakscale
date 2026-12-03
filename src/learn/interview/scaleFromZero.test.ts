@@ -44,8 +44,11 @@ function drive(
   const step = Q.steps[i]!;
   let topology = designAt(Q, i);
   let engine = new Engine(topology, seed);
-  runFor(engine, opts.thinkMs ?? THINK_MS);
   let s = enter(Q, i);
+  for (let at = 0; at < (opts.thinkMs ?? THINK_MS); at += 100) {
+    runFor(engine, 100);
+    s = advanceSession(s, step, topology, engine.snapshot());
+  }
   if (s.phase === 'predict') s = choose(s, step.predict!.answer);
   if (step.act) {
     const c = step.act.change;
@@ -220,6 +223,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(direct.worstFail).toBeGreaterThan(0.5);
       const queued = drive(4, seed);
       expect(queued.session.peaks.failPeak).toBeLessThan(0.02);
+      expect(queued.session.why).toMatch(/failed most uploads/);
       expect(queued.session.peaks.waitPeak).toBeGreaterThan(20);
       expect(queued.session.peaks.workerBusy).toBeGreaterThan(0.8);
       // The line drains by the time the step ticks.

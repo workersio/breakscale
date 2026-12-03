@@ -147,7 +147,7 @@ export function toClumpy(t: Topology): Topology {
   return configOf(
     configOf(relabel(t, 'noisy', 'Clumpy client'), 'noisy', CLUMPY),
     'limiter',
-    SMALL_BUCKET,
+    BIG_BUCKET,
   );
 }
 

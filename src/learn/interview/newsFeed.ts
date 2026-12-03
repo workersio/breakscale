@@ -8,7 +8,9 @@ import {
   withReadTimeFeed,
   withSteadyPosts,
   withWriteTimeFeed,
-  REMEMBERED_FEEDS,
+  SMALL_FEED_CACHE,
+  withoutFaults,
+  withRememberedFeeds,
 } from './newsFeed.designs';
 
 /* ------------------------------------------------------------------ *
@@ -108,7 +110,7 @@ export const NEWS_FEED: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'posts' }, label: 'posts database busy' },
+        { probe: { of: 'busy', node: 'posts' }, label: 'posts database full' },
         { probe: { of: 'waiting', node: 'posts' }, label: 'waiting at the database' },
         { probe: { of: 'goodput' }, label: 'feeds opened well a second' },
         { probe: { of: 'failing' }, label: 'feed opens failing' },
@@ -119,7 +121,7 @@ export const NEWS_FEED: Question = {
         goodput: { probe: { of: 'goodput' }, as: 'rate' },
         load: { probe: { of: 'load' }, as: 'rate' },
       },
-      why: 'The posts database was {dbBusy} busy with {dbWaiting} requests waiting. Only {goodput} of {load} feed opens a second came back well.',
+      why: 'The posts database was {dbBusy} full with {dbWaiting} requests waiting. Only {goodput} of {load} feed opens a second came back well.',
       interviewers: {
         ask: 'Why does this stop working for someone who follows a lot of people?',
         hint: 'The cost of one read grows with the number of accounts followed. That is the weakness Hello Interview points at in its naive design.',
@@ -166,7 +168,7 @@ export const NEWS_FEED: Question = {
           probe: { of: 'hits', node: 'feed-cache' },
           label: 'answered by the feed cache',
         },
-        { probe: { of: 'busy', node: 'posts' }, label: 'posts database busy' },
+        { probe: { of: 'busy', node: 'posts' }, label: 'posts database full' },
       ],
       facts: {
         posts: { probe: { of: 'arriving', node: 'topic' }, as: 'rate' },
@@ -174,7 +176,7 @@ export const NEWS_FEED: Question = {
         hits: { probe: { of: 'hits', node: 'feed-cache' }, as: 'pct' },
         dbBusy: { probe: { of: 'busy', node: 'posts' }, as: 'pct' },
       },
-      why: 'Each second {posts} posts became {deliveries} writes into follower feeds. Feed reads were answered {hits} from the cache and the posts database fell to {dbBusy} busy.',
+      why: 'Each second {posts} posts became {deliveries} writes into follower feeds. Feed reads were answered {hits} from the cache and the posts database fell to {dbBusy} full.',
       interviewers: {
         ask: 'What did you trade away?',
         hint: 'More writes and more storage, plus wasted work for people who never open the app. ByteByteGo and Hello Interview both say so.',
@@ -221,7 +223,7 @@ export const NEWS_FEED: Question = {
       ],
       figs: [
         { probe: { of: 'waiting', node: 'fan-q' }, label: 'jobs waiting in the line' },
-        { probe: { of: 'busy', node: 'fan-workers' }, label: 'workers busy' },
+        { probe: { of: 'busy', node: 'fan-workers' }, label: 'workers full' },
         { probe: { of: 'p99' }, label: 'slowest 1 in 100' },
         { probe: { of: 'failing' }, label: 'requests failing' },
       ],
@@ -294,10 +296,10 @@ export const NEWS_FEED: Question = {
       figs: [
         {
           probe: { of: 'busy', node: 'big-workers' },
-          label: 'huge-account workers busy',
+          label: 'huge-account workers full',
         },
         { probe: { of: 'waiting', node: 'big-q' }, label: 'its jobs waiting' },
-        { probe: { of: 'busy', node: 'fan-workers' }, label: 'normal workers busy' },
+        { probe: { of: 'busy', node: 'fan-workers' }, label: 'normal workers full' },
         { probe: { of: 'p99' }, label: 'slowest 1 in 100' },
       ],
       facts: {
@@ -305,7 +307,7 @@ export const NEWS_FEED: Question = {
         behind: { probe: { of: 'waiting', node: 'big-q' }, as: 'count' },
         normalBusy: { probe: { of: 'busy', node: 'fan-workers' }, as: 'pct' },
       },
-      why: "The huge account's workers were {workerBusy} busy with {behind} jobs piled up behind them, while the normal workers stayed at {normalBusy}. One big fan-out can hold a whole pool of workers.",
+      why: "The huge account's workers were {workerBusy} full with {behind} jobs piled up behind them, while the normal workers stayed at {normalBusy}. One big fan-out can hold a whole pool of workers.",
       interviewers: {
         ask: 'Where is the line between a normal account and a huge one?',
         hint: 'Hello Interview makes it a threshold you tune and choose per account. ByteByteGo says "celebrities and many followers" with no number, and the Primer gives none. Do not invent one.',
@@ -341,12 +343,12 @@ export const NEWS_FEED: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'fan-workers' }, label: 'fan-out workers busy' },
+        { probe: { of: 'busy', node: 'fan-workers' }, label: 'fan-out workers full' },
         {
           probe: { of: 'hits', node: 'big-recent' },
           label: 'answered by the hot cache',
         },
-        { probe: { of: 'busy', node: 'posts' }, label: 'posts database busy' },
+        { probe: { of: 'busy', node: 'posts' }, label: 'posts database full' },
         { probe: { of: 'failing' }, label: 'feed opens failing' },
       ],
       facts: {
@@ -354,7 +356,7 @@ export const NEWS_FEED: Question = {
         hotHits: { probe: { of: 'hits', node: 'big-recent' }, as: 'pct' },
         dbBusy: { probe: { of: 'busy', node: 'posts' }, as: 'pct' },
       },
-      why: 'With the merge on read, the fan-out workers are {workerBusy} busy. The hot cache of the huge account answered {hotHits} of reads, so the posts database sat at {dbBusy} busy.',
+      why: 'With the merge on read, the fan-out workers are {workerBusy} full. The hot cache of the huge account answered {hotHits} of reads, so the posts database sat at {dbBusy} full.',
       interviewers: {
         ask: 'What does a reader pay for this, and what do you do about it?',
         hint: "Both Hello Interview and the Primer merge the huge account's posts in at read time, which adds work to every feed open. A cache keeps that work cheap.",
@@ -376,7 +378,7 @@ export const NEWS_FEED: Question = {
         ],
         figs: [
           { probe: { of: 'failing' }, label: 'feed opens failing' },
-          { probe: { of: 'busy', node: 'posts' }, label: 'posts database busy' },
+          { probe: { of: 'busy', node: 'posts' }, label: 'posts database full' },
           {
             probe: { of: 'hits', node: 'big-recent' },
             label: 'answered by the hot cache',
@@ -386,7 +388,7 @@ export const NEWS_FEED: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           dbPeak: { probe: { of: 'busy', node: 'posts' }, as: 'pct', peak: true },
         },
-        say: 'In this design every feed open goes through that cache, so while it was down up to {failPeak} of feed opens failed. It came back empty, and the posts database peaked at {dbPeak} busy until the cache filled again.',
+        say: 'In this design every feed open goes through that cache, so while it was down up to {failPeak} of feed opens failed. It came back empty, and the posts database peaked at {dbPeak} full until the cache filled again.',
       },
     },
     {
@@ -404,21 +406,22 @@ export const NEWS_FEED: Question = {
         answer: 0,
       },
       act: {
-        label: 'Make the feed cache remember real feeds',
-        change: {
-          kind: 'config',
-          node: 'feed-cache',
-          patch: REMEMBERED_FEEDS,
-        },
+        label: 'Make the feed cache remember real feeds, then restart it',
+        change: { kind: 'build', build: withRememberedFeeds },
       },
       watch: [
         {
           when: [
+            { probe: { of: 'fault', node: 'feed-cache', kind: 'restart' }, atLeast: 1 },
+          ],
+        },
+        {
+          when: [
+            { probe: { of: 'fault', node: 'feed-cache', kind: 'restart' }, below: 1 },
             { probe: { of: 'hits', node: 'feed-cache' }, atLeast: 0.85 },
-            { probe: { of: 'busy', node: 'posts' }, below: 0.6 },
             { probe: { of: 'failing' }, below: 0.02 },
           ],
-          holdMs: 3000,
+          holdMs: 2000,
         },
       ],
       figs: [
@@ -430,31 +433,35 @@ export const NEWS_FEED: Question = {
           probe: { of: 'cachedKeys', node: 'feed-cache' },
           label: 'feeds in the cache',
         },
-        { probe: { of: 'busy', node: 'posts' }, label: 'posts database busy' },
+        { probe: { of: 'busy', node: 'posts' }, label: 'posts database full' },
+        { probe: { of: 'failing' }, label: 'feed opens failing' },
       ],
       facts: {
         hits: { probe: { of: 'hits', node: 'feed-cache' }, as: 'pct' },
         feeds: { probe: { of: 'cachedKeys', node: 'feed-cache' }, as: 'count' },
-        dbBusy: { probe: { of: 'busy', node: 'posts' }, as: 'pct' },
+        dbPeak: { probe: { of: 'busy', node: 'posts' }, as: 'pct', peak: true },
+        p99Peak: { probe: { of: 'p99' }, as: 'ms', peak: true },
       },
-      why: 'The feed cache now holds {feeds} remembered feeds and answers {hits} of feed opens, so the posts database is {dbBusy} busy.',
+      why: 'The feed cache held up to {feeds} remembered feeds and answered {hits} of feed opens once it had refilled. When it restarted it came back empty, so the posts database, the part behind it, peaked at {dbPeak} full and the slowest 1 in 100 requests took up to {p99Peak}.',
       interviewers: {
         ask: 'How do you rebuild a cold feed?',
         hint: 'The Primer keeps timelines only for active users and rebuilds the rest from the database when they return, keeping only a few hundred entries each.',
       },
       whatIf: {
-        label: 'What if the feed cache restarts?',
+        label: 'What if the feed cache can only hold a few feeds?',
         node: 'feed-cache',
-        fault: 'restart',
-        opts: { downMs: 2000 },
+        patch: SMALL_FEED_CACHE,
         watch: [
-          { when: [{ probe: { of: 'failing' }, atLeast: 0.5 }] },
           {
             when: [
+              {
+                probe: { of: 'setting', node: 'feed-cache', field: 'cacheKeys' },
+                below: 10,
+              },
               { probe: { of: 'fault', node: 'feed-cache', kind: 'restart' }, below: 1 },
-              { probe: { of: 'hits', node: 'feed-cache' }, atLeast: 0.85 },
-              { probe: { of: 'failing' }, below: 0.02 },
+              { probe: { of: 'hits', node: 'feed-cache' }, below: 0.7 },
             ],
+            holdMs: 5000,
           },
         ],
         figs: [
@@ -462,15 +469,18 @@ export const NEWS_FEED: Question = {
             probe: { of: 'hits', node: 'feed-cache' },
             label: 'answered by the feed cache',
           },
-          { probe: { of: 'busy', node: 'posts' }, label: 'posts database busy' },
+          { probe: { of: 'busy', node: 'posts' }, label: 'posts database full' },
           { probe: { of: 'failing' }, label: 'feed opens failing' },
         ],
         facts: {
+          feeds: {
+            probe: { of: 'setting', node: 'feed-cache', field: 'cacheKeys' },
+            as: 'count',
+          },
           hits: { probe: { of: 'hits', node: 'feed-cache' }, as: 'pct' },
-          dbPeak: { probe: { of: 'busy', node: 'posts' }, as: 'pct', peak: true },
-          p99Peak: { probe: { of: 'p99' }, as: 'ms', peak: true },
+          dbBusy: { probe: { of: 'busy', node: 'posts' }, as: 'pct' },
         },
-        say: 'After the restart the cache came back empty and refilled to answer {hits} of feed opens again. While it was cold the posts database peaked at {dbPeak} busy, and the slowest 1 in 100 requests took up to {p99Peak}.',
+        say: 'With room for only {feeds} feeds the cache answered {hits} of feed opens, and the posts database was {dbBusy} full. A limited cache keeps only the feeds read most, and the rest go to the database.',
       },
     },
     {
@@ -478,6 +488,7 @@ export const NEWS_FEED: Question = {
       name: 'What you built',
       banner:
         'Posts are saved once and written into follower feeds by background workers. A huge account is merged in at read time through a hot cache, and a cache of ready feeds answers most reads. Give it a few seconds to settle.',
+      setup: withoutFaults,
       watch: [
         {
           when: [
@@ -494,8 +505,8 @@ export const NEWS_FEED: Question = {
           probe: { of: 'hits', node: 'feed-cache' },
           label: 'answered by the feed cache',
         },
-        { probe: { of: 'busy', node: 'posts' }, label: 'posts database busy' },
-        { probe: { of: 'busy', node: 'fan-workers' }, label: 'fan-out workers busy' },
+        { probe: { of: 'busy', node: 'posts' }, label: 'posts database full' },
+        { probe: { of: 'busy', node: 'fan-workers' }, label: 'fan-out workers full' },
         { probe: { of: 'failing' }, label: 'requests failing' },
       ],
       facts: {
@@ -504,7 +515,7 @@ export const NEWS_FEED: Question = {
         workerBusy: { probe: { of: 'busy', node: 'fan-workers' }, as: 'pct' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'Final numbers: the feed cache answers {hits} of feed opens, the posts database is {dbBusy} busy, the fan-out workers are {workerBusy} busy, and {failing} of requests fail.',
+      why: 'Final numbers: the feed cache answers {hits} of feed opens, the posts database is {dbBusy} full, the fan-out workers are {workerBusy} full, and {failing} of requests fail.',
       wrapUp: {
         cannotShow: [
           {

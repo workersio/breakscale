@@ -85,6 +85,8 @@ export type Probe =
   | { readonly of: 'deadRate'; readonly node: string }
   /** Messages on a retry queue's dead letter shelf, since the run began. */
   | { readonly of: 'deadLetters'; readonly node: string }
+  /** Share of the messages this retry queue has finished with that ran out of tries, 0..1. */
+  | { readonly of: 'deadShare'; readonly node: string }
   /** Urgent requests a load shedder let through, a second. */
   | { readonly of: 'highKept'; readonly node: string }
   /** Urgent requests a load shedder turned away, a second. */
@@ -324,6 +326,8 @@ export function probeValue(
       return s.deadLetterRate ?? null;
     case 'deadLetters':
       return s.deadLetters ?? null;
+    case 'deadShare':
+      return s.totalCompleted > 0 ? (s.deadLetters ?? 0) / s.totalCompleted : null;
     case 'highKept':
       return s.highAdmittedRate ?? null;
     case 'highRefused':
