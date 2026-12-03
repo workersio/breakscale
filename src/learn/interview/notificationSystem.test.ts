@@ -130,7 +130,7 @@ describe('every step holds its lesson, at several seeds', () => {
       const slots = 32;
       const own = (SENDERS_RPS * 4) / 1000 / slots;
       expect(val(r, { of: 'busy', node: 'notify' })).toBeGreaterThan(own * 3);
-      expect(r.session.why).toMatch(/^Our service does only a few milliseconds/);
+      expect(r.session.why).toMatch(/^Our service is \d+% full/);
       const w = drive(0, seed, { whatIf: true });
       expect(w.session.peaks.failRate).toBeGreaterThan(0.3);
       expect(w.session.peaks.p99).toBeGreaterThan(1000);
@@ -197,7 +197,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'prov-sms').throughput).toBeGreaterThan(25);
       expect(node(r.snap, 'q-sms').queued).toBeLessThan(10);
       expect(r.session.why).toMatch(
-        /^With one shared line, up to \d+ messages of every channel were waiting, push ones among them\. With a line each, the push line never held more than \d+ waiting/,
+        /^\d+ messages waited on one shared line\. With a line each, push never held more than \d+/,
       );
       // The "before" figures in the sentence are the shared line's own, read at the press.
       expect(r.session.peaks.sharedWaiting).toBeGreaterThan(100);

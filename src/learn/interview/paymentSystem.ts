@@ -52,10 +52,9 @@ export const PAYMENT_SYSTEM: Question = {
   intro: {
     title: 'The question',
     does: [
-      'A merchant starts a charge for an amount.',
-      'A customer pays by card, and the money is collected through a payment provider.',
-      'The merchant can check a payment: is it pending, succeeded or failed?',
-      'This path covers pay-in only: pay-outs, refunds, subscriptions, fraud checks and saved cards are left out.',
+      'A merchant starts a charge, and a customer pays by card.',
+      'The merchant can check if a payment is pending, done or failed.',
+      'Pay-in only: refunds, pay-outs, subscriptions and fraud checks are left out.',
     ],
     how: {
       by: { text: 'Hello Interview', href: HELLO_PAYMENT.href },
@@ -73,14 +72,15 @@ export const PAYMENT_SYSTEM: Question = {
       },
       {
         by: "The Pragmatic Engineer's free excerpt of the ByteByteGo Volume 2 payment chapter assumes",
-        say: 'about 1 million transactions a day, which is about 10 a second. It concludes the challenge is correctness, not throughput. It also says to store amounts as strings, not floating point numbers, to avoid rounding errors.',
+        say: 'about 1 million transactions a day, or 10 a second. It says the challenge is correctness, not throughput.',
         ref: { text: 'Pragmatic Engineer excerpt', href: PRAGMATIC.href },
       },
     ],
+    headline: 'About 10,000 payments a second at peak',
     method:
-      'To get a rate, divide what happens in a day by 86,400, the seconds in a day. The two sources above differ by a factor of 1,000, so say which one you assume. Either way the hard part is not speed: it is never losing, or repeating, a payment.',
+      "Divide a day's payments by 86,400 seconds. The sources differ 1,000 times, so say which you assume.",
     framing: {
-      say: 'This path teaches how systems behave when they get busy and when a part you do not own misbehaves. Hello Interview likewise sets pay-outs, refunds, subscriptions and fraud aside. Interview practice is a bonus.',
+      say: 'This path teaches how systems behave when busy or when a part you do not own misbehaves.',
       ref: HELLO_PAYMENT,
     },
   },
@@ -88,15 +88,15 @@ export const PAYMENT_SYSTEM: Question = {
   steps: [
     {
       id: 'slow-provider',
-      name: 'Your provider is not yours',
+      name: 'Slow provider',
       banner:
-        'A payment service provider (PSP) is the outside company that actually charges the card. Your checkout calls it and waits for the answer. Watch what happens to customers when it slows down.',
+        'The provider (PSP) is the outside company that charges cards. Checkout waits for it. Watch what slowness does.',
       setup: withSlowProvider,
       predict: {
-        ask: 'The provider becomes six times slower. What do customers feel?',
+        ask: 'The provider gets six times slower. What do customers feel?',
         choices: [
           'Nothing, checkout hides it',
-          'They wait much longer and some give up',
+          'Long waits, some give up',
           'Checkout stops completely',
         ],
         answer: 1,
@@ -123,13 +123,13 @@ export const PAYMENT_SYSTEM: Question = {
         p99: { probe: { of: 'p99' }, as: 'ms' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'When the provider slowed down, 99 in 100 checkouts finished within {p99}, and {failing} of customers gave up before an answer came.',
+      why: '99 in 100 checkouts finished within {p99}, and {failing} of customers gave up.',
       interviewers: {
-        ask: 'What happens to your service when a dependency you do not own gets slow?',
-        hint: 'Every call you are waiting on holds one of your own slots, so a slow provider fills your service too. Decide how long you will wait.',
+        ask: 'What if a service you do not own gets slow?',
+        hint: 'Each waiting call holds one of your own slots. Decide how long you will wait.',
       },
       whatIf: {
-        label: 'What if the provider slows even more?',
+        label: 'Slow it even more',
         node: 'psp',
         fault: 'slow',
         opts: { factor: 10 },
@@ -139,21 +139,17 @@ export const PAYMENT_SYSTEM: Question = {
           { probe: { of: 'goodput' }, label: 'payments finished a second' },
         ],
         facts: { failing: { probe: { of: 'failing' }, as: 'pct' } },
-        say: 'At that speed {failing} of checkouts failed. A provider that is too slow looks the same as one that is down.',
+        say: '{failing} of checkouts failed. A provider that is too slow looks just like one that is down.',
       },
     },
     {
       id: 'deadline',
       name: 'Stop waiting',
       banner:
-        'A timeout is a deadline. If the provider has not answered by then, checkout stops waiting and reports a failure. Set one and compare.',
+        'A timeout is a deadline. If the provider is late, checkout stops waiting and reports a failure. Set one.',
       predict: {
-        ask: `With a ${DEADLINE_MS} ms deadline, do fewer checkouts fail?`,
-        choices: [
-          'Yes, fewer fail',
-          'No, more fail, because calls that would have worked are cut off',
-          'The same number fail',
-        ],
+        ask: `With a ${DEADLINE_MS} ms deadline, do fewer fail?`,
+        choices: ['Yes, fewer fail', 'More fail, good calls get cut', 'The same'],
         answer: 1,
       },
       act: {
@@ -180,13 +176,13 @@ export const PAYMENT_SYSTEM: Question = {
       facts: {
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'With a deadline, checkout stopped waiting and {failing} of checkouts failed. That is more than the share who gave up when checkout waited on the provider, as the step before showed.',
+      why: 'Checkout stopped waiting and {failing} of checkouts failed, more than when it waited.',
       interviewers: {
         ask: 'How do you pick the timeout?',
         hint: "Above the provider's normal slow times, below what a customer will wait.",
       },
       whatIf: {
-        label: 'What if the deadline is longer?',
+        label: 'Make the deadline longer',
         node: 'checkout',
         patch: { timeoutMs: LONG_DEADLINE_MS },
         watch: [
@@ -206,19 +202,19 @@ export const PAYMENT_SYSTEM: Question = {
           { probe: { of: 'goodput' }, label: 'payments finished a second' },
         ],
         facts: { failing: { probe: { of: 'failing' }, as: 'pct' } },
-        say: "With the longer deadline, {failing} failed. A deadline just above the provider's slow time lets most calls finish.",
+        say: '{failing} failed. A deadline just above the slow time lets most calls finish.',
       },
     },
     {
       id: 'retry',
       name: 'Try again',
       banner:
-        'A timeout does not mean the charge failed: in this simulator a timeout cancels nothing, so the provider can still finish the charge. If checkout then asks again (a retry), the customer can be charged twice.',
+        'A timeout cancels nothing here, so the provider may still charge the card. Retrying can then charge twice.',
       predict: {
-        ask: `Checkout retries each timed-out payment up to ${TRIES} more times. Does any customer get charged more than once?`,
+        ask: `Checkout retries up to ${TRIES} times. Does anyone get charged twice?`,
         choices: [
-          'No, a timeout means it did not happen',
-          'Yes, some',
+          'No, a timeout means it failed',
+          'Yes, some customers',
           'Only if the provider crashes',
         ],
         answer: 1,
@@ -248,13 +244,13 @@ export const PAYMENT_SYSTEM: Question = {
         doubleCharges: { probe: { of: 'doubleCharges' }, as: 'count' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'Among recent payments, {doubleCharges} were charged more than once. Retrying a slow provider also left {failing} of checkouts failing, because the retries added load.',
+      why: '{doubleCharges} recent payments were charged twice, and retries added load, leaving {failing} failing.',
       interviewers: {
         ask: 'Why not just never retry?',
-        hint: 'Retries are how a client recovers from not knowing what happened. Make them safe rather than removing them.',
+        hint: 'Retries are how a client recovers from not knowing. Make them safe, not gone.',
       },
       whatIf: {
-        label: 'What if checkout stops retrying?',
+        label: 'Stop retrying',
         node: 'checkout',
         patch: { retries: 0 },
         watch: [
@@ -277,17 +273,17 @@ export const PAYMENT_SYSTEM: Question = {
           doubleCharges: { probe: { of: 'doubleCharges' }, as: 'count' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'With no retries, {doubleCharges} recent payments were charged twice, but {failing} of checkouts still failed. Not retrying removes the repeats and leaves the customer with an error.',
+        say: '{doubleCharges} charged twice, but {failing} still failed. No retries means no repeats, only errors.',
       },
     },
     {
       id: 'keys',
-      name: 'Give each payment a key',
+      name: 'Add a key',
       banner:
-        'An idempotency key is a unique label the client attaches to one payment, the same on every retry. The provider remembers keys it has finished and answers a repeat with the saved result.',
+        'An idempotency key labels one payment, the same on every retry. A repeat gets the saved result, not a second charge.',
       predict: {
-        ask: 'Turn keys on at the provider and keep the retries. What happens to double charges?',
-        choices: ['They fall but not to zero', 'They go to zero', 'They get worse'],
+        ask: 'Keys on, retries kept. What happens to double charges?',
+        choices: ['They fall, not to zero', 'They go to zero', 'They get worse'],
         answer: 1,
       },
       act: {
@@ -314,13 +310,13 @@ export const PAYMENT_SYSTEM: Question = {
         doubleCharges: { probe: { of: 'doubleCharges' }, as: 'count' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'With keys on, {doubleCharges} recent payments were charged twice, though the provider still received the same repeats. Failing stayed at {failing}, so keys fix duplicate money, not slowness.',
+      why: '{doubleCharges} charged twice, while {failing} still failed. Keys fix duplicate money, not slowness.',
       interviewers: {
-        ask: 'Where does the key come from and how long do you keep it?',
-        hint: 'The client makes it (a random id, or derived from the order) and the server stores it with the first result. Stripe keeps keys at least 24 hours, rejects the same key with different parameters, and also saves error results. Here, a call whose key is still being worked on is refused so the caller can try again, and keys are forgotten after 65,536 newer requests where Stripe goes by time.',
+        ask: 'Where does the key come from, and how long is it kept?',
+        hint: 'The client makes it, the server stores it with the first result. Stripe keeps keys at least 24 hours.',
       },
       whatIf: {
-        label: 'What if the provider stops honouring keys?',
+        label: 'Provider ignores keys',
         node: 'psp',
         patch: { idempotencyKeys: 0 },
         watch: [
@@ -345,16 +341,16 @@ export const PAYMENT_SYSTEM: Question = {
     },
     {
       id: 'ledger',
-      name: 'Write it down first',
+      name: 'Save to disk',
       banner:
-        'A ledger is the record of every payment, written once and kept. If it only holds a payment in memory and the machine restarts, the payment can vanish even though the card was charged.',
+        'A ledger is the permanent record of every payment. If it keeps one only in memory, a restart can erase it.',
       predict: {
-        ask: 'The ledger store restarts. Does it lose payments that were already confirmed?',
-        choices: ['Never', 'Only if it answers before writing to disk', 'Always'],
+        ask: 'The ledger restarts. Are confirmed payments lost?',
+        choices: ['Never', 'Only if it confirms before saving', 'Always'],
         answer: 1,
       },
       act: {
-        label: 'Add a ledger that saves in batches',
+        label: 'Add a batching ledger',
         change: { kind: 'build', build: withLedger },
       },
       watch: [
@@ -384,13 +380,13 @@ export const PAYMENT_SYSTEM: Question = {
       facts: {
         lost: { probe: { of: 'lostInLastCrash', node: 'ledger' }, as: 'count' },
       },
-      why: 'The restart lost {lost} payments the provider had charged and checkout had confirmed. The ledger said "saved" first and wrote to disk only in batches.',
+      why: 'The restart lost {lost} payments that checkout had confirmed. The ledger said saved before writing to disk.',
       interviewers: {
-        ask: 'How would you find a payment the provider has but your ledger does not?',
-        hint: 'That is reconciliation, a job that compares the two lists. In a real ledger each entry is a matched debit and credit that sum to zero.',
+        ask: 'How do you find a payment the provider has but your ledger lacks?',
+        hint: 'That is reconciliation: a job that compares both lists and flags the gaps.',
       },
       whatIf: {
-        label: 'What if the ledger writes to disk before it answers?',
+        label: 'Write to disk first',
         node: 'ledger',
         patch: { flushEveryMs: 0 },
         watch: [
@@ -424,14 +420,14 @@ export const PAYMENT_SYSTEM: Question = {
         facts: {
           lost: { probe: { of: 'lostInLastCrash', node: 'ledger' }, as: 'count' },
         },
-        say: 'Lost entries fell to {lost}. A ledger that is on disk before it says "saved" had nothing to lose in this restart.',
+        say: 'Lost entries fell to {lost}. Writing to disk before saying saved leaves nothing to lose.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Customers go to checkout, which waits a short time for the provider, tries again with a key so a repeat is never charged twice, and writes every payment to a ledger on disk before it says saved. The ledger restarts while it runs. Give it a few seconds.',
+        'Checkout waits briefly, retries with a key, and the ledger writes to disk first. The ledger restarts as it runs.',
       setup: withDurableLedger,
       watch: [
         {
@@ -457,7 +453,7 @@ export const PAYMENT_SYSTEM: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         doubleCharges: { probe: { of: 'doubleCharges' }, as: 'count' },
       },
-      why: "Final numbers: {goodputRps} payments a second finish, {failing} of checkouts fail and {doubleCharges} recent payments were charged twice. The ledger writes to disk before it says saved, so its restart lost no confirmed payment, as the run's own check confirms.",
+      why: '{goodputRps} payments a second finish, {failing} of checkouts fail, {doubleCharges} charged twice. The ledger lost nothing in its restart.',
       wrapUp: {
         cannotShow: [
           {

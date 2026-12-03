@@ -60,10 +60,11 @@ export const RATE_LIMITER: Question = {
     'Stop one noisy client from sinking everyone, and see where the counting goes.',
   intro: {
     title: 'The question',
+    headline: 'About 1 million rate-limit checks a second, per Hello Interview',
     does: [
-      'Work out who is sending each request: a user, an IP address or an API key.',
-      'Let each of them send up to a set number of requests in a given time, such as 100 a minute.',
-      'Turn away the rest with a "too many requests" answer, and let everyone else carry on.',
+      'Spot who is sending each request: user, IP or key.',
+      'Let each send up to a set number, like 100 a minute.',
+      'Turn away the extra, and let everyone else carry on.',
     ],
     how: {
       by: { text: 'Hello Interview', href: HELLO_RL.href },
@@ -77,19 +78,19 @@ export const RATE_LIMITER: Question = {
     quoted: [
       {
         by: 'Hello Interview assumes',
-        say: 'about 1 million requests a second to check. It estimates one Redis (a fast in-memory store, often used for counters) handles roughly 50,000 to 100,000 limit checks a second, so the counters need to be split over around 10 of them. It calls these rough estimates.',
+        say: 'about 1 million checks a second. One Redis (a fast in-memory store) handles roughly 50,000 to 100,000, so counters split over about 10.',
         ref: { text: 'Hello Interview', href: HELLO_RL.href },
       },
       {
         by: 'Cloudflare shows',
-        say: 'a limit of 50 requests a minute. 15 seconds into a minute, a client has made 42 requests in the last whole minute and 18 so far in this one. Counting the last minute at three quarters of its weight gives 42 x 0.75 + 18 = 49.5, one request short of the limit.',
+        say: "a limit of 50 a minute. 15 seconds in, last minute's 42 count at three quarters, plus 18 so far: 49.5.",
         ref: { text: 'Cloudflare', href: CLOUDFLARE.href },
       },
     ],
     method:
-      'A limit is a rate (requests per second or per minute), so the sums are the same as everywhere else: divide a total by the seconds it covers. The simulator uses requests per second throughout.',
+      'A limit is a rate, so divide a total by the seconds it covers. The simulator uses requests per second.',
     framing: {
-      say: 'This path teaches how systems behave when they get busy. Interview practice is a bonus: Hello Interview says entry-level roles usually do not include a system design interview.',
+      say: 'This teaches how busy systems behave. Interviews are a bonus: entry-level roles usually skip system design, says Hello Interview.',
       ref: HELLO_PREPARE,
     },
   },
@@ -99,18 +100,18 @@ export const RATE_LIMITER: Question = {
       id: 'noisy-client',
       name: 'A noisy client',
       banner:
-        'Two clients (programs or people that send requests) use one API server (the program that answers them). One of them is about to send far more than it should. Watch what the well-behaved one notices.',
+        'Two clients share one API server (the program that answers requests). One is about to send far too many.',
       predict: {
-        ask: 'The noisy client floods the server. Does the well-behaved client notice?',
+        ask: 'Does the well-behaved client feel the flood?',
         choices: [
           'No, it has its own requests',
-          'Yes, it gets slow or fails too',
+          'Yes, it slows or fails too',
           'Only the noisy one fails',
         ],
         answer: 1,
       },
       act: {
-        label: 'Let the noisy client flood the server',
+        label: 'Flood the server',
         change: { kind: 'config', node: 'noisy', patch: NOISY_FLOOD },
       },
       watch: [
@@ -141,28 +142,24 @@ export const RATE_LIMITER: Question = {
         apiBusy: { probe: { of: 'busy', node: 'api' }, as: 'pct' },
         apiDone: { probe: { of: 'served', node: 'api' }, as: 'rate' },
       },
-      why: "The noisy client sent {noisyAsked} requests a second and the server could only finish {apiDone}. It is {apiBusy} full, so the well-behaved client was answered at only {goodDone} a second though it sends {goodAsked}. They share the same slots, so one client can use up everyone else's.",
+      why: 'The noisy client sent {noisyAsked} a second and the server finished only {apiDone}, so the well-behaved client got just {goodDone} of its {goodAsked}.',
       interviewers: {
-        ask: 'Do you limit per user, per IP address or per API key? What about many users behind one shared IP address?',
-        hint: 'Hello Interview lists user ID, IP address and API key as ways to identify a client. Many people can share one address (an office, a school), so an IP limit can punish them together. That last point is general reasoning, not from one of the sources.',
+        ask: 'Limit per user, per IP or per API key?',
+        hint: 'Hello Interview lists all three. A school shares one IP, so an IP limit punishes everyone together. That part is general reasoning, not sourced.',
       },
     },
     {
       id: 'token-bucket',
       name: 'A token bucket',
       banner:
-        "A rate limiter turns away a client's extra requests the moment they arrive. One way to build it is a token bucket: a bucket holds tokens, every request takes one, and tokens drop back in at a steady rate. An empty bucket means refused. The simulator's limiter does not tell clients apart, so we put one on the noisy client's own path.",
+        'A token bucket gives each request a token and refills steadily. Empty means refused. We put one on the noisy path.',
       predict: {
-        ask: 'The limiter has a fixed limit a second, and the noisy client sends far more than that. How many requests from it reach the server?',
-        choices: [
-          'About as many as the limit allows',
-          'About as many as the client sends',
-          'About half of what it sends',
-        ],
+        ask: 'How many noisy requests reach the server?',
+        choices: ['About the limit', 'All it sends', 'About half'],
         answer: 0,
       },
       act: {
-        label: "Put a rate limiter on the noisy client's path",
+        label: 'Limit the noisy client',
         change: { kind: 'build', build: withLimiter },
       },
       watch: [
@@ -195,13 +192,13 @@ export const RATE_LIMITER: Question = {
         goodDone: { probe: { of: 'served', node: 'good' }, as: 'rate' },
         goodAsked: { probe: { of: 'arriving', node: 'good' }, as: 'rate' },
       },
-      why: "The limiter's rate is {limit} a second. It let through {admitted} and turned away {refused} a second at once, so the API server dropped to {apiBusy} full. The well-behaved client is answered at {goodDone} a second again, close to the {goodAsked} it sends. The top bar's Failing now counts the requests turned away on purpose, so it can look worse while the system is healthier.",
+      why: 'The limit is {limit} a second: {admitted} got through and {refused} were turned away. The server fell to {apiBusy} full, and the good client got {goodDone} of its {goodAsked}.',
       interviewers: {
         ask: 'Token bucket or sliding window? Why?',
-        hint: 'A token bucket has two separate settings: the average rate and how big a burst it allows. Stripe and Hello Interview both pick it. Redis and Cloudflare cover the window versions.',
+        hint: 'A token bucket has two settings: average rate and burst size. Stripe and Hello Interview both pick it. Redis and Cloudflare cover window versions.',
       },
       whatIf: {
-        label: 'What if there is no limit?',
+        label: 'Remove the limit',
         node: 'limiter',
         patch: { rateLimitRps: 10_000, burst: 10_000 },
         watch: [
@@ -226,26 +223,26 @@ export const RATE_LIMITER: Question = {
           goodAsked: { probe: { of: 'arriving', node: 'good' }, as: 'rate' },
           p99: { probe: { of: 'p99' }, as: 'ms' },
         },
-        say: 'With the limit lifted, the well-behaved client was answered at only {goodDone} a second though it sends {goodAsked}, and the slowest 99 in 100 requests took {p99} or less.',
+        say: 'With no limit, the good client got just {goodDone} of its {goodAsked} a second, and the slowest 99 in 100 took {p99} or less.',
       },
     },
     {
       id: 'burst',
       name: 'Rate and burst',
       banner:
-        'A token bucket has two settings. The rate is how fast tokens come back, the long-run average. The burst is how many tokens the bucket holds, so how many requests can arrive at once. Now the noisy client averages less than the rate, but it sends its requests in clumps (many at the same moment).',
+        'Rate is how fast tokens refill; burst is how many fit. This client sends in clumps, under the limit on average.',
       setup: toClumpy,
       predict: {
-        ask: 'The client averages under the limit, but its requests come in clumps. We make the bucket smaller than a clump. Does the limiter turn some away?',
+        ask: 'Small bucket, clumpy client. Does some traffic get refused?',
         choices: [
-          'No, the average is under the limit',
-          'Yes, a clump bigger than the bucket is partly refused',
+          'No, average is under the limit',
+          'Yes, clumps overflow the bucket',
           'Only if the server is slow',
         ],
         answer: 1,
       },
       act: {
-        label: 'Make the bucket small',
+        label: 'Shrink the bucket',
         change: { kind: 'config', node: 'limiter', patch: SMALL_BUCKET },
       },
       watch: [
@@ -274,13 +271,13 @@ export const RATE_LIMITER: Question = {
         asked: { probe: { of: 'arriving', node: 'limiter' }, as: 'rate' },
         refused: { probe: { of: 'refused', node: 'limiter' }, as: 'rate' },
       },
-      why: 'With room for only {burst} tokens, {refused} a second of the {asked} the client sent were turned away, though its average is under the limit of {limit}. A clump bigger than the bucket is cut off.',
+      why: 'The bucket holds only {burst} tokens, so {refused} a second of {asked} were turned away, though the average is under the limit of {limit}.',
       interviewers: {
-        ask: 'How do you pick the bucket size and the refill rate?',
-        hint: 'ByteByteGo says tuning the two is hard. The rate is the average you want to allow; the size is how rough a clump you will absorb. Redis also describes the fixed window, which can pass about twice the limit across a window boundary. The simulator only has a token bucket.',
+        ask: 'How do you pick bucket size and refill rate?',
+        hint: 'ByteByteGo says tuning both is hard. Rate is your average; size is how big a clump you absorb. The simulator only has a token bucket.',
       },
       whatIf: {
-        label: 'What if the bucket is big again?',
+        label: 'Make the bucket big again',
         node: 'limiter',
         patch: BIG_BUCKET,
         watch: [
@@ -312,22 +309,22 @@ export const RATE_LIMITER: Question = {
           admitted: { probe: { of: 'admitted', node: 'limiter' }, as: 'rate' },
           p99: { probe: { of: 'p99' }, as: 'ms' },
         },
-        say: 'With room for {burst} tokens, the limiter let {admitted} a second through of the {asked} sent and turned away {refused}. A bucket big enough for a clump lets it all in. The cost is that the server takes each clump at once: the slowest 99 in 100 requests took {p99} or less.',
+        say: 'With room for {burst} tokens, {admitted} a second got through and {refused} were turned away. Clumps hit the server whole: the slowest 99 in 100 took {p99} or less.',
       },
     },
     {
       id: 'many-servers',
       name: 'Many servers',
       banner:
-        'Real systems have several servers behind a load balancer (a program that shares requests out between them). If every server keeps its own count, each only sees its own share of a client, so each lets that share through. Here a busy client is sent to two servers, with a limiter on each.',
+        'A load balancer (it shares requests between servers) sends this client to two servers. Each server counts on its own.',
       setup: toLocalLimiters,
       predict: {
-        ask: 'Each server has its own limiter with the same limit, and the client sends far more than that. Compared with one limiter of that size for everything, how much gets through? (Add up the two let-through figures on the canvas.)',
-        choices: ['The same as one limiter', 'About double', 'About half'],
+        ask: 'Each server has its own limiter. How much passes in total?',
+        choices: ['Same as one limiter', 'About double', 'About half'],
         answer: 1,
       },
       act: {
-        label: 'Count in one place, in front of the load balancer',
+        label: 'Count in one place',
         change: { kind: 'build', build: toOneLimiter },
       },
       watch: [
@@ -352,13 +349,13 @@ export const RATE_LIMITER: Question = {
           as: 'rate',
         },
       },
-      why: 'One limiter in front saw all {asked} requests a second the client sent and let through {admitted}, against its limit of {limit}. With a counter on each server, each one only saw its own share and let through up to its own full limit of {limit}. Before you pressed the button the two let-through figures together were close to double what one limiter lets through.',
+      why: 'One limiter in front saw all {asked} a second and let through {admitted}, near its limit of {limit}. Separate counters each let through a full limit, about double.',
       interviewers: {
-        ask: 'Where does the limiter live: in each server, in a separate service, or in the gateway?',
-        hint: 'Hello Interview prefers the gateway: it stops traffic before the app servers and needs no extra call. A separate service gives richer rules but adds a round trip to every request.',
+        ask: 'Limiter in each server, a service, or the gateway?',
+        hint: 'Hello Interview prefers the gateway: it stops traffic early and needs no extra call. A separate service allows richer rules but adds a round trip.',
       },
       whatIf: {
-        label: 'What if a server crashes?',
+        label: 'Crash a server',
         node: 'api2',
         fault: 'crash',
         watch: [
@@ -383,26 +380,26 @@ export const RATE_LIMITER: Question = {
             as: 'rate',
           },
         },
-        say: 'With the second server down, the single limiter still let through {admitted} a second, against its limit of {limit}, and the first server was {apiBusy} full. One count in front does not change when a server goes away.',
+        say: 'With the second server down, the single limiter still let through {admitted} a second. One count in front does not change.',
       },
     },
     {
       id: 'load-shedder',
       name: 'Shed load',
       banner:
-        'A limiter is about one client being fair. Overload is about the whole system. Now lots of different people send at once, some more important than others, and the gate is set to what the servers can safely take. A load shedder (a gate that turns away the less important requests first) decides who is dropped, instead of picking at random.',
+        'A load shedder (a gate that drops the less important requests first) protects the whole system. Many people send at once.',
       setup: toCrowd,
       predict: {
-        ask: 'Too much traffic arrives, and a plain limiter drops requests without caring which. What protects the important requests better?',
+        ask: 'Overload hits. What protects the important requests?',
         choices: [
-          'A stricter limit for each client',
-          'A load shedder that drops the less important first',
-          'Neither makes a difference',
+          'A stricter limit per client',
+          'A shedder drops the least important',
+          'Neither helps',
         ],
         answer: 1,
       },
       act: {
-        label: 'Swap the limiter for a load shedder',
+        label: 'Swap in a load shedder',
         change: { kind: 'build', build: withShedder },
       },
       watch: [
@@ -431,13 +428,13 @@ export const RATE_LIMITER: Question = {
         lowKept: { probe: { of: 'lowAdmitted', node: 'limiter' }, as: 'rate' },
         lowLost: { probe: { of: 'lowShed', node: 'limiter' }, as: 'rate' },
       },
-      why: 'The shedder let {highKept} important requests a second through and turned away {highLost} of them. It let {lowKept} less important ones through and turned away {lowLost}. A plain limiter at the same rate, as this step opened, turned away more than half of all requests and did not look at which were important.',
+      why: 'The shedder let {highKept} important requests a second through and turned away {highLost}. For the less important, it let {lowKept} through and turned away {lowLost}.',
       interviewers: {
-        ask: "If the limiter's own store dies, do you fail open or fail closed?",
-        hint: 'The sources disagree. Stripe says limiter errors must not affect requests, so it fails open. Hello Interview argues for failing closed, because limiter failures often happen at traffic spikes. It depends on what the endpoint protects.',
+        ask: "If the limiter's store dies, fail open or closed?",
+        hint: 'The sources disagree. Stripe fails open so limiter errors never hit requests. Hello Interview fails closed, since failures happen at traffic spikes. It depends.',
       },
       whatIf: {
-        label: 'What if the shedder crashes?',
+        label: 'Crash the shedder',
         node: 'limiter',
         fault: 'crash',
         watch: [
@@ -459,14 +456,14 @@ export const RATE_LIMITER: Question = {
         facts: {
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'With the shedder down, {failing} of all requests failed. In the simulator a crashed gate lets nothing through, which is called failing closed. Some real systems choose to let traffic through instead.',
+        say: 'With the shedder down, {failing} of all requests failed. A crashed gate here lets nothing through (failing closed). Some real systems let traffic through instead.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Each client with its own limit, a bucket sized for its bursts, one count in front of the servers, and a shedder for overall overload. Give it a few seconds to settle.',
+        'Per-client limits, a right-sized bucket, one count up front, and a shedder for overload. Give it a few seconds to settle.',
       watch: [
         {
           when: [
@@ -498,7 +495,7 @@ export const RATE_LIMITER: Question = {
         goodAsked: { probe: { of: 'arriving', node: 'good' }, as: 'rate' },
         apiBusy: { probe: { of: 'busy', node: 'api' }, as: 'pct' },
       },
-      why: 'Final numbers: the shedder lets {highKept} important requests a second through and turns away {lowLost} less important ones, the well-behaved client is answered at {goodDone} a second against the {goodAsked} it sends (each is read over a short window, so they can differ a little), and the API server is {apiBusy} full.',
+      why: 'The shedder lets {highKept} important requests a second through and turns away {lowLost} less important ones. The good client gets {goodDone} of its {goodAsked}, and the API server is {apiBusy} full.',
       wrapUp: {
         cannotShow: [
           {

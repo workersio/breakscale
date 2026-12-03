@@ -49,9 +49,11 @@ export const URL_SHORTENER: Question = {
   blurb: 'Build it one piece at a time, and watch what each piece fixes.',
   intro: {
     title: 'The question',
+    headline: 'About 100 million new links a day',
     does: [
       'Turn a long web address into a short link.',
-      'Send anyone who opens a short link to the long address.',
+      'Send anyone who opens it to the long address.',
+      'Stay fast and up when clicks surge.',
     ],
     how: {
       by: { text: 'Hello Interview', href: HELLO_BITLY.href },
@@ -65,19 +67,19 @@ export const URL_SHORTENER: Question = {
     quoted: [
       {
         by: 'ByteByteGo assumes',
-        say: '100 million new links a day, which is about 1,160 new links a second, and 10 clicks for every new link, which is about 11,600 clicks a second.',
+        say: '100 million new links a day, about 1,160 a second, and 10 clicks per link, about 11,600 clicks a second.',
         ref: { text: 'ByteByteGo', href: BYTEBYTEGO.href },
       },
       {
         by: 'Hello Interview assumes',
-        say: '100 million daily users with 5 clicks each, which is 500 million clicks a day, or about 5,787 clicks a second. It puts new links at about 100,000 a day, roughly 1 a second.',
+        say: '100 million daily users, 5 clicks each: about 5,787 clicks a second. New links: about 100,000 a day.',
         ref: { text: 'Hello Interview', href: HELLO_BITLY.href },
       },
     ],
     method:
-      'To get a rate, divide what happens in a day by 86,400, the seconds in a day. Clicks far outnumber new links in every source, so we design for clicks first.',
+      "Divide a day's count by 86,400 (seconds in a day). Clicks far outnumber new links, so design for clicks.",
     framing: {
-      say: 'This path teaches how systems behave when they get busy. Interview practice is a bonus: Hello Interview says entry-level roles usually do not include a system design interview.',
+      say: 'This path teaches how busy systems behave. Interviews are a bonus: entry-level roles usually skip system design, says Hello Interview.',
       ref: HELLO_PREPARE,
     },
   },
@@ -87,9 +89,9 @@ export const URL_SHORTENER: Question = {
       id: 'one-server',
       name: 'One server',
       banner:
-        'A URL shortener turns a long web address into a short link. Each click asks our API server (the program that answers it) where the link points, and the server looks it up in a database (the store that holds every link).',
+        'A click asks an API server (the program that answers) where a link goes. It asks a database, the store of links.',
       predict: {
-        ask: 'We are about to send 1,000 clicks a second. Which part gives out first?',
+        ask: '1,000 clicks a second arrive. What gives out first?',
         choices: ['The API server', 'The database', 'Neither, it copes fine'],
         answer: 1,
       },
@@ -119,17 +121,17 @@ export const URL_SHORTENER: Question = {
       },
       why: 'The {first} fills up first. It is {dbBusy} full and can only finish {dbDone} clicks a second, so {failing} of clicks fail.',
       interviewers: {
-        ask: 'What is your read to write ratio, and how did you get it?',
-        hint: 'The sources assume anything from 10 reads per new link up to 1,000. Say which you assume and why.',
+        ask: 'What read to write ratio do you assume, and why?',
+        hint: 'Sources assume anything from 10 reads per new link to 1,000. Pick one and say why.',
       },
     },
     {
       id: 'more-servers',
       name: 'More servers',
       banner:
-        'API servers do not remember anything between clicks, so we can add more of them. A load balancer (a program that shares the clicks out between them) sits in front.',
+        'Servers keep nothing between clicks, so we can add more. A load balancer (it shares clicks out between them) sits in front.',
       predict: {
-        ask: 'We add two more API servers. Does that fix the problem?',
+        ask: 'We add two more servers. Does that fix it?',
         choices: [
           'Yes, it is fixed',
           'No, the database is still stuck',
@@ -138,7 +140,7 @@ export const URL_SHORTENER: Question = {
         answer: 1,
       },
       act: {
-        label: 'Add a load balancer and two servers',
+        label: 'Add a balancer and two servers',
         change: { kind: 'build', build: withMoreServers },
       },
       watch: [
@@ -160,19 +162,19 @@ export const URL_SHORTENER: Question = {
         dbArr: { probe: { of: 'arriving', node: 'db' }, as: 'rate' },
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
       },
-      why: 'The servers keep up now, but {dbArr} clicks a second reach the database and it still finishes only {dbDone}. More servers send it more work, not more capacity.',
+      why: 'The servers keep up, but {dbArr} clicks a second reach the database, which finishes only {dbDone}. More servers mean more work for it, not more capacity.',
       interviewers: {
-        ask: 'Why can you add API servers freely, but not copies of the database?',
-        hint: 'A server that keeps nothing between clicks can be copied: any copy answers any click. A database holds the data, so copies must be kept in step.',
+        ask: 'Why copy servers freely, but not the database?',
+        hint: 'A server keeps nothing between clicks, so any copy can answer. A database holds data, so copies must stay in step.',
       },
     },
     {
       id: 'cache',
       name: 'A cache',
       banner:
-        'We assume a few short links are far more popular than the rest. A cache keeps their answers in fast memory, so most clicks never reach the database.',
+        'A few links get most clicks. A cache, fast memory for popular answers, lets most clicks skip the database.',
       predict: {
-        ask: 'With a cache in front of the database, how many clicks can it answer on its own?',
+        ask: 'With a cache, how many clicks can it answer?',
         choices: ['Almost none', 'About half', 'Most of them'],
         answer: 2,
       },
@@ -201,11 +203,11 @@ export const URL_SHORTENER: Question = {
       },
       why: 'The cache answers {hit} of clicks, so the database only sees {dbArr} a second instead of {cacheArr}.',
       interviewers: {
-        ask: 'What do you do when the cache is full, and when a link is deleted or expires?',
-        hint: 'Hello Interview drops the least recently used link when the cache is full, and keeps a cached link no longer than the link itself lives.',
+        ask: 'What happens when the cache is full, or a link expires?',
+        hint: 'Hello Interview drops the least recently used link when full, and never caches a link longer than it lives.',
       },
       whatIf: {
-        label: 'What if the cache restarts?',
+        label: 'Restart the cache',
         node: 'cache',
         fault: 'restart',
         opts: { downMs: 2000 },
@@ -228,17 +230,17 @@ export const URL_SHORTENER: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
         },
-        say: 'In this design every click goes through the cache, so while it was down up to {failPeak} of clicks failed. It came back empty and has refilled to {keys} links.',
+        say: 'Every click goes through the cache, so up to {failPeak} of clicks failed while it was down. It came back empty and refilled to {keys} links.',
       },
     },
     {
       id: 'replicas',
       name: 'Read copies',
       banner:
-        'Traffic has grown, so more clicks miss the cache and the database is the limit again. A read replica is a copy of the database that only answers reads, so several copies can share the misses. The original, which still takes every new link, is called the primary. The cost: a copy can be a moment behind the primary.',
+        'Traffic grew, so the database is the limit again. A read replica, a copy that only answers reads, shares the misses.',
       setup: withGrowth,
       predict: {
-        ask: 'What is the cost of read copies?',
+        ask: 'What do read copies cost?',
         choices: [
           'They cost nothing',
           'A read may return old data',
@@ -282,13 +284,13 @@ export const URL_SHORTENER: Question = {
         },
         stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
       },
-      why: 'The {copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} full and {failing} of clicks fail. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
+      why: 'The {copies} copies shared the {dbArr} requests a second the cache missed, so the database is {dbBusy} full. The price: with {lag} lag, {stale} of reads came from a copy that was behind.',
       interviewers: {
         ask: 'Where is the single point of failure now?',
-        hint: 'The System Design Primer sends cache misses to read replicas and writes to a master that has a standby. Think about what happens to new links if the primary goes down.',
+        hint: 'The Primer sends writes to a master with a standby. Think what happens to new links if the primary dies.',
       },
       whatIf: {
-        label: 'What if the copies fall further behind?',
+        label: 'Let the copies fall behind',
         node: 'db',
         patch: { replicationLagMs: 2000 },
         watch: [
@@ -316,16 +318,16 @@ export const URL_SHORTENER: Question = {
           },
           stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
         },
-        say: 'With {lag} of lag, {stale} of reads came from a copy that was behind. For a shortener, that shows up as a brand new link not working for a moment.',
+        say: 'With {lag} of lag, {stale} of reads came from a copy that was behind. So a new link may not work for a moment.',
       },
     },
     {
       id: 'viral',
       name: 'A viral link',
       banner:
-        'Until now traffic was steady. Real traffic jumps: one link gets shared, nearly every click is for it, and the clicks arrive in short bursts far above normal. We will make that happen and see where the extra clicks land. The burst is short, so the numbers below are taken at its peak.',
+        'Real traffic jumps: one link gets shared and nearly every click wants it. Watch where the burst lands.',
       predict: {
-        ask: 'A link goes viral. Which part gives out first?',
+        ask: 'A link goes viral. What gives out first?',
         choices: ['The cache', 'The database', 'The API servers'],
         answer: 2,
       },
@@ -351,19 +353,19 @@ export const URL_SHORTENER: Question = {
         apiPeak: { probe: { of: 'busy', node: 'api' }, as: 'pct', peak: true },
         failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: 'At the peak, {peakLoad} clicks a second arrived, and the cache answered {hit} of them. At their busiest the database side was {dbPeak} full, the cache {cachePeak} and the first API server {apiPeak}. The cache absorbing the hot link is why the load moved to the API servers. At the worst moment {failPeak} of clicks failed.',
+      why: 'At the peak, {peakLoad} clicks a second came and the cache answered {hit}. Busiest, the database was {dbPeak} full, the cache {cachePeak}, the API server {apiPeak}, so {failPeak} of clicks failed.',
       interviewers: {
-        ask: 'What breaks first at 10 times the traffic, and how would you scale just that?',
-        hint: 'Hello Interview splits reading (opening a link) and writing (creating one) into separate services, so each can grow on its own.',
+        ask: 'What breaks first at 10 times the traffic?',
+        hint: 'Hello Interview splits reading and writing into separate services, so each grows on its own.',
       },
     },
     {
       id: 'rate-limit',
       name: 'Limit creates',
       banner:
-        "Anyone can ask to create a short link, and a script could ask without end. A rate limiter (called the limiter below) lets through a steady number of requests a second and turns the rest away at once. The viral burst is over. Here a second group of visitors creates links, on a write path (the part of the system that saves new links) of its own so we can watch it. The top bar's Failing figure counts the creates the limiter turns away.",
+        'A script could create links without end. A rate limiter lets a steady number through and turns the rest away at once.',
       predict: {
-        ask: 'A flood of create requests arrives. What does the limiter do with the extras?',
+        ask: 'A flood of creates arrives. What happens to the extras?',
         choices: [
           'Queues them for later',
           'Turns them away at once',
@@ -373,7 +375,7 @@ export const URL_SHORTENER: Question = {
       },
       setup: endSpike,
       act: {
-        label: 'Add link creators behind a rate limiter',
+        label: 'Add creators behind a limiter',
         change: { kind: 'build', build: withCreates },
       },
       watch: [
@@ -399,11 +401,11 @@ export const URL_SHORTENER: Question = {
       },
       why: 'Creators asked for {asked} new links a second. The limiter let {admitted} through and turned away {refused}, so the write path stayed {linksBusy} full.',
       interviewers: {
-        ask: 'Do you limit per IP address, per user or per API key, and where does the limiter run?',
-        hint: "ByteByteGo says to limit by IP address or other rules. Stripe's article limits each user. Pick one and say why.",
+        ask: 'Limit per IP, per user or per API key, and where?',
+        hint: 'ByteByteGo limits by IP or other rules. Stripe limits each user. Pick one and say why.',
       },
       whatIf: {
-        label: 'What if there is no limit?',
+        label: 'Remove the limit',
         node: 'limiter',
         patch: { rateLimitRps: 10_000, burst: 10_000 },
         watch: [
@@ -422,14 +424,14 @@ export const URL_SHORTENER: Question = {
           linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
           linksDone: { probe: { of: 'served', node: 'links' }, as: 'rate' },
         },
-        say: 'With no limit, {admitted} creates a second reached the write path. The write path was {linksBusy} full and could finish only {linksDone} a second, so the rest waited or failed.',
+        say: 'With no limit, {admitted} creates a second hit the write path. It was {linksBusy} full and finished only {linksDone} a second, so the rest waited or failed.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Clicks go through a load balancer and a cache, the misses spread over read copies, and new links pass a rate limiter first. Give it a few seconds to settle.',
+        'Clicks pass a load balancer and a cache, misses spread over read copies, and new links pass a limiter. Let it settle.',
       watch: [
         {
           when: [
@@ -452,7 +454,7 @@ export const URL_SHORTENER: Question = {
         refused: { probe: { of: 'refused', node: 'limiter' }, as: 'rate' },
         linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
       },
-      why: 'Final numbers: the cache answers {hit} of clicks and the database side is {dbBusy} full. The rate limiter turns away {refused} creates a second, and the write path is {linksBusy} full.',
+      why: 'Final numbers: the cache answers {hit} of clicks and the database side is {dbBusy} full. The limiter turns away {refused} creates a second, and the write path is {linksBusy} full.',
       wrapUp: {
         cannotShow: [
           {

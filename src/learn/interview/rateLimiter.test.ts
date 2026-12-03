@@ -151,7 +151,7 @@ describe('every step holds its lesson, at several seeds', () => {
       ).toBeGreaterThanOrEqual(0.9);
       expect(node(r.snap, 'good').throughput).toBeLessThan(calmServed * 0.5);
       expect(node(r.snap, 'good').errorRate).toBeGreaterThan(0.5);
-      expect(r.session.why).toMatch(/^The noisy client sent [\d,]+ requests a second/);
+      expect(r.session.why).toMatch(/^The noisy client sent [\d,]+ a second/);
       if (seed === 1) console.log('[a seed 1]', r.tookMs, 'ms', r.session.why);
     }
   });
@@ -175,7 +175,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(good).toBeGreaterThan(node(flood.snap, 'good').throughput * 2.5);
       expect(node(r.snap, 'api').utilization).toBeLessThan(0.6);
       expect(r.snap.system.p99).toBeLessThan(flood.snap.system.p99 * 0.7);
-      expect(r.session.why).toMatch(/^The limiter's rate is 150 a second\./);
+      expect(r.session.why).toMatch(/^The limit is 150 a second: /);
       if (seed === 1) console.log('[b seed 1]', r.tookMs, 'ms', r.session.why);
     }
   });
@@ -219,7 +219,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(refused).toBeGreaterThan(bigRefused * 10);
       // The cost named in the what-if: let through whole, clumps hit the server at once.
       expect(bigP99).toBeGreaterThan(p99);
-      expect(r.session.why).toMatch(/^With room for only 3 tokens, /);
+      expect(r.session.why).toMatch(/^The bucket holds only 3 tokens, /);
       if (seed === 1) {
         console.log('[c seed 1]', r.tookMs, 'ms', r.session.why);
       }
@@ -237,7 +237,7 @@ describe('every step holds its lesson, at several seeds', () => {
       );
       expect(asked).toBeLessThan(LIMIT);
       expect(refused).toBeLessThan(asked * 0.05);
-      expect(r.session.said).toMatch(/^With room for 80 tokens, the limiter let/);
+      expect(r.session.said).toMatch(/^With room for 80 tokens, /);
       if (seed === 1) console.log('[c what-if seed 1]', r.tookMs, 'ms', r.session.said);
     }
   });
@@ -279,9 +279,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(one).toBeLessThan(110);
       expect(total).toBeGreaterThan(one * 1.8);
       expect(node(r.snap, 'limiter').arrivalRate).toBeGreaterThan(400);
-      expect(r.session.why).toMatch(
-        /^One limiter in front saw all [\d,]+ requests a second/,
-      );
+      expect(r.session.why).toMatch(/^One limiter in front saw all [\d,]+ a second/);
       if (seed === 1) {
         console.log('[d seed 1]', r.tookMs, 'ms', r.session.why);
         console.log('  local total', total.toFixed(0), 'one', one.toFixed(0));
@@ -394,7 +392,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(good).toBeGreaterThan(85);
       expect(node(r.snap, 'limiter').highAdmittedRate ?? 0).toBeGreaterThan(150);
       expect(node(r.snap, 'api').utilization).toBeLessThan(0.8);
-      expect(r.session.why).toMatch(/^Final numbers: the shedder lets/);
+      expect(r.session.why).toMatch(/^The shedder lets [\d,]+ important/);
       if (seed === 1) console.log('[f seed 1]', r.tookMs, 'ms', r.session.why);
     }
   });

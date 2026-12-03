@@ -112,7 +112,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'follows').utilization).toBeLessThan(0.7);
       expect(node(r.snap, 'feed').utilization).toBeLessThan(0.7);
       expect(r.snap.system.errorRate).toBeGreaterThan(0.2);
-      expect(r.session.why).toMatch(/^The posts database was \d/);
+      expect(r.session.why).toMatch(/^Only \d/);
       logAt1(seed, '1', r.session.why);
     }
   });
@@ -140,7 +140,7 @@ describe('every step holds its lesson, at several seeds', () => {
         node(before.snap, 'posts').utilization * 0.5,
       );
       expect(r.snap.system.errorRate).toBeLessThan(0.02);
-      expect(r.session.why).toMatch(/^Each second \d/);
+      expect(r.session.why).toMatch(/^\d+ posts became \d/);
       logAt1(seed, '2', r.session.why);
     }
   });
@@ -154,7 +154,7 @@ describe('every step holds its lesson, at several seeds', () => {
         3.3,
       );
       expect(node(r.snap, 'feed-a').utilization).toBeLessThan(0.9);
-      expect(r.session.said).toMatch(/^At \d/);
+      expect(r.session.said).toMatch(/^\d+ posts a second meant/);
       logAt1(seed, '2 what-if', r.session.said);
     }
   });
@@ -198,7 +198,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'fan-workers').utilization).toBeLessThan(0.5);
       const v = findBottleneck(r.topology, r.snap);
       expect(v.kind === 'problem' ? v.nodeId : '').toBe('big-workers');
-      expect(r.session.why).toMatch(/^The huge account's workers were \d/);
+      expect(r.session.why).toMatch(/^Its workers hit \d/);
       logAt1(seed, '4', r.session.why);
     }
   });
@@ -211,7 +211,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'fan-workers').utilization).toBeLessThan(0.5);
       expect(node(r.snap, 'posts').utilization).toBeLessThan(0.6);
       expect(r.snap.system.errorRate).toBeLessThan(0.02);
-      expect(r.session.why).toMatch(/^With the merge on read/);
+      expect(r.session.why).toMatch(/^The hot cache answered \d/);
       logAt1(seed, '5', r.session.why);
     }
   });
@@ -241,7 +241,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(p.dbPeak).toBeGreaterThan(0.4);
       // Nothing else suffers first: the fan-out workers stay well under the database.
       expect(node(r.snap, 'fan-workers').utilization).toBeLessThan(p.dbPeak);
-      expect(r.session.why).toMatch(/^The feed cache held up to \d+ remembered feeds/);
+      expect(r.session.why).toMatch(/^The cache held \d+ feeds/);
       logAt1(seed, '6', r.session.why);
     }
   });
@@ -257,7 +257,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'posts').utilization).toBeGreaterThan(
         node(calm.snap, 'posts').utilization,
       );
-      expect(r.session.said).toMatch(/^With room for only 6 feeds/);
+      expect(r.session.said).toMatch(/^With room for 6 feeds/);
       logAt1(seed, '6 what-if', r.session.said);
     }
   });
@@ -268,7 +268,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'feed-cache').hitRate).toBeGreaterThanOrEqual(0.85);
       expect(node(r.snap, 'posts').utilization).toBeLessThan(0.6);
       expect(node(r.snap, 'fan-workers').utilization).toBeLessThan(0.5);
-      expect(r.session.why).toMatch(/^Final numbers: the feed cache answers \d/);
+      expect(r.session.why).toMatch(/^The cache answers \d/);
       logAt1(seed, '7', r.session.why);
     }
   });

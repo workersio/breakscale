@@ -52,9 +52,11 @@ export const SCALE_FROM_ZERO: Question = {
   intro: {
     title: 'The question',
     does: [
-      'Run a site that starts with one visitor and keeps working as more arrive.',
-      'Find what gives out first, fix that, and look again.',
+      'Start with one visitor and keep working as more arrive.',
+      'Find what gives out first.',
+      'Fix it, then look again.',
     ],
+    headline: '10 million users, about 40,000 reads a second',
     how: {
       by: { text: 'System Design Primer', href: PRIMER_AWS.href },
       lines: [
@@ -66,24 +68,19 @@ export const SCALE_FROM_ZERO: Question = {
     quoted: [
       {
         by: 'The System Design Primer assumes',
-        say: '10 million users, 1 billion writes and 100 billion reads a month, which is 100 reads for every write, with 1 KB per write. Its own arithmetic: about 400 writes a second and 40,000 reads a second on average, and about 1 TB of new content a month.',
+        say: '10 million users, 100 reads for every write, about 40,000 reads and 400 writes a second.',
         ref: { text: 'System Design Primer', href: PRIMER_AWS.href },
       },
       {
         by: 'ByteByteGo assumes',
-        say: 'a visitor 30 ms from a nearby edge server against 120 ms from the origin, as an example of why a CDN (a network of caches near visitors) helps. It is a teaching example, not a measurement.',
+        say: 'a CDN (caches near visitors) cuts 120 ms to 30 ms. A teaching example, not measured.',
         ref: { text: 'ByteByteGo', href: BYTEBYTEGO.href },
-      },
-      {
-        by: 'Hello Interview assumes',
-        say: 'about 50 ms for a database read and about 1 ms for an in-memory cache read, as a rough illustration.',
-        ref: { text: 'Hello Interview: Caching', href: HELLO_CACHING.href },
       },
     ],
     method:
-      'To get a rate, divide a month or a day of traffic by the seconds in it. Reads far outnumber writes in every source here, so design for reads first.',
+      'Divide a month of traffic by its seconds to get a rate. Reads outnumber writes.',
     framing: {
-      say: 'This path teaches how systems behave when they get busy. Interview practice is a bonus: Hello Interview says entry-level roles usually do not include a system design interview.',
+      say: 'This path teaches how busy systems behave. Interview practice is a bonus.',
       ref: HELLO_PREPARE,
     },
   },
@@ -93,10 +90,10 @@ export const SCALE_FROM_ZERO: Question = {
       id: 'web-and-db',
       name: 'Web and database',
       banner:
-        'A tiny site can run everything on one machine. We start already split in two: a web server (the program that answers visitors) and a database (the store that keeps their data). Split, you can grow one without the other. Send many more visitors and see which fills up first.',
+        'We split the site in two: a web server answers visitors, a database keeps their data. Now send a crowd.',
       predict: {
-        ask: 'We are about to send 600 visitors a second. Which part gives out first?',
-        choices: ['The web server', 'The database', 'Neither, it copes fine'],
+        ask: 'We send 600 visitors a second. What gives out first?',
+        choices: ['The web server', 'The database', 'Neither, it copes'],
         answer: 0,
       },
       act: {
@@ -126,13 +123,13 @@ export const SCALE_FROM_ZERO: Question = {
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
         offeredRps: { probe: { of: 'load' }, as: 'rate' },
       },
-      why: 'The {first} filled up first. It was {webBusy} full while the database was only {dbBusy} full, and {failing} of visits failed. Only {goodputRps} of {offeredRps} visits a second were answered.',
+      why: 'The {first} filled up first. It was {webBusy} full, the database only {dbBusy}, and {failing} of visits failed. Just {goodputRps} of {offeredRps} a second got answered.',
       interviewers: {
         ask: 'Scale up or scale out, and why?',
-        hint: 'ByteByteGo and the Primer both say a bigger machine is simple but has a ceiling, costs a lot and leaves one machine that can fail. Adding more machines is what large systems end up doing.',
+        hint: 'A bigger machine is simple but has a ceiling and one point of failure. More machines is how big systems grow.',
       },
       whatIf: {
-        label: 'What if we just buy a bigger web server?',
+        label: 'Buy a bigger web server',
         node: 'web',
         patch: { capacity: 30 },
         watch: [
@@ -153,25 +150,21 @@ export const SCALE_FROM_ZERO: Question = {
           dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'With a bigger web server the database became the limit: it was {dbBusy} full and {failing} of visits still failed. The sources call a bigger machine vertical scaling.',
+        say: 'The database became the limit: {dbBusy} full, and {failing} of visits still failed. Bigger machines only move the problem.',
       },
     },
     {
       id: 'many-web',
       name: 'Many web servers',
       banner:
-        'A stateless server keeps nothing about you between requests, so any copy can answer any visitor. A load balancer (a program that shares visitors out between copies) sits in front. Add three copies and see what is limiting now.',
+        'A load balancer shares visitors between servers. Any copy can answer anyone. Add three and look again.',
       predict: {
-        ask: 'With three web servers, does the site keep up?',
-        choices: [
-          'Yes, it is fixed',
-          'No, the database is now the limit',
-          'It gets worse',
-        ],
+        ask: 'With three web servers, does it keep up?',
+        choices: ['Yes, fixed', 'No, the database now limits', 'It gets worse'],
         answer: 1,
       },
       act: {
-        label: 'Add a load balancer and three web servers',
+        label: 'Add a balancer and three servers',
         change: { kind: 'build', build: withMoreWeb },
       },
       watch: [
@@ -194,20 +187,20 @@ export const SCALE_FROM_ZERO: Question = {
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
         dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
       },
-      why: 'With three web servers, {dbArr} requests a second reached the database and it finished only {dbDone}. It was {dbBusy} full. More web servers sent it more work, not more capacity.',
+      why: 'The database got {dbArr} requests a second and finished {dbDone}, so it was {dbBusy} full. More servers sent more work, not more capacity.',
       interviewers: {
-        ask: 'What does stateless mean, and where do sessions go?',
-        hint: 'ByteByteGo moves session data out of the servers into a shared store, such as a database or Redis, so any copy can serve any visitor. Servers that keep sessions need sticky sessions, which make adding and removing servers harder. The simulator does not model sessions.',
+        ask: 'What does stateless mean?',
+        hint: 'No session data lives in the server. It sits in a shared store, so any copy can serve anyone. The simulator does not model sessions.',
       },
     },
     {
       id: 'cache',
       name: 'A cache',
       banner:
-        'A cache is fast memory that keeps answers you already looked up. If most visitors ask for the same popular things, most requests are answered there and never reach the database.',
+        'A cache is fast memory for popular answers. If most visitors ask for the same things, the database rarely gets asked.',
       predict: {
-        ask: "If the cache answers most requests, what happens to the database's load?",
-        choices: ['It stays the same', 'It falls a lot', 'It doubles'],
+        ask: "With a cache, what happens to the database's load?",
+        choices: ['Stays the same', 'It falls a lot', 'It doubles'],
         answer: 1,
       },
       act: {
@@ -235,13 +228,13 @@ export const SCALE_FROM_ZERO: Question = {
         cacheArr: { probe: { of: 'arriving', node: 'cache' }, as: 'rate' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The cache answered {hit} of requests, so the database saw {dbArr} a second instead of {cacheArr}, and {failing} of visits failed.',
+      why: 'The cache answered {hit} of requests, so the database saw {dbArr} a second, not {cacheArr}. {failing} of visits failed.',
       interviewers: {
-        ask: 'How long do you keep an answer, and what do you drop when the cache is full?',
-        hint: "ByteByteGo's example expires entries after an hour and says a short expiry reloads the database too often while a long one serves stale data. Hello Interview describes dropping the least recently used entry.",
+        ask: 'How long do you keep an answer?',
+        hint: 'Too short and the database gets hit often. Too long and answers go stale. When full, drop the least recently used.',
       },
       whatIf: {
-        label: 'What if the cache restarts?',
+        label: 'Restart the cache',
         node: 'cache',
         fault: 'restart',
         opts: { downMs: 2000 },
@@ -264,21 +257,21 @@ export const SCALE_FROM_ZERO: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
         },
-        say: 'While it was down {failPeak} of visits failed, because every visit goes through it here. It came back empty and refilled to {keys} items.',
+        say: 'While it was down, {failPeak} of visits failed, since every visit goes through it. It came back empty and refilled to {keys} items.',
       },
     },
     {
       id: 'read-copies',
       name: 'Read copies',
       banner:
-        'Traffic has grown, so even with the cache the database is the limit again. A read replica is a copy of the database that only answers reads. The original still takes every write. The cost: a copy can be a little behind.',
+        'Traffic grew, so the database is the limit again. A read replica is a copy that answers reads. It can lag behind.',
       setup: withGrowth,
       predict: {
-        ask: 'What is the cost of read copies?',
+        ask: 'What do read copies cost?',
         choices: [
-          'They cost nothing',
-          'A read may return old data',
-          'Writes get slower for everyone',
+          'Nothing',
+          'Reads can return old data',
+          'Writes slow down for everyone',
         ],
         answer: 1,
       },
@@ -317,13 +310,13 @@ export const SCALE_FROM_ZERO: Question = {
         },
         stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
       },
-      why: '{copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} full. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
+      why: '{copies} copies shared the {dbArr} requests a second, so the database side is {dbBusy} full. The price: with {lag} of lag, {stale} of reads were behind.',
       interviewers: {
         ask: 'What happens when the primary fails?',
-        hint: 'ByteByteGo says promoting a copy is hard because it may hold older data. The Primer lists lost writes if the primary dies before copying, and growing lag as copies multiply.',
+        hint: 'A copy may hold older data, so promoting it can lose writes. More copies also means more lag to manage.',
       },
       whatIf: {
-        label: 'What if the copies fall further behind?',
+        label: 'Let the copies fall behind',
         node: 'db',
         patch: { replicationLagMs: 2000 },
         watch: [
@@ -358,19 +351,15 @@ export const SCALE_FROM_ZERO: Question = {
       id: 'queue',
       name: 'A queue',
       banner:
-        "Some jobs are slow, like resizing a photo. A queue is a line where jobs wait. The visitor gets an answer at once, and workers (programs that take jobs off the line) do the slow part. We pause the main site's visitors so the numbers are only about uploads. Watch what a burst of uploads does with and without the line.",
+        'Slow jobs, like resizing photos, wait in a queue. The visitor gets an answer at once and workers do the job.',
       setup: (t) => withUploads(withSiteQuiet(t)),
       predict: {
-        ask: 'A burst of uploads arrives, each taking 0.4 seconds of work. With no queue, what happens?',
-        choices: [
-          'They all finish a bit late',
-          'Most fail during the burst',
-          'Nothing changes',
-        ],
+        ask: 'A burst of uploads arrives with no queue. What happens?',
+        choices: ['All finish a bit late', 'Most fail in the burst', 'Nothing changes'],
         answer: 1,
       },
       act: {
-        label: 'Put a queue and workers in between',
+        label: 'Add a queue and workers',
         change: { kind: 'build', build: withQueue },
       },
       watch: [
@@ -393,13 +382,13 @@ export const SCALE_FROM_ZERO: Question = {
         waitPeak: { probe: { of: 'waiting', node: 'line' }, as: 'count', peak: true },
         workerBusy: { probe: { of: 'busy', node: 'workers' }, as: 'pct', peak: true },
       },
-      why: 'Each burst failed most uploads when the resizer was asked directly, and with the queue {failPeak} failed at worst. The line peaked at {waitPeak} jobs and the workers were {workerBusy} full as they drained it.',
+      why: 'With no queue, a burst failed most uploads. With one, {failPeak} failed at worst, the line peaked at {waitPeak} jobs, and workers were {workerBusy} full.',
       interviewers: {
-        ask: 'What if a job is delivered twice, or the queue fills?',
-        hint: 'The Primer says to cap the queue and answer with an "unavailable, try later" response when it is full, and to have clients retry with growing waits. The engine can inject duplicate delivery, but this lesson does not use it.',
+        ask: 'What if a job arrives twice, or the queue fills?',
+        hint: 'Cap the queue and answer "try later" when it is full. Clients retry with growing waits.',
       },
       whatIf: {
-        label: 'What if the workers stop for a while?',
+        label: 'Stop the workers for a while',
         node: 'workers',
         fault: 'pause',
         opts: { pauseMs: 12000 },
@@ -425,17 +414,17 @@ export const SCALE_FROM_ZERO: Question = {
           waitPeak: { probe: { of: 'waiting', node: 'line' }, as: 'count', peak: true },
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
         },
-        say: 'With the workers stopped the line grew to {waitPeak} jobs waiting, and at worst {failPeak} of uploads failed. The visitors still got an answer, but the work was not getting done.',
+        say: 'The line grew to {waitPeak} jobs and {failPeak} of uploads failed at worst. Visitors got answers, but the work piled up.',
       },
     },
     {
       id: 'shards',
       name: 'Shards',
       banner:
-        'A shard is one slice of the data, kept on its own machine. Which slice a request goes to depends on a key, like the user ID. Writes cannot use read copies, so here we split a busy write store four ways. Uploads pause so the numbers are only about writes.',
+        'A shard is one slice of the data on its own machine, picked by a key like user ID. Writes need shards.',
       setup: (t) => withWrites(withUploadsQuiet(t)),
       predict: {
-        ask: 'Splitting one store into four shards: how much more can it take?',
+        ask: 'Four shards instead of one: how much more can it take?',
         choices: ['About the same', 'Several times more', 'Only a little more'],
         answer: 1,
       },
@@ -469,13 +458,13 @@ export const SCALE_FROM_ZERO: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         avgBusy: { probe: { of: 'shardAverage', node: 'store' }, as: 'pct' },
       },
-      why: 'The one store finished at most {before} writes a second. Four shards finished {after} writes a second, and {failing} of writes failed. The shards averaged {avgBusy} full.',
+      why: 'One store finished {before} writes a second at most. Four shards finished {after}, with {failing} failing and an average of {avgBusy} full.',
       interviewers: {
-        ask: 'How do you pick the shard key, and what is the hot spot problem?',
-        hint: 'ByteByteGo describes user_id % 4, the "celebrity" problem where one key overloads a shard, and the pain of joins and moving data when you add shards. It treats sharding as the last step, after everything else.',
+        ask: 'How do you pick the shard key?',
+        hint: 'A bad key makes a hot spot, where one shard takes most traffic. Joins and moving data get harder, so shard last.',
       },
       whatIf: {
-        label: 'What if one account sends half of all writes?',
+        label: 'One account sends half the writes',
         node: 'store',
         patch: { hotKeyFraction: 0.5 },
         watch: [
@@ -500,14 +489,14 @@ export const SCALE_FROM_ZERO: Question = {
           avgBusy: { probe: { of: 'shardAverage', node: 'store' }, as: 'pct' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'One shard ran {maxBusy} full while the average was {avgBusy}, and {failing} of writes failed. Adding more shards does not help, because one key still lives on one shard.',
+        say: 'One shard ran {maxBusy} full while the average was {avgBusy}, and {failing} of writes failed. More shards do not help, since one key lives on one shard.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Visitors go through a load balancer and web servers to a cache, the misses spread over read copies, uploads wait in a queue for workers, and writes are split over shards. All three paths run at once. Give it a few seconds to settle.',
+        'Everything runs at once: balancer, web servers, cache, read copies, queue and shards. Give it a few seconds to settle.',
       setup: withEverything,
       watch: [
         {
@@ -535,7 +524,7 @@ export const SCALE_FROM_ZERO: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
       },
-      why: 'Final numbers: the cache answers {hit} of reads and the database side is {dbBusy} full. The shards average {avgBusy} full. {goodputRps} requests a second are answered and {failing} fail.',
+      why: 'Final numbers: the cache answers {hit} of reads and the database side is {dbBusy} full. Shards average {avgBusy}. {goodputRps} requests a second are answered, {failing} fail.',
       wrapUp: {
         cannotShow: [
           {

@@ -46,9 +46,9 @@ export const NEWS_FEED: Question = {
   intro: {
     title: 'The question',
     does: [
-      'Let someone publish a post.',
-      'Let someone follow other people, one direction: you see their posts, they do not see yours.',
-      'Show a feed of the posts of the people you follow, newest first, and let you page through it.',
+      'Let people post.',
+      'Let people follow others, one way.',
+      'Show followed posts, newest first.',
     ],
     how: {
       by: { text: 'Hello Interview', href: HELLO_FEED.href },
@@ -60,27 +60,23 @@ export const NEWS_FEED: Question = {
         'Likes, comments and private posts are left out. ByteByteGo also covers pictures and video served from a CDN (a network of caches near readers), and the Primer adds push notifications.',
       ],
     },
+    headline: 'About 100,000 feed reads a second, by one source',
     quoted: [
       {
         by: 'ByteByteGo assumes',
-        say: '10 million daily active users, and up to 5,000 friends each. It does not work out reads and writes per second.',
+        say: '10 million daily active users, and up to 5,000 friends each.',
         ref: { text: 'ByteByteGo', href: BYTEBYTEGO_FEED.href },
       },
       {
-        by: 'Hello Interview assumes',
-        say: 'about 200 post IDs kept ready per user, at about 10 bytes each. That is about 2 KB a user, so about 4 TB for 2 billion users. Its point: keeping IDs, not whole posts, is cheap.',
-        ref: { text: 'Hello Interview', href: HELLO_FEED.href },
-      },
-      {
         by: 'The System Design Primer assumes',
-        say: '100 million active users, 500 million posts a day and an average of 10 followers per post, so about 5 billion deliveries a day. That is about 6,000 posts a second, about 60,000 deliveries a second and about 100,000 feed reads a second. These are its own twitter-shaped numbers, not a measure of any real product.',
+        say: '100 million users and 500 million posts a day, so about 100,000 feed reads a second.',
         ref: { text: 'System Design Primer', href: PRIMER_TWITTER.href },
       },
     ],
     method:
-      'To get a rate, divide what happens in a day by 86,400, the seconds in a day. To size storage, multiply rows per user by bytes per row. All three sources agree reads far outnumber posts, and that the number to watch is deliveries per post (the fan-out).',
+      'Divide a day by 86,400 seconds to get a rate. Watch deliveries per post, the fan-out.',
     framing: {
-      say: 'This path teaches how systems behave when they get busy. Interview practice is a bonus: Hello Interview says entry-level roles usually do not include a system design interview. One limit to know up front: the simulator has no per-account follower count, so "an account with a million followers" is drawn as a bigger job on its own path, not as data.',
+      say: 'This teaches how busy systems behave. The simulator has no follower counts, so a huge account is a slower job.',
       ref: HELLO_PREPARE,
     },
   },
@@ -90,14 +86,14 @@ export const NEWS_FEED: Question = {
       id: 'read-time',
       name: 'Build on read',
       banner:
-        'A feed is the list of posts from people you follow. The simplest way: when you open the app, look up who you follow, fetch each of their latest posts and sort them. The simulator does not run one query per followed account, so we stand in for that by making the posts database read slower. Then we run it with lots of readers.',
+        'A feed is posts from people you follow. Simplest way: build it fresh on every open.',
       predict: {
-        ask: 'Which part fills up first as readers grow?',
+        ask: 'What fills up first as readers grow?',
         choices: ['The feed service', 'The posts database', 'The follows lookup'],
         answer: 1,
       },
       act: {
-        label: 'Add the follows lookup and the posts database',
+        label: 'Build the feed on read',
         change: { kind: 'build', build: withReadTimeFeed },
       },
       watch: [
@@ -121,33 +117,33 @@ export const NEWS_FEED: Question = {
         goodput: { probe: { of: 'goodput' }, as: 'rate' },
         load: { probe: { of: 'load' }, as: 'rate' },
       },
-      why: 'The posts database was {dbBusy} full with {dbWaiting} requests waiting. Only {goodput} of {load} feed opens a second came back well.',
+      why: 'Only {goodput} of {load} feed opens came back well. The posts database was {dbBusy} full, with {dbWaiting} waiting.',
       interviewers: {
-        ask: 'Why does this stop working for someone who follows a lot of people?',
-        hint: 'The cost of one read grows with the number of accounts followed. That is the weakness Hello Interview points at in its naive design.',
+        ask: 'Why does this break for people who follow many accounts?',
+        hint: 'Each read costs more with every account followed. Hello Interview names this as the naive design flaw.',
       },
       whatIf: {
-        label: 'What if the follows lookup goes down?',
+        label: 'Kill the follows lookup',
         node: 'follows',
         fault: 'crash',
         watch: [{ when: [{ probe: { of: 'failing' }, atLeast: 0.9 }] }],
         figs: [{ probe: { of: 'failing' }, label: 'feed opens failing' }],
         facts: { failing: { probe: { of: 'failing' }, as: 'pct' } },
-        say: 'With the follows lookup down, {failing} of feed opens failed. You cannot build a feed without knowing who to read.',
+        say: '{failing} of feed opens failed. No follows, no feed.',
       },
     },
     {
       id: 'write-time',
       name: 'Build on post',
       banner:
-        'Instead of building the feed on every read, build it on every post. Each follower gets a ready-made list of post IDs, called a feed cache (a fast memory that keeps answers ready). Reading a feed is now one lookup. The price: one post becomes many writes. We draw four followers, and the follows lookup tells us who they are.',
+        'Build it when someone posts instead. Each follower gets a ready list in a feed cache, fast memory for popular answers.',
       predict: {
-        ask: 'A post is written into the feeds of four followers. How many writes does one post cause?',
+        ask: 'One post, four followers. How many writes?',
         choices: ['One write', 'Four writes', 'Forty writes'],
         answer: 1,
       },
       act: {
-        label: 'Write each post into every follower feed',
+        label: 'Write posts into follower feeds',
         change: { kind: 'build', build: withWriteTimeFeed },
       },
       watch: [
@@ -176,13 +172,13 @@ export const NEWS_FEED: Question = {
         hits: { probe: { of: 'hits', node: 'feed-cache' }, as: 'pct' },
         dbBusy: { probe: { of: 'busy', node: 'posts' }, as: 'pct' },
       },
-      why: 'Each second {posts} posts became {deliveries} writes into follower feeds. Feed reads were answered {hits} from the cache and the posts database fell to {dbBusy} full.',
+      why: '{posts} posts became {deliveries} feed writes. The cache answered {hits} of reads, so the database fell to {dbBusy} full.',
       interviewers: {
         ask: 'What did you trade away?',
-        hint: 'More writes and more storage, plus wasted work for people who never open the app. ByteByteGo and Hello Interview both say so.',
+        hint: 'More writes and storage, and wasted work for people who never open the app.',
       },
       whatIf: {
-        label: 'What if people post three times as often?',
+        label: 'Triple the posting',
         node: 'poster',
         patch: { rps: 90 },
         watch: [
@@ -199,22 +195,22 @@ export const NEWS_FEED: Question = {
           postRps: { probe: { of: 'arriving', node: 'topic' }, as: 'rate' },
           deliveryRps: { probe: { of: 'deliveries', node: 'topic' }, as: 'rate' },
         },
-        say: 'At {postRps} posts a second the feed stores took {deliveryRps} writes a second.',
+        say: '{postRps} posts a second meant {deliveryRps} feed writes a second.',
       },
     },
     {
       id: 'background',
       name: 'In the background',
       banner:
-        'A queue is a line of jobs waiting. The post is saved and the poster sees "posted" right away. Workers (programs that take jobs from the line) then write into followers\' feeds. Notifications ride the same line, with a worker standing in for the sender: the simulator sends no phone alerts. Posts now arrive in bursts.',
+        'A queue is a line of waiting jobs. Posts save at once, then workers write them into feeds.',
       setup: withBursts,
       predict: {
-        ask: 'Posts suddenly arrive faster than the workers can fan them out. What happens to the line?',
+        ask: 'Posts outrun the workers. What happens to the line?',
         choices: ['It grows, then drains', 'Posts get lost', 'Readers slow down'],
         answer: 0,
       },
       act: {
-        label: 'Put a queue and workers between the post and the feeds',
+        label: 'Add a queue and workers',
         change: { kind: 'build', build: withBackgroundFanOut },
       },
       watch: [
@@ -236,13 +232,13 @@ export const NEWS_FEED: Question = {
         queueNow: { probe: { of: 'waiting', node: 'fan-q' }, as: 'count' },
         p99: { probe: { of: 'p99' }, as: 'ms', peak: true },
       },
-      why: 'The line peaked at {queueDepth} jobs waiting and is down to {queueNow} now. The slowest 1 in 100 requests, anywhere in the system, never took more than {p99}.',
+      why: 'The line peaked at {queueDepth} jobs and is down to {queueNow}. The slowest 1 in 100 requests took {p99} at most.',
       interviewers: {
-        ask: 'What if a worker dies halfway through a fan-out?',
-        hint: 'Queues like the one Hello Interview names (SQS) deliver at least once, so a job can run twice. Make a feed write safe to repeat.',
+        ask: 'What if a worker dies mid fan-out?',
+        hint: 'Queues like SQS deliver at least once, so a job can run twice. Make feed writes safe to repeat.',
       },
       whatIf: {
-        label: 'What if the workers stall?',
+        label: 'Stall the workers',
         node: 'fan-workers',
         fault: 'pause',
         opts: { pauseMs: 30_000 },
@@ -262,7 +258,7 @@ export const NEWS_FEED: Question = {
           behind: { probe: { of: 'waiting', node: 'fan-q' }, as: 'count' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'With the workers stalled, {behind} posts were still waiting, and {failing} of requests failed. Readers could still read their older feeds, so the feed was stale, not down. That is the trade the sources make: staying up over being fresh.',
+        say: '{behind} posts sat waiting and {failing} of requests failed. Old feeds still loaded: stale, not down.',
       },
     },
     {
@@ -270,9 +266,9 @@ export const NEWS_FEED: Question = {
       name: 'A huge account',
       setup: withSteadyPosts,
       banner:
-        'Writing a post into a few feeds is fine. Writing it into millions is not. The simulator has no follower counts, so we stand in for a huge account with a second path whose every job takes far longer, as if it were writing into millions of feeds. The burst of posts from before is over.',
+        "Writing into a few feeds is fine, millions is not. A huge account's jobs take far longer.",
       predict: {
-        ask: 'A huge account posts. What happens to the workers doing its fan-out?',
+        ask: 'A huge account posts. What happens to its workers?',
         choices: [
           'Nothing, the workers cope',
           'They get swamped',
@@ -307,28 +303,28 @@ export const NEWS_FEED: Question = {
         behind: { probe: { of: 'waiting', node: 'big-q' }, as: 'count' },
         normalBusy: { probe: { of: 'busy', node: 'fan-workers' }, as: 'pct' },
       },
-      why: "The huge account's workers were {workerBusy} full with {behind} jobs piled up behind them, while the normal workers stayed at {normalBusy}. One big fan-out can hold a whole pool of workers.",
+      why: 'Its workers hit {workerBusy} full with {behind} jobs piled up. Normal workers stayed at {normalBusy}.',
       interviewers: {
-        ask: 'Where is the line between a normal account and a huge one?',
-        hint: 'Hello Interview makes it a threshold you tune and choose per account. ByteByteGo says "celebrities and many followers" with no number, and the Primer gives none. Do not invent one.',
+        ask: 'Where is the line between normal and huge?',
+        hint: 'Hello Interview makes it a tuned threshold. ByteByteGo and the Primer give no number, so do not invent one.',
       },
     },
     {
       id: 'hybrid',
       name: 'Merge on read',
       banner:
-        "The fix many designs use: for huge accounts, do not fan out at all. Readers fetch the huge account's latest posts when they open the feed and merge them in. Those few posts are read by nearly everyone, so we keep them in a cache of their own.",
+        'For huge accounts, skip the fan-out. Readers merge in their latest posts on open, from a cache.',
       predict: {
-        ask: 'We stop fanning out for the huge account. Where does its extra work land?',
+        ask: "Where does the huge account's extra work land?",
         choices: [
           'On the fan-out workers',
-          'On a cache of its recent posts',
+          'A cache of its recent posts',
           'On the follows lookup',
         ],
         answer: 1,
       },
       act: {
-        label: 'Skip the fan-out and merge its posts on read',
+        label: 'Merge its posts on read',
         change: { kind: 'build', build: withHybrid },
       },
       watch: [
@@ -356,13 +352,13 @@ export const NEWS_FEED: Question = {
         hotHits: { probe: { of: 'hits', node: 'big-recent' }, as: 'pct' },
         dbBusy: { probe: { of: 'busy', node: 'posts' }, as: 'pct' },
       },
-      why: 'With the merge on read, the fan-out workers are {workerBusy} full. The hot cache of the huge account answered {hotHits} of reads, so the posts database sat at {dbBusy} full.',
+      why: 'The hot cache answered {hotHits} of reads, so the database sat at {dbBusy} full and workers at {workerBusy}.',
       interviewers: {
-        ask: 'What does a reader pay for this, and what do you do about it?',
-        hint: "Both Hello Interview and the Primer merge the huge account's posts in at read time, which adds work to every feed open. A cache keeps that work cheap.",
+        ask: 'What does a reader pay for this?',
+        hint: 'Merging adds work to every feed open, as Hello Interview and the Primer note. A cache keeps it cheap.',
       },
       whatIf: {
-        label: 'What if that hot cache restarts?',
+        label: 'Restart the hot cache',
         node: 'big-recent',
         fault: 'restart',
         opts: { downMs: 2000 },
@@ -388,25 +384,25 @@ export const NEWS_FEED: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           dbPeak: { probe: { of: 'busy', node: 'posts' }, as: 'pct', peak: true },
         },
-        say: 'In this design every feed open goes through that cache, so while it was down up to {failPeak} of feed opens failed. It came back empty, and the posts database peaked at {dbPeak} full until the cache filled again.',
+        say: 'Up to {failPeak} of feed opens failed while it was down. It came back empty and the database hit {dbPeak} full.',
       },
     },
     {
       id: 'cold-cache',
-      name: 'A cold feed cache',
+      name: 'Cold feed cache',
       banner:
-        'The feed cache is what makes reads cheap. Until now it answered a fixed share of reads. Now it holds real feeds, a limited number of them, each kept for a short time, so its hit rate is measured. If it restarts it is empty, and every reader sends the slow rebuild to the database at once.',
+        'The feed cache makes reads cheap. Now it holds real feeds, and few of them. If it restarts, it starts empty.',
       predict: {
-        ask: 'The feed cache will restart. Which part suffers first?',
+        ask: 'The feed cache restarts. What suffers first?',
         choices: [
           'The posts database',
           'The fan-out queue',
-          'Nothing, feeds are stored elsewhere',
+          'Nothing, feeds live elsewhere',
         ],
         answer: 0,
       },
       act: {
-        label: 'Make the feed cache remember real feeds, then restart it',
+        label: 'Restart the feed cache',
         change: { kind: 'build', build: withRememberedFeeds },
       },
       watch: [
@@ -442,13 +438,13 @@ export const NEWS_FEED: Question = {
         dbPeak: { probe: { of: 'busy', node: 'posts' }, as: 'pct', peak: true },
         p99Peak: { probe: { of: 'p99' }, as: 'ms', peak: true },
       },
-      why: 'The feed cache held up to {feeds} remembered feeds and answered {hits} of feed opens once it had refilled. When it restarted it came back empty, so the posts database, the part behind it, peaked at {dbPeak} full and the slowest 1 in 100 requests took up to {p99Peak}.',
+      why: 'The cache held {feeds} feeds and answered {hits} of opens once refilled. Empty after restart, it sent the database to {dbPeak} full and the slowest 1 in 100 to {p99Peak}.',
       interviewers: {
         ask: 'How do you rebuild a cold feed?',
-        hint: 'The Primer keeps timelines only for active users and rebuilds the rest from the database when they return, keeping only a few hundred entries each.',
+        hint: 'The Primer keeps timelines for active users and rebuilds the rest from the database on return.',
       },
       whatIf: {
-        label: 'What if the feed cache can only hold a few feeds?',
+        label: 'Shrink the feed cache',
         node: 'feed-cache',
         patch: SMALL_FEED_CACHE,
         watch: [
@@ -480,14 +476,14 @@ export const NEWS_FEED: Question = {
           hits: { probe: { of: 'hits', node: 'feed-cache' }, as: 'pct' },
           dbBusy: { probe: { of: 'busy', node: 'posts' }, as: 'pct' },
         },
-        say: 'With room for only {feeds} feeds the cache answered {hits} of feed opens, and the posts database was {dbBusy} full. A limited cache keeps only the feeds read most, and the rest go to the database.',
+        say: 'With room for {feeds} feeds the cache answered {hits} of opens. The rest hit the database, {dbBusy} full.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Posts are saved once and written into follower feeds by background workers. A huge account is merged in at read time through a hot cache, and a cache of ready feeds answers most reads. Give it a few seconds to settle.',
+        'Workers write posts into feeds. Huge accounts merge in on read. A cache answers most reads. Let it settle.',
       setup: withoutFaults,
       watch: [
         {
@@ -515,7 +511,7 @@ export const NEWS_FEED: Question = {
         workerBusy: { probe: { of: 'busy', node: 'fan-workers' }, as: 'pct' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'Final numbers: the feed cache answers {hits} of feed opens, the posts database is {dbBusy} full, the fan-out workers are {workerBusy} full, and {failing} of requests fail.',
+      why: 'The cache answers {hits} of opens. The database is {dbBusy} full, workers {workerBusy}, and {failing} of requests fail.',
       wrapUp: {
         cannotShow: [
           {

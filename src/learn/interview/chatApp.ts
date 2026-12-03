@@ -52,9 +52,9 @@ export const CHAT_APP: Question = {
   intro: {
     title: 'The question',
     does: [
-      'Let people send a message to one person or to a small group.',
-      'Show the message to everyone in the chat who is online, straight away.',
-      'Keep the message for anyone who is offline, so they get it when they return.',
+      'Send a message to one person or a group.',
+      'Show it at once to everyone online.',
+      'Keep it for anyone offline until they return.',
     ],
     how: {
       by: { text: 'Hello Interview', href: HELLO_WHATSAPP.href },
@@ -69,19 +69,20 @@ export const CHAT_APP: Question = {
     quoted: [
       {
         by: 'Hello Interview assumes',
-        say: '200 million active users sending about 20 messages a day each, which is about 4 billion messages a day, about 40,000 a second, and about 100,000 writes a second once group fan-out is counted. At 1 billion users with about 200 million connected, and 1 to 2 million connections per server, you need hundreds of chat servers.',
+        say: '200 million users sending about 20 messages a day each, roughly 40,000 messages a second.',
         ref: { text: 'Hello Interview', href: HELLO_WHATSAPP.href },
       },
       {
         by: 'ByteByteGo assumes',
-        say: 'About 50 million daily users, one-to-one chats plus groups of up to 100, text only, history kept for ever, and roughly 10 GB of memory for every million open connections.',
+        say: 'About 50 million daily users, groups of up to 100, and roughly 10 GB of memory per million open connections.',
         ref: { text: 'ByteByteGo', href: BYTEBYTEGO.href },
       },
     ],
+    headline: 'About 40,000 messages a second',
     method:
-      'To get a rate, divide what happens in a day by 86,400, the seconds in a day. Both sources cap groups near 100, so neither covers a channel with a million members. All of these are teaching figures, not facts about any real product.',
+      'Divide a day by 86,400 seconds to get a rate. These are teaching figures, not facts about any real product.',
     framing: {
-      say: 'This path teaches how systems behave when they get busy. Interview practice is a bonus: Hello Interview says entry-level roles usually do not include a system design interview.',
+      say: 'This path teaches how systems behave when busy. Interview practice is a bonus.',
       ref: HELLO_PREPARE,
     },
   },
@@ -91,18 +92,18 @@ export const CHAT_APP: Question = {
       id: 'connections',
       name: 'Open connections',
       banner:
-        'A normal web request asks a question and gets one answer. Chat needs the server to push a message to you at any moment, so each person keeps a connection (a line that stays open) to a gateway (the front door that holds them). A WebSocket is that kind of connection, and each one takes up a slot for as long as it is held.',
+        'Chat means the server pushes messages to you. Each person holds a connection open at a gateway, the front door.',
       predict: {
-        ask: 'More and more people connect. Which runs out first?',
+        ask: 'People keep connecting. What runs out first?',
         choices: [
-          "The chat service's processing power",
-          'Open connection slots on the gateway',
-          'Space to store messages',
+          'Chat service power',
+          'Gateway connection slots',
+          'Message storage space',
         ],
         answer: 1,
       },
       act: {
-        label: `Send ${BUSY_RPS} new connections a second`,
+        label: `Add ${BUSY_RPS} connections a second`,
         change: { kind: 'config', node: 'people', patch: { rps: BUSY_RPS } },
       },
       watch: [
@@ -126,13 +127,13 @@ export const CHAT_APP: Question = {
         refused: { probe: { of: 'turnedAway', node: 'gw' }, as: 'rate', peak: true },
         chatBusy: { probe: { of: 'busy', node: 'chat' }, as: 'pct', peak: true },
       },
-      why: 'At the peak, {open} of {slots} connection slots were held and {refused} new connections a second were refused, while the chat service was never more than {chatBusy} full. The gateway ran out of slots, not the processing power behind it.',
+      why: 'At the peak, {open} of {slots} connection slots were held and {refused} a second were refused. The chat service stayed under {chatBusy} full.',
       interviewers: {
-        ask: 'Why not just have phones ask the server for new messages every few seconds?',
-        hint: 'Both sources point out that most of those requests come back empty. Long polling cuts that, but the sender and receiver can land on different servers and dropped connections are hard to notice. Polling is still useful as a backstop.',
+        ask: 'Why not have phones ask for new messages every few seconds?',
+        hint: 'Most of those requests come back empty. Long polling helps, and plain polling stays useful as a backstop.',
       },
       whatIf: {
-        label: 'What if each connection is held for less time?',
+        label: 'Hold connections for less time',
         node: 'gw',
         patch: { connectionMs: 3000 },
         watch: [
@@ -161,26 +162,22 @@ export const CHAT_APP: Question = {
           slots: { probe: { of: 'slots', node: 'gw' }, as: 'count' },
           refused: { probe: { of: 'turnedAway', node: 'gw' }, as: 'rate' },
         },
-        say: 'Holding each connection for only {hold}, the same flow of people took {open} of {slots} slots and {refused} connections a second were refused. Slots in use are the connection rate times how long each is held.',
+        say: 'Held for only {hold}, connections used {open} of {slots} slots and {refused} a second were refused. Slots used equal rate times hold time.',
       },
     },
     {
       id: 'save-first',
       name: 'Save before sent',
       banner:
-        'When you press send, the app shows a tick. That tick should mean the message is safely stored, not just received. We add a message store behind the chat service. This one is the fast kind: it answers "saved" as soon as the message is in memory, and writes it to disk a moment later.',
+        'A tick should mean saved. This fast store says "saved" once a message is in memory, and writes to disk later.',
       setup: calmDown,
       predict: {
-        ask: 'This store answers "saved" before it writes to disk. At any moment, how many confirmed messages live only in memory?',
-        choices: [
-          'None, they are all on disk already',
-          'Some, confirmed to the sender but in memory only',
-          'All of them, nothing is ever written',
-        ],
+        ask: 'How many confirmed messages live only in memory?',
+        choices: ['None, all are on disk', 'Some, not yet on disk', 'All of them'],
         answer: 1,
       },
       act: {
-        label: 'Add a store that answers before it saves',
+        label: 'Add a fast store',
         change: { kind: 'build', build: withFastStore },
       },
       watch: [
@@ -198,13 +195,13 @@ export const CHAT_APP: Question = {
         unsaved: { probe: { of: 'unsaved', node: 'store' }, as: 'count' },
         rate: { probe: { of: 'served', node: 'store' }, as: 'rate' },
       },
-      why: 'The store answers about {rate} messages a second. Right now {unsaved} of them have been confirmed to their senders but live only in memory, not on disk.',
+      why: 'The store answers about {rate} messages a second. Right now {unsaved} are confirmed to senders but only in memory.',
       interviewers: {
-        ask: 'What if the server crashes after storing a message but before it reaches the receiver?',
-        hint: 'Hello Interview writes the message and an inbox entry for each recipient to disk first, then tells the sender, then pushes best effort. The receiving app acknowledges, and anything unacknowledged is sent again on reconnect.',
+        ask: 'What if the server crashes before the message reaches the receiver?',
+        hint: 'Write the message and each recipient inbox entry to disk first, then confirm. Resend anything unacknowledged on reconnect.',
       },
       whatIf: {
-        label: 'What if the store crashes now?',
+        label: 'Crash the store',
         node: 'store',
         fault: 'restart',
         opts: { downMs: 2000 },
@@ -223,22 +220,22 @@ export const CHAT_APP: Question = {
         facts: {
           lost: { probe: { of: 'lostInCrash', node: 'store' }, as: 'count' },
         },
-        say: 'The crash lost {lost} messages that senders had already seen confirmed. A store that writes to disk before it answers loses none of them, and that is the kind we use from here on. The price is a slower answer.',
+        say: 'The crash lost {lost} messages senders had seen confirmed. From here the store saves to disk first, a little slower.',
       },
     },
     {
       id: 'group',
-      name: 'Fan out to a group',
+      name: 'Group fan-out',
       banner:
-        'Now the store saves to disk before it answers. Send one message to a group and every member must receive it, so one send becomes many deliveries. A pub/sub topic (a channel that hands a copy of each message to everyone subscribed) does that work here, with five members in this group.',
+        'A group message must reach every member. A topic, a channel that copies it to all subscribers, fans it out.',
       setup: saveFirst,
       predict: {
-        ask: 'One message is sent to a group of five people. How many deliveries is that?',
+        ask: 'One message, a group of five. How many deliveries?',
         choices: ['One', 'Five', 'Twenty-five'],
         answer: 1,
       },
       act: {
-        label: 'Add a group topic and five members',
+        label: 'Add a group of five',
         change: { kind: 'build', build: withGroup },
       },
       watch: [
@@ -261,13 +258,13 @@ export const CHAT_APP: Question = {
         deliveries: { probe: { of: 'deliveries', node: 'topic' }, as: 'rate' },
         busy: { probe: { of: 'busy', node: 'member1' }, as: 'pct' },
       },
-      why: '{sent} messages a second went in and the topic made {deliveries} deliveries a second, one for every member. Each member path is only {busy} full, but total delivery work is the send rate times the size of the group.',
+      why: '{sent} messages a second made {deliveries} deliveries a second. Each member path is only {busy} full, but work is sends times group size.',
       interviewers: {
-        ask: 'Do you publish on one channel per user, or one per chat?',
-        hint: 'Hello Interview prefers a channel per user, and switches to a channel per chat for very large chats (its example cut-off is 25 people). It also notes pub/sub can drop a message if nobody is listening, so the stored inbox stays the source of truth.',
+        ask: 'One channel per user, or one per chat?',
+        hint: 'Per user is common, per chat suits very big chats. Pub/sub can drop messages, so the stored inbox stays the truth.',
       },
       whatIf: {
-        label: 'What if one member falls behind?',
+        label: 'Slow one member down',
         node: 'member1',
         fault: 'slow',
         opts: { factor: 30 },
@@ -293,26 +290,22 @@ export const CHAT_APP: Question = {
           otherRefused: { probe: { of: 'turnedAway', node: 'member2' }, as: 'rate' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'The slow member lost {slowRefused} deliveries a second at its own door. Another member lost {otherRefused} a second, and {failing} of sends failed. One slow reader hurts only itself, and it is why a stored inbox matters: the lost deliveries can be fetched later.',
+        say: 'The slow member lost {slowRefused} deliveries a second, another lost {otherRefused}, and {failing} of sends failed. A stored inbox lets it catch up.',
       },
     },
     {
       id: 'burst',
       name: 'Absorb a burst',
       banner:
-        'A busy group sends in short waves, much faster than the members can take for a moment. A queue (a line that holds messages until a worker is ready) and a worker (a program that takes messages off it one by one) give the burst somewhere to wait. The group topic sits behind them.',
+        'Busy groups send in waves. A queue, a line that holds messages, gives a wave somewhere to wait for a worker.',
       setup: withBurst,
       predict: {
-        ask: 'Waves of messages arrive faster than the workers can deliver them. What does the queue do?',
-        choices: [
-          'It grows, then drains',
-          'It drops everything',
-          'It slows the senders down',
-        ],
+        ask: 'Waves outpace the workers. What does the queue do?',
+        choices: ['Grows, then drains', 'Drops everything', 'Slows the senders'],
         answer: 0,
       },
       act: {
-        label: 'Add an inbox queue and a delivery worker',
+        label: 'Add a queue and worker',
         change: { kind: 'build', build: withInbox },
       },
       watch: [
@@ -334,13 +327,13 @@ export const CHAT_APP: Question = {
         turned: { probe: { of: 'refused', node: 'inbox' }, as: 'rate', peak: true },
         failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: 'In a wave, up to {depth} messages were waiting at once. The worker climbed to {busy} full and the queue then drained. At worst it turned away {turned} messages a second and {failing} of sends failed. The queue turned a spike into a short wait.',
+      why: 'In a wave, up to {depth} messages waited and the worker hit {busy} full. At worst {turned} a second were turned away, {failing} failed. The queue turned a spike into a wait.',
       interviewers: {
-        ask: 'How does a phone find the messages it missed while it was offline?',
-        hint: 'ByteByteGo has each device remember the highest message ID it has seen and ask for anything newer. Hello Interview uses a per-user sequence number and polls as a backstop. Push notifications to a phone go through a third-party service, which is not modelled here.',
+        ask: 'How does a phone find messages it missed offline?',
+        hint: 'Each device remembers the newest message number it has seen, then asks for anything newer. Polling is a backstop.',
       },
       whatIf: {
-        label: 'What if the delivery workers freeze for a few seconds?',
+        label: 'Freeze the workers',
         node: 'worker',
         fault: 'pause',
         opts: { pauseMs: 6000 },
@@ -364,26 +357,26 @@ export const CHAT_APP: Question = {
           turned: { probe: { of: 'refused', node: 'inbox' }, as: 'rate', peak: true },
           failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
         },
-        say: 'While the workers were frozen the backlog reached {depth}. At worst the queue turned away {turned} messages a second and {failing} of sends failed. Once they woke, the queue worked through the backlog and emptied.',
+        say: 'The backlog reached {depth} while workers froze. At worst {turned} a second were turned away and {failing} failed. Then the queue emptied.',
       },
     },
     {
       id: 'hot-chat',
-      name: 'History and a hot chat',
+      name: 'A hot chat',
       banner:
-        'Message history is huge, so it is split across several stores, and each chat always goes to the same one. A shard (one slice of the data, kept on its own store) holds a share of the chats. Now one chat is far busier than the rest.',
+        'History is split into shards, slices on their own stores. Each chat lives on one shard, and one chat is far busier.',
       setup: steadyBusy,
       predict: {
-        ask: 'History is in four stores, and one chat takes most of the messages. Would a fifth store help?',
+        ask: 'One chat takes most messages. Would more stores help?',
         choices: [
-          'Yes, the load spreads out',
-          'No, the busy chat still lives on one store',
-          'Only if the new store is bigger',
+          'Yes, load spreads out',
+          'No, the chat stays on one',
+          'Only if bigger',
         ],
         answer: 1,
       },
       act: {
-        label: 'Split history into four stores',
+        label: 'Split into four stores',
         change: { kind: 'build', build: withHistory },
       },
       watch: [
@@ -405,13 +398,13 @@ export const CHAT_APP: Question = {
         cool: { probe: { of: 'coolestShard', node: 'store' }, as: 'pct' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The busiest store ran {hot} full while the quietest ran only {cool}, and {failing} of messages failed. Splitting by chat spreads many chats, but it cannot split one chat.',
+      why: 'The busiest store ran {hot} full, the quietest only {cool}, and {failing} of messages failed. Splitting by chat cannot split one chat.',
       interviewers: {
-        ask: 'What is your partition key, and how do you stop one busy chat becoming a hot partition?',
-        hint: 'Discord keyed history by channel plus a window of time, and busy channels still became hot partitions. Its write-up lists fixes beyond the key, such as combining duplicate reads and changing the database. See the reading list.',
+        ask: 'What is your partition key, and how do you tame a hot chat?',
+        hint: 'Discord keyed by channel plus a time window, and busy channels still ran hot. Its write-up lists more fixes.',
       },
       whatIf: {
-        label: 'What if we double the number of stores?',
+        label: 'Double the stores',
         node: 'store',
         patch: { shardCount: 8 },
         watch: [
@@ -434,14 +427,14 @@ export const CHAT_APP: Question = {
           hot: { probe: { of: 'hottestShard', node: 'store' }, as: 'pct' },
           cool: { probe: { of: 'coolestShard', node: 'store' }, as: 'pct' },
         },
-        say: 'With twice as many stores the busiest was still {hot} full and the quietest only {cool}. One chat still lives on one store, so more stores spread the others and leave the hot one alone.',
+        say: 'With twice as many stores, the busiest was still {hot} full and the quietest {cool}. One chat still lives on one store.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'People connect through a gateway, each message is saved to disk before it is confirmed, a topic fans it out to the group, a queue absorbs the waves, and history is split by chat. The hot chat is the problem left open. Give it a few seconds to settle.',
+        'Gateway, save first, topic, queue, shards. The hot chat is still open. Give it a few seconds to settle.',
       watch: [
         {
           when: [
@@ -465,7 +458,7 @@ export const CHAT_APP: Question = {
         hot: { probe: { of: 'hottestShard', node: 'store' }, as: 'pct' },
         cool: { probe: { of: 'coolestShard', node: 'store' }, as: 'pct' },
       },
-      why: 'Final numbers: {open} of {slots} connection slots are held and the topic makes {deliveries} deliveries a second. The busiest history store is {hot} full and the quietest {cool}, so the hot chat is the part left to solve.',
+      why: 'Final numbers: {open} of {slots} connection slots are held, with {deliveries} deliveries a second. The busiest store is {hot} full, the quietest {cool}, so the hot chat is left.',
       wrapUp: {
         cannotShow: [
           {

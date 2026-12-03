@@ -46,10 +46,11 @@ export const VIDEO_STREAMING: Question = {
   blurb: 'A flood of views and a trickle of heavy uploads, kept apart.',
   intro: {
     title: 'The question',
+    headline: 'About 100 million views and 1 million uploads a day',
     does: [
       'Let someone upload a video.',
-      'Let anyone watch a video that was uploaded.',
-      'Comments, recommendations, search and subscriptions are left out, as both sources below leave them out.',
+      'Let anyone watch an uploaded video.',
+      'Skip comments, search and recommendations.',
     ],
     how: {
       by: { text: 'Hello Interview', href: HELLO_YOUTUBE.href },
@@ -63,19 +64,19 @@ export const VIDEO_STREAMING: Question = {
     quoted: [
       {
         by: 'Hello Interview assumes',
-        say: 'about 1 million uploads a day and 100 million views a day, with videos tens of GB each. That is about 12 uploads a second and about 1,160 views a second, so roughly 100 views for every upload.',
+        say: 'about 1 million uploads and 100 million views a day, roughly 100 views per upload.',
         ref: { text: 'Hello Interview', href: HELLO_YOUTUBE.href },
       },
       {
         by: 'ByteByteGo assumes',
-        say: '5 million daily users who watch 5 videos each, and 10% of users uploading one 300 MB video a day. That is 150 TB of new storage a day. It prices streaming at $0.02 per GB from one region, about $150,000 a day, and says these numbers rest on assumptions to confirm with the interviewer. It caps a file at 1 GB, where Hello Interview says tens of GB. The sources disagree here.',
+        say: '5 million daily users, 5 videos each, and 10% uploading a 300 MB video a day. The sources disagree on file size.',
         ref: { text: 'ByteByteGo', href: BYTEBYTEGO_YOUTUBE.href },
       },
     ],
     method:
-      'To get a rate, divide what happens in a day by 86,400, the seconds in a day. To get storage, multiply how many by how big. Both sources agree that views far outnumber uploads and that the cost of delivering video (bandwidth) is the bill that hurts. In this lesson one request is one small fetch, like one chunk of a video, so the simulator shows load and waiting, not file sizes or money.',
+      "Divide a day's count by 86,400 to get a rate. One request here is one small chunk.",
     framing: {
-      say: 'This path teaches how systems behave when they get busy. Interview practice is a bonus: Hello Interview says entry-level roles usually do not include a system design interview.',
+      say: 'This path teaches how systems behave when busy. Interview practice is a bonus.',
       ref: HELLO_PREPARE,
     },
   },
@@ -83,12 +84,12 @@ export const VIDEO_STREAMING: Question = {
   steps: [
     {
       id: 'origin',
-      name: 'Every view from the origin',
+      name: 'Everything from origin',
       banner:
-        'Here is the simplest design. Viewers ask video servers for a chunk of a video, and the servers fetch it from object storage, a big cheap shelf for files. Each fetch from storage takes a while, and the server waits the whole time.',
+        'Viewers ask video servers for chunks. The servers fetch each from object storage, a big cheap shelf for files, and wait.',
       predict: {
-        ask: 'We are about to send 600 chunk requests a second. What gives out first?',
-        choices: ['The video servers', 'Object storage', 'Neither, it copes fine'],
+        ask: '600 chunk requests a second arrive. What gives out first?',
+        choices: ['The video servers', 'Object storage', 'Neither, it copes'],
         answer: 0,
       },
       act: {
@@ -117,13 +118,13 @@ export const VIDEO_STREAMING: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         storeBusy: { probe: { of: 'busy', node: 'blobs' }, as: 'pct' },
       },
-      why: 'The {first} filled up first. {goodputRps} of {offeredRps} requests a second were answered and {failing} failed. Object storage was only {storeBusy} full.',
+      why: 'The {first} filled up first. {goodputRps} of {offeredRps} requests a second got answered and {failing} failed, while storage was only {storeBusy} full.',
       interviewers: {
-        ask: 'Why not send big uploads and downloads through your app servers?',
-        hint: 'Both sources hand the client a time-limited upload address (a presigned URL), so the file goes straight to storage and the app servers only deal with small requests. The simulator cannot show this.',
+        ask: 'Why not push big uploads through your app servers?',
+        hint: 'Both sources hand the client a presigned URL, a time-limited upload address, so files go straight to storage. The simulator cannot show this.',
       },
       whatIf: {
-        label: 'What if object storage goes down?',
+        label: 'Kill object storage',
         node: 'blobs',
         fault: 'crash',
         watch: [
@@ -140,16 +141,16 @@ export const VIDEO_STREAMING: Question = {
           { probe: { of: 'goodput' }, label: 'answered a second' },
         ],
         facts: { failing: { probe: { of: 'failing' }, as: 'pct' } },
-        say: 'With storage down, {failing} of plays failed. Every view depended on the one shelf.',
+        say: 'With storage down, {failing} of plays failed. Every view leaned on one shelf.',
       },
     },
     {
       id: 'cdn',
       name: 'A CDN',
       banner:
-        'A CDN, or content delivery network, is a set of caches spread near viewers. A copy of a popular chunk is served from the nearest one without touching your servers.',
+        'A CDN (content delivery network) is a set of caches near viewers. Popular chunks come from the closest one.',
       predict: {
-        ask: 'A few videos get most of the views. With a CDN that holds the 16 most recently used of the 64 videos, how many views reach the video servers?',
+        ask: 'With 16 of 64 videos cached, how many views reach servers?',
         choices: ['Nearly all of them', 'About half', 'A small share'],
         answer: 2,
       },
@@ -177,13 +178,13 @@ export const VIDEO_STREAMING: Question = {
         offeredRps: { probe: { of: 'load' }, as: 'rate' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The CDN answered {cdnHit} of views. Only {originArr} requests a second reached the video servers, down from {offeredRps}. Failures dropped to {failing}.',
+      why: 'The CDN answered {cdnHit} of views, so only {originArr} requests a second reached the servers, down from {offeredRps}. Failures fell to {failing}.',
       interviewers: {
-        ask: "How does the viewer's player pick a quality and keep playing on a bad network?",
-        hint: 'Both sources describe a video cut into short pieces, with a list (a manifest) of the qualities available, so the player can switch between pieces. The simulator cannot show this.',
+        ask: 'How does the player keep playing on a bad network?',
+        hint: 'Both sources cut video into short pieces and list the qualities in a manifest, so the player can switch between pieces. The simulator cannot show this.',
       },
       whatIf: {
-        label: 'What if the CDN restarts?',
+        label: 'Restart the CDN',
         node: 'cdn',
         fault: 'restart',
         opts: { downMs: 2000 },
@@ -206,21 +207,21 @@ export const VIDEO_STREAMING: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cdn' }, as: 'count' },
         },
-        say: 'In this design every view goes through the CDN, so while it was down up to {failPeak} of views failed. It came back empty and refilled to {keys} videos.',
+        say: 'While it was down, up to {failPeak} of views failed. It came back empty and refilled to {keys} videos.',
       },
     },
     {
       id: 'long-tail',
-      name: 'Hits and the long tail',
+      name: 'The long tail',
       banner:
-        'Real sites have a few hits and a very long tail of videos almost nobody watches. A cache can only hold so many videos, so it works for the hits and not for the tail.',
+        'A few videos are hits and most are a long tail. A cache fits only so many, so it helps the hits.',
       predict: {
-        ask: "Now viewers spread their views evenly over all the videos. What happens to the CDN's hit rate?",
+        ask: 'Views now spread evenly. What happens to the hit rate?',
         choices: ['It stays high', 'It falls a lot', 'It rises'],
         answer: 1,
       },
       act: {
-        label: 'Spread views evenly over all videos',
+        label: 'Spread views over all videos',
         change: { kind: 'config', node: 'viewers', patch: { keySkew: 0 } },
       },
       watch: [
@@ -242,13 +243,13 @@ export const VIDEO_STREAMING: Question = {
         originArr: { probe: { of: 'arriving', node: 'servers' }, as: 'rate' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'With views spread evenly, the CDN answered only {cdnHit} of them and {originArr} a second reached the origin. {failing} failed.',
+      why: 'The CDN answered only {cdnHit} of views, so {originArr} a second hit the origin and {failing} failed.',
       interviewers: {
         ask: 'How do you keep CDN cost down?',
-        hint: 'ByteByteGo serves only the most popular videos from the CDN and the rest from its own servers, encodes rarely watched videos on demand, sends regionally popular videos only to their region, and uses viewing history to decide. Large companies may build their own CDN with ISPs.',
+        hint: 'ByteByteGo serves only popular videos from the CDN, encodes rare ones on demand and sends regional hits to their region. Big companies may build their own CDN.',
       },
       whatIf: {
-        label: 'What if the CDN had room for more videos?',
+        label: 'Give the CDN more room',
         node: 'cdn',
         patch: { cacheKeys: EDGE_BIG },
         watch: [
@@ -270,22 +271,22 @@ export const VIDEO_STREAMING: Question = {
           { probe: { of: 'failing' }, label: 'requests failing' },
         ],
         facts: { cdnHit: { probe: { of: 'hits', node: 'cdn' }, as: 'pct' } },
-        say: 'A bigger edge brought the hit rate back to {cdnHit}. The price is more storage held at every edge, which the engine does not put a dollar figure on.',
+        say: 'The hit rate came back to {cdnHit}. The price is more storage at every edge, which the engine does not price.',
       },
     },
     {
       id: 'encode',
-      name: 'Uploads and the encode farm',
+      name: 'Uploads and encoding',
       banner:
-        'Viewers are back to a few hits. Now uploads. When someone uploads a video, we encode it (convert it) into several versions, small and big, for slow and fast connections. Each version is a rendition. The work goes into a queue, a waiting line, and a farm of encoders takes jobs from it.',
+        'Now uploads. Each is encoded into several versions, called renditions, through a queue, a waiting line, to a farm of encoders.',
       setup: backToHits,
       predict: {
-        ask: 'One upload finishes encoding at 4 renditions. How many files land in storage?',
+        ask: 'One upload finishes encoding at 4 renditions. How many files reach storage?',
         choices: ['1', '4', '16'],
         answer: 1,
       },
       act: {
-        label: 'Add uploads, an encode queue and an encode farm',
+        label: 'Add uploads, a queue and encoders',
         change: { kind: 'build', build: withUploads },
       },
       watch: [
@@ -312,11 +313,11 @@ export const VIDEO_STREAMING: Question = {
       },
       why: 'The farm finished {jobRate} jobs a second but sent {outputRate} files a second to storage. One upload became {renditions} stored files.',
       interviewers: {
-        ask: 'Why split a video into short pieces before encoding?',
-        hint: 'Hello Interview splits it into segments, encodes the pieces in parallel on many workers, then stitches the results. ByteByteGo cuts at points where each piece plays on its own. The simulator treats a job as one unit.',
+        ask: 'Why split a video into pieces before encoding?',
+        hint: 'Hello Interview encodes the pieces in parallel on many workers, then stitches them. ByteByteGo cuts where each piece plays alone. The simulator treats a job as one unit.',
       },
       whatIf: {
-        label: 'What if each upload made only one version?',
+        label: 'Make one version per upload',
         node: 'farm',
         patch: { renditions: 1 },
         watch: [
@@ -333,26 +334,26 @@ export const VIDEO_STREAMING: Question = {
           { probe: { of: 'output', node: 'farm' }, label: 'files sent to storage' },
         ],
         facts: { outputRate: { probe: { of: 'output', node: 'farm' }, as: 'rate' } },
-        say: 'With one version per upload, storage writes fell to {outputRate} a second. Fewer versions means less storage, but viewers on slow connections get only one quality.',
+        say: 'Storage writes fell to {outputRate} a second. Fewer versions save space, but slow connections get one quality.',
       },
     },
     {
       id: 'burst',
       name: 'An upload burst',
       banner:
-        'Uploads arrive in waves. The queue absorbs a wave, and the farm works through it. If uploads come in faster than the farm finishes them, the line grows until you add more encoders.',
+        'Uploads arrive in waves. The queue soaks up a wave while the farm catches up. Add encoders if the line keeps growing.',
       setup: withBurst,
       predict: {
-        ask: 'Uploads jump to 10 a second, faster than the farm can finish them. We add more encoders. What does the waiting line do?',
+        ask: 'With uploads surging, what does the line do once we add encoders?',
         choices: [
-          'It never builds up at all',
-          'It grows at first, then the new encoders empty it',
+          'It never builds up',
+          'It grows, then empties',
           'It keeps growing anyway',
         ],
         answer: 1,
       },
       act: {
-        label: 'Add more encoders to the farm',
+        label: 'Add more encoders',
         change: { kind: 'config', node: 'farm', patch: { instances: BIG_FARM } },
       },
       watch: [
@@ -375,13 +376,13 @@ export const VIDEO_STREAMING: Question = {
         queueNow: { probe: { of: 'waiting', node: 'encodeq' }, as: 'count' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The waiting line peaked at {queuePeak} jobs. With more encoders it fell to {queueNow}, and {failing} of requests failed.',
+      why: 'The line peaked at {queuePeak} jobs, then fell to {queueNow} with more encoders. {failing} of requests failed.',
       interviewers: {
-        ask: 'How do you know when to add more encoders?',
-        hint: 'Hello Interview scales workers with the length of the job queue. ByteByteGo uses queues so each stage runs on its own without waiting for the one before.',
+        ask: 'How do you know when to add encoders?',
+        hint: 'Hello Interview scales workers with the length of the job queue. ByteByteGo uses queues so each stage runs without waiting for the one before.',
       },
       whatIf: {
-        label: 'What if the encode farm stalls for a while?',
+        label: 'Stall the encode farm',
         node: 'farm',
         fault: 'pause',
         opts: { pauseMs: 20_000 },
@@ -401,14 +402,14 @@ export const VIDEO_STREAMING: Question = {
           queueNow: { probe: { of: 'waiting', node: 'encodeq' }, as: 'count' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'With the farm stalled, uploads were still accepted and the line grew to {queueNow}. Videos stay unwatchable until encoding resumes. Viewers of existing videos saw {failing} failing.',
+        say: 'Uploads were still accepted and the line grew to {queueNow}. New videos stay unwatchable until encoding resumes. Viewers saw {failing} failing.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Views go through a CDN and only the misses reach the video servers and storage. Uploads go through a queue to an encode farm, on a path of their own. Give it a few seconds to settle.',
+        'Views go through a CDN, and only misses reach the servers. Uploads take their own path through a queue to the farm.',
       watch: [
         {
           when: [
@@ -432,7 +433,7 @@ export const VIDEO_STREAMING: Question = {
         queueNow: { probe: { of: 'waiting', node: 'encodeq' }, as: 'count' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'Final numbers: the CDN answers {cdnHit} of views, so {originArr} requests a second reach the video servers. {queueNow} jobs wait to be encoded and {failing} of requests fail.',
+      why: 'Final numbers: the CDN answers {cdnHit} of views, so {originArr} requests a second reach the servers. {queueNow} jobs wait and {failing} fail.',
       wrapUp: {
         cannotShow: [
           {

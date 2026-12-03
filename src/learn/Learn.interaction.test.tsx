@@ -251,15 +251,15 @@ describe('the interview question', { timeout: 60_000 }, () => {
     doStep();
     press(button('Next: A cache'));
     doStep();
-    expect(maybeButton('What if the cache restarts?')).toBeDefined();
-    press(button('What if the cache restarts?'));
+    expect(maybeButton('Restart the cache')).toBeDefined();
+    press(button('Restart the cache'));
     // The fault is real: Undo has an entry for it, as it does for the inspector's buttons.
     expect(button('Undo').disabled).toBe(false);
     expect(said()).toBe('');
     runUntil(() => said() !== '', 40);
-    expect(said()).toMatch(/while it was down up to \d+(\.\d)?% of clicks failed/);
+    expect(said()).toMatch(/up to \d+(\.\d)?% of clicks failed while it was down/);
     expect(said()).not.toMatch(/n\/a/i);
-    expect(maybeButton('What if the cache restarts?')).toBeUndefined();
+    expect(maybeButton('Restart the cache')).toBeUndefined();
   });
 
   it('remembers the step it reached, and picks up there after a reload', () => {
@@ -312,8 +312,8 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(tip()?.open).toBe(false);
     press(tip()!.querySelector('summary')!);
     const text = card()?.querySelector('.learn-interviewers')?.textContent ?? '';
-    expect(text).toMatch(/^What is your read to write ratio/);
-    expect(text).toMatch(/Say which you assume and why/);
+    expect(text).toMatch(/^What read to write ratio/);
+    expect(text).toMatch(/Pick one and say why/);
   });
 
   it('walks every step on the running engine and finishes with the wrap-up', () => {
@@ -329,7 +329,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
       /^The 3 copies shared the \d+ requests a second the cache missed/,
     );
     expect(said[4]).toMatch(
-      /^At the peak, [\d,]+ clicks a second arrived, and the cache answered/,
+      /^At the peak, [\d,]+ clicks a second came and the cache answered/,
     );
     expect(said[5]).toMatch(
       /^Creators asked for \d+ new links a second\. The limiter let/,
@@ -381,12 +381,10 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(title()).toBe('Limit creates');
     doStep();
     expect(nodeIds()).toContain('limiter');
-    press(button('What if there is no limit?'));
+    press(button('Remove the limit'));
     expect(said()).toBe('');
     runUntil(() => said() !== '', 40);
-    expect(said()).toMatch(
-      /^With no limit, \d+ creates a second reached the write path/,
-    );
+    expect(said()).toMatch(/^With no limit, \d+ creates a second hit the write path/);
     expect(said()).not.toMatch(/n\/a/i);
   });
 
@@ -596,7 +594,7 @@ describe('details behind a tap, and the feel of a guess', { timeout: 60_000 }, (
     mount();
     finishSteps(2);
     doStep();
-    press(button('What if the cache restarts?'));
+    press(button('Restart the cache'));
     expect(card()?.querySelector('.learn-broke-tag')?.textContent).toBe('You broke it');
     expect(card()?.querySelector('.learn-broke-fig')?.textContent).toMatch(/\d/);
     runUntil(() => said() !== '', 40);

@@ -269,11 +269,11 @@ describe('the guesses', () => {
   it('name the engine-backed answer in every step', () => {
     const answers = Q.steps.map((s) => s.predict?.choices[s.predict.answer]);
     expect(answers).toEqual([
-      'Open connection slots on the gateway',
-      'Some, confirmed to the sender but in memory only',
+      'Gateway connection slots',
+      'Some, not yet on disk',
       'Five',
-      'It grows, then drains',
-      'No, the busy chat still lives on one store',
+      'Grows, then drains',
+      'No, the chat stays on one',
       undefined,
     ]);
   });

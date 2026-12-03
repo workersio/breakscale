@@ -244,7 +244,7 @@ describe('every payment step holds its lesson, at seeds 1 to 5', () => {
       expect(checkLostAckedWrites(log, 0, r.snap.system.timeMs).count).toBe(0);
       expect(r.snap.system.goodputRps).toBeGreaterThan(60);
       expect(r.session.why).toMatch(
-        /^Final numbers: [\d,.]+k? payments a second finish, [\d.]+% of checkouts fail and 0 recent payments were charged twice\./,
+        /^[\d,.]+k? payments a second finish, [\d.]+% of checkouts fail, 0 charged twice\./,
       );
       if (seed === 1) console.log('[6 seed 1]', r.session.why);
     }
