@@ -16,6 +16,7 @@ import type {
   ReactNode,
 } from 'react';
 import type {
+  FailureOpts,
   NodeConfig,
   NodeKind,
   RouteStats,
@@ -151,10 +152,21 @@ import {
   usePathProgress,
 } from './learn/pathProgress';
 import type { PathStep } from './content/learningPath';
+import type { NodeFault } from './learn/interview/types';
 import { PassStrip } from './learn/PassStrip';
 import { useExampleTask } from './learn/useExampleTask';
+import { setDoubleChargeReader } from './learn/exampleTask';
+import { doubleChargesAt } from './learn/interview/doubleCharges';
 import { TaskCard } from './learn/TaskCard';
 import { Tour } from './learn/Tour';
+import { LearnCard } from './learn/interview/LearnCard';
+import { doubleChargeMarks } from './learn/interview/learnMarks';
+import { StartHere } from './learn/interview/StartHere';
+import { LearnPicker } from './learn/interview/LearnPicker';
+import { dismissStart, startDismissed } from './learn/interview/progress';
+import { QUESTIONS, questionById } from './learn/interview/questions';
+import { ringOf } from './learn/interview/session';
+import { useLearn } from './learn/interview/useLearn';
 import { useTour } from './learn/useTour';
 import { setPreference, togglePreference, usePreference } from './content/preferences';
 import type { ThemeChoice } from './content/preferences';
@@ -1116,6 +1128,8 @@ export default function App() {
   /** The real incident whose panel is open, by id. Only in the reader's own workspace. */
   const [incidentId, setIncidentId] = useState<string | null>(null);
   const [pathOpen, setPathOpen] = useState(false);
+  /** The list of interview questions. */
+  const [learnPickerOpen, setLearnPickerOpen] = useState(false);
 
   /**
    * The challenge being attempted, by id, or null for the reader's own
@@ -1408,6 +1422,11 @@ export default function App() {
   const menuItems = useMemo(
     () => [
       {
+        label: 'Learn system design',
+        icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
+        onSelect: () => setLearnPickerOpen(true),
+      },
+      {
         label: 'Learning path',
         icon: 'M3 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15M15 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
         onSelect: () => setPathOpen(true),
@@ -1502,6 +1521,18 @@ export default function App() {
     }
     return e;
   });
+
+  /* The payment question counts double charges from the engine's operation
+     log. The log ends with each reset, so it is started again whenever the
+     count is asked for and none is running: it covers requests from then on,
+     and the question's window is a few seconds. It changes nothing in the run. */
+  useEffect(() => {
+    setDoubleChargeReader((s) => {
+      if (engine.readOpLog() === null) engine.startOpLog();
+      return doubleChargesAt(engine, s.system.timeMs);
+    });
+    return () => setDoubleChargeReader(null);
+  }, [engine]);
 
   /**
    * Seeded from the engine's initial state rather than set by an effect, so
@@ -1872,6 +1903,31 @@ export default function App() {
   }, []);
 
   /**
+   * The lesson card's size, kept on the stage like the challenge sheet's.
+   *
+   * A phone's card is a sheet over the foot of the canvas, and the diagram
+   * is framed in what is left above it (see LearnCard.css). The measured
+   * height goes straight onto the stage as --learn-sheet-h, so the fit that
+   * follows already measures the new room. A card that grows or shrinks by
+   * a step's worth frames the diagram again; a few pixels of reflow do not.
+   */
+  const learnSheetRef = useRef<number | null>(null);
+  const handleLearnSheetResize = useCallback((height: number | null) => {
+    const stage = stageSafeRef.current?.parentElement;
+    if (height === null) {
+      stage?.style.removeProperty('--learn-sheet-h');
+      learnSheetRef.current = null;
+      return;
+    }
+    stage?.style.setProperty('--learn-sheet-h', `${height}px`);
+    const was = learnSheetRef.current;
+    learnSheetRef.current = height;
+    if (phoneRef.current && (was === null || Math.abs(was - height) >= 8)) {
+      setFitNonce((n) => n + 1);
+    }
+  }, []);
+
+  /**
    * Move between the reader's workspace and a brief's, or between briefs.
    *
    * The workspace being left is saved now rather than by the debounced
@@ -2022,14 +2078,25 @@ export default function App() {
     [engine],
   );
 
+  /* A guided question's card is about the design it built. Undo and redo put
+     another design on the canvas, so the card is put away rather than left
+     talking about a design that is gone. */
+  const exitLearnRef = useRef<() => void>(() => {});
+
   const handleUndo = useCallback(() => {
     const entry = history.undo(snapRef.current, applyFault);
-    if (entry) applyEntry(entry, 'Undid');
+    if (entry) {
+      exitLearnRef.current();
+      applyEntry(entry, 'Undid');
+    }
   }, [history, applyEntry, applyFault]);
 
   const handleRedo = useCallback(() => {
     const entry = history.redo(snapRef.current, applyFault);
-    if (entry) applyEntry(entry, 'Redid');
+    if (entry) {
+      exitLearnRef.current();
+      applyEntry(entry, 'Redid');
+    }
   }, [history, applyEntry, applyFault]);
 
   /* ---------------- structural edits ---------------- */
@@ -3386,6 +3453,40 @@ export default function App() {
         : null,
   );
 
+  /* ---------------- interview questions ----------------
+   *
+   * A guided question builds its design a step at a time on the canvas. It
+   * drives the engine only through the paths the controls already use: a
+   * whole design through replaceDesign, a setting through handleConfigChange,
+   * a fault through the same onInject the inspector's buttons call.
+   */
+  const injectRef = useRef<(id: string, kind: NodeFault, opts?: FailureOpts) => void>(
+    () => {},
+  );
+  const learnHost = useMemo(
+    () => ({
+      install: (t: Topology) => replaceDesign(t, null, 'learning step'),
+      config: handleConfigChange,
+      inject: (id: string, kind: NodeFault, opts?: FailureOpts) =>
+        injectRef.current(id, kind, opts),
+    }),
+    [replaceDesign, handleConfigChange],
+  );
+  const learn = useLearn(
+    learnHost,
+    topology,
+    snapshot,
+    !!challenge || presetId !== null,
+  );
+  useEffect(() => {
+    exitLearnRef.current = learn.exit;
+  });
+  /* The example run whose task card a guided question put away: after the
+     question the card would say "you changed the diagram", about a design
+     the lesson built. A different example brings its own card back. */
+  const [taskOffRun, setTaskOffRun] = useState<number | null>(null);
+  const [startDone, setStartDone] = useState(startDismissed);
+
   /* ---------------- design files ----------------
    *
    * A share link moves a design between two browsers; a file moves it
@@ -3728,11 +3829,25 @@ export default function App() {
      was when it closes. Hidden, not ended: its first step says to break it
      on purpose, and that is not a reason to lose it. An incident's panel
      takes the same room. */
-  const tourShown = tour.open && !breakShown && !incident;
+  const learnOpen = learn.active !== null && !breakShown && !incident;
+  const learnShown = learnOpen && !(phone && inspectorVisible);
+  /* A first-time visitor is asked what they came for before the tour is
+     shown. The tour is still one press away, and it is what a visitor who
+     has already said no thanks sees. */
+  const startShown =
+    tour.open && !startDone && !learn.active && !breakShown && !incident;
+  const tourShown =
+    tour.open && !breakShown && !incident && !learn.active && !startShown;
   /* The task card takes the tour's corner, so it waits for the tour, and
      for the panels that take the same column. */
   const taskShown =
-    taskView.kind !== 'none' && !challenge && !tour.open && !breakShown && !incident;
+    taskView.kind !== 'none' &&
+    taskOffRun !== exampleRun &&
+    !challenge &&
+    !tour.open &&
+    !breakShown &&
+    !incident &&
+    !learn.active;
   const taskOpen = taskShown && !taskView.hidden && !(phone && inspectorVisible);
   /* A brief, an outage or a task card takes a corner of the canvas as it
      opens, so the diagram is framed again in what is left. Loading a design
@@ -3753,9 +3868,11 @@ export default function App() {
     ? `brief:${challenge.id}`
     : incident
       ? `outage:${incident.id}`
-      : taskShown
-        ? `task:${taskView.task.presetId}:${exampleRun}`
-        : null;
+      : learnShown && learn.active
+        ? `learn:${learn.active.question.id}`
+        : taskShown
+          ? `task:${taskView.task.presetId}:${exampleRun}`
+          : null;
   const [lastGuide, setLastGuide] = useState<string | null>(null);
   if (guide !== null && lastGuide !== guide) {
     setLastGuide(guide);
@@ -3765,6 +3882,16 @@ export default function App() {
     setFitNonce((n) => n + 1);
     // A brief or a story has the reader's attention now, not a task.
     if (!guide.startsWith('task:') && taskFocus) setTaskFocus(false);
+  }
+  /* A step that adds parts to the lesson's design frames it again on a
+     phone, where the room above the card is small. */
+  const learnParts = learnShown ? topology.nodes.length : null;
+  const [lastLearnParts, setLastLearnParts] = useState<number | null>(null);
+  if (lastLearnParts !== learnParts) {
+    setLastLearnParts(learnParts);
+    if (phone && learnParts !== null && lastLearnParts !== null) {
+      setFitNonce((n) => n + 1);
+    }
   }
   /** The part the current step is about, ringed while the card is open. */
   const taskRing =
@@ -3919,6 +4046,16 @@ export default function App() {
         ? new Map([[violationAt.node, violationAt.text]])
         : undefined,
     [violationAt, violationShown],
+  );
+
+  /* The payment lesson draws its measured double charges on the provider,
+     with the same mark a replay uses. It goes with the step, or the card. */
+  const learnMarks = useMemo(
+    () =>
+      learnShown && learn.active && snapshot
+        ? doubleChargeMarks(learn.active.step, topology, snapshot)
+        : undefined,
+    [learnShown, learn.active, topology, snapshot],
   );
 
   /** The reader's design under a replay, and the replay as it went on. */
@@ -4247,6 +4384,30 @@ export default function App() {
     },
     [handleLoadPreset],
   );
+  const startLearn = useCallback(
+    (id: string) => {
+      const q = questionById(id);
+      if (!q) return;
+      setIncidentId(null);
+      setIncidentScene(null);
+      setPathOpen(false);
+      setLearnPickerOpen(false);
+      setExamplesOpen(false);
+      tour.end();
+      setTaskOffRun(exampleRun);
+      learn.start(id);
+      say(`Opened ${q.name}. Undo brings your design back.`);
+    },
+    [learn, tour, say, exampleRun],
+  );
+  // ?learn=<question> opens it straight away, once.
+  const learnLinked = useRef(false);
+  useEffect(() => {
+    if (learnLinked.current || params.learn === null || challengeId) return;
+    learnLinked.current = true;
+    startLearn(params.learn);
+  }, [params.learn, challengeId, startLearn]);
+
   /** Open a step of the learning path through the handler its own picker uses. */
   const openPathStep = useCallback(
     (step: PathStep) => {
@@ -4521,6 +4682,8 @@ export default function App() {
       }
 
       if (e.code === 'Space') {
+        // A disclosure or a lesson button owns Space: it opens or presses.
+        if (target?.closest('summary, .learn-card button, .learn-card a')) return;
         e.preventDefault();
         setRunning((r) => !r);
         return;
@@ -4711,6 +4874,10 @@ export default function App() {
       }),
     [engine, recordedFault, history, topology, selectedIds, rps, presetId, challengeId],
   );
+
+  useEffect(() => {
+    injectRef.current = faultActions.onInject;
+  }, [faultActions]);
 
   const inspectorFaults = useMemo(
     () => ({
@@ -5337,7 +5504,8 @@ export default function App() {
           (inspectorVisible ? ' has-inspector' : '') +
           (metricsVisible ? ' has-metrics' : '') +
           (challenge || breakShown || incident ? ' has-challenge' : '') +
-          (taskOpen ? ' has-task' : '')
+          (taskOpen || learnShown ? ' has-task' : '') +
+          (learnShown ? ' has-learn' : '')
         }
         /* The three panel sizes, written here because .app-body is where the
            slots and the strip's insets all read them from. A drag rewrites
@@ -5432,7 +5600,7 @@ export default function App() {
               frameKey={barBottom}
               visibleRef={stageSafeRef}
               breakMarks={breakMarks}
-              violationMarks={violationMarks}
+              violationMarks={violationMarks ?? learnMarks}
               emptyActions={emptyActions}
               narrowFit={phone}
               onFitClipped={handleFitClipped}
@@ -5441,6 +5609,9 @@ export default function App() {
               spotlightId={
                 (tourShown ? tour.spotlight : null) ??
                 spotlightOf(shownFinding) ??
+                (learnShown && learn.active
+                  ? ringOf(learn.active.session, learn.active.step, topology)
+                  : null) ??
                 (taskOpen ? taskRing : null)
               }
               spotlightKey={shownFinding?.atMs ?? null}
@@ -5460,7 +5631,9 @@ export default function App() {
               />
             ) : null}
             {/* Hidden in a challenge, where finding it is the exercise. */}
-            {!challenge && topology.nodes.length > 0 ? (
+            {/* Hidden under a lesson card on a phone too: the lesson says
+                what is wrong, and the button took room from the diagram. */}
+            {!challenge && !(phone && learnShown) && topology.nodes.length > 0 ? (
               <FindProblem
                 topology={topology}
                 snapshot={snapshot}
@@ -5470,8 +5643,30 @@ export default function App() {
               />
             ) : null}
             {/* Hidden in a challenge too: it would narrate the answer. */}
-            {!challenge ? (
+            {!challenge && !learnShown ? (
               <WhatHappened topology={topology} snapshot={snapshot} />
+            ) : null}
+            {startShown ? (
+              <StartHere
+                questionName={QUESTIONS[0]!.name}
+                questionCount={QUESTIONS.length}
+                onStart={() => startLearn(QUESTIONS[0]!.id)}
+                onBrowse={() => setLearnPickerOpen(true)}
+                onSkip={() => {
+                  dismissStart();
+                  setStartDone(true);
+                }}
+              />
+            ) : null}
+            {learnShown && learn.active ? (
+              <LearnCard
+                state={learn.active}
+                learn={learn}
+                topology={topology}
+                snapshot={snapshot}
+                onOpenPicker={() => setLearnPickerOpen(true)}
+                onSheetResize={handleLearnSheetResize}
+              />
             ) : null}
             {tourShown ? (
               <Tour
@@ -5939,6 +6134,12 @@ export default function App() {
         onLoadExample={handlePathExample}
         onStartChallenge={handleStartChallenge}
         onOpenIncident={handleOpenPathIncident}
+        learn={{ count: QUESTIONS.length, onOpen: () => setLearnPickerOpen(true) }}
+      />
+      <LearnPicker
+        open={learnPickerOpen}
+        onClose={() => setLearnPickerOpen(false)}
+        onOpenQuestion={startLearn}
       />
     </div>
   );

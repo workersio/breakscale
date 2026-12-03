@@ -6,6 +6,7 @@
  * parameters are read once at boot, before the first paint:
  *
  *   ?preset=<preset id>       load that example instead of the stored session
+ *   ?learn=<question id>      open that interview question's guided steps
  *   ?theme=light|dark|system  override the theme for this page view
  *   ?paused=1                 boot with the simulation frozen
  *   ?warmup=<ms>              advance the simulation deterministically before
@@ -25,10 +26,13 @@
 
 import { PRESETS } from './sim/presets';
 import type { ThemeChoice } from './content/preferences';
+import { questionById } from './learn/interview/questions';
 
 export interface BootParams {
   /** A validated preset id, or null for "use the stored session". */
   readonly presetId: string | null;
+  /** A validated interview question id, or null. */
+  readonly learn: string | null;
   /** A validated theme choice, or null for "use the stored preference". */
   readonly theme: ThemeChoice | null;
   /** Boot with the simulation paused. */
@@ -39,6 +43,7 @@ export interface BootParams {
 
 export const EMPTY_BOOT_PARAMS: BootParams = {
   presetId: null,
+  learn: null,
   theme: null,
   paused: false,
   warmupMs: 0,
@@ -61,6 +66,9 @@ export function parseBootParams(search: string, hash: string): BootParams {
   const presetId =
     presetRaw !== null && PRESETS.some((p) => p.id === presetRaw) ? presetRaw : null;
 
+  const learnRaw = readParam(search, hash, 'learn');
+  const learn = questionById(learnRaw) ? learnRaw : null;
+
   const themeRaw = readParam(search, hash, 'theme');
   const theme =
     themeRaw !== null && (THEME_CHOICES as readonly string[]).includes(themeRaw)
@@ -77,5 +85,5 @@ export function parseBootParams(search: string, hash: string): BootParams {
     if (Number.isFinite(n) && n > 0) warmupMs = Math.min(Math.round(n), WARMUP_MAX_MS);
   }
 
-  return { presetId, theme, paused, warmupMs };
+  return { presetId, learn, theme, paused, warmupMs };
 }

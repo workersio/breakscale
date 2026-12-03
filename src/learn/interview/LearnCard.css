@@ -1,0 +1,648 @@
+/* --------------------------------------------------------------------------
+   The interview card
+
+   Rides the task card's slot, frame and figures (TaskCard.css), so the two
+   read as one family. What it adds is the step strip, the guess, and the
+   sentence the engine's readings earn.
+   -------------------------------------------------------------------------- */
+
+.app-body {
+  --learn-phone-h: 46vh;
+}
+
+.learn-top {
+  display: contents;
+}
+
+.learn-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-strip-item {
+  display: flex;
+  align-items: center;
+}
+
+/* One line, always: the header's name gives way (with an ellipsis) before the
+   step count or the button do. */
+.learn-head-title {
+  display: flex;
+  min-width: 0;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+.learn-head-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.learn-head-step {
+  flex: none;
+}
+
+.learn-card .card-float-head .btn {
+  flex: none;
+}
+
+.learn-strip-item {
+  flex: none;
+}
+
+/* A thin rule between the marks, so they read as a path. Decorative. */
+.learn-strip-item + .learn-strip-item::before {
+  content: '';
+  width: 8px;
+  height: var(--bw);
+  margin-right: var(--sp-2);
+  background: var(--border-strong);
+}
+
+.learn-strip-item[data-at='done'] .task-mark {
+  color: var(--ok);
+  border-color: var(--ok-mark);
+}
+
+.learn-strip-item[data-at='now'] .task-mark {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.learn-banner,
+.learn-why,
+.learn-verdict {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+.learn-why {
+  color: var(--text);
+}
+
+.learn-said {
+  margin-top: var(--sp-2);
+}
+
+.learn-verdict {
+  margin-bottom: var(--sp-2);
+  font-weight: var(--fw-med);
+  color: var(--text);
+}
+
+.learn-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.learn-list {
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text-dim);
+}
+
+.learn-list li + li {
+  margin-top: var(--sp-1);
+}
+
+.learn-note,
+.learn-interviewers {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+.learn-hintline {
+  color: var(--text-dim);
+}
+
+.learn-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.learn-live:empty {
+  display: none;
+}
+
+.learn-predict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.learn-ask {
+  padding: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-med);
+  line-height: var(--lh-sm);
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.learn-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+}
+
+.learn-choice {
+  height: auto;
+  min-height: 32px;
+  padding-block: var(--sp-1);
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  line-height: var(--lh-sm);
+}
+
+/* The guess is marked by a ring and a filled tint, never by colour alone:
+   the pressed state is also spoken, and after the reveal the answer carries
+   a check. */
+.learn-choice[data-picked] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.learn-choice[data-answer='right'] {
+  border-color: var(--ok-mark);
+}
+
+.learn-choice[data-answer='right']::after {
+  content: '\2713';
+  margin-left: auto;
+  padding-left: var(--sp-2);
+  color: var(--ok);
+}
+
+.learn-choice:disabled {
+  cursor: default;
+}
+
+/* Locked after the reveal: the guess and the answer keep their marks. */
+.learn-choice:disabled[data-picked] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.learn-choice:disabled[data-answer='right'] {
+  color: var(--text);
+  border-color: var(--ok-mark);
+}
+
+.learn-watching::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  animation: learn-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes learn-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.learn-hint,
+.learn-watching {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-dim);
+}
+
+.learn-nav {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--sp-1);
+}
+
+.learn-next {
+  margin-left: auto;
+}
+
+.learn-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.learn-more-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-med);
+  color: var(--text);
+}
+
+.learn-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* --------------------------------------------------------------------------
+   "New to system design? Start here"
+   -------------------------------------------------------------------------- */
+
+.start-here-text {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+/* The diagram is framed above the card. --learn-sheet-h is the card's measured
+   height (App.tsx); 46vh is the most it can be until that lands. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .app-body.has-task.has-learn .stage-safe {
+    bottom: calc(var(--learn-sheet-h, var(--learn-phone-h)) + var(--sp-2) * 2);
+  }
+
+  /* The strip says where the student is; the card keeps one step's worth. */
+  .learn-banner {
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Details behind a tap
+   -------------------------------------------------------------------------- */
+
+.learn-disclosure {
+  min-width: 0;
+}
+
+.learn-disclosure-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 24px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-med);
+  line-height: var(--lh-sm);
+  color: var(--accent-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.learn-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A drawn chevron, so there is no glyph to render. It turns when open. */
+.learn-disclosure-summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.learn-disclosure[open] > .learn-disclosure-summary::before {
+  transform: rotate(45deg);
+}
+
+.learn-disclosure[data-look='chip'] > .learn-disclosure-summary {
+  padding: 0 var(--sp-2);
+  border: var(--bw) solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.learn-disclosure-summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.learn-disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+/* --------------------------------------------------------------------------
+   The question screen's one big line
+   -------------------------------------------------------------------------- */
+
+.learn-headline {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-med);
+  line-height: 1.25;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+/* --------------------------------------------------------------------------
+   Game feel: the score, the cheer, the pop, the break, the finish
+   -------------------------------------------------------------------------- */
+
+.learn-score {
+  margin: 0 var(--sp-2) 0 auto;
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.learn-cheer {
+  font-weight: var(--fw-med);
+}
+
+.learn-verdict[data-right='true'] .learn-cheer {
+  color: var(--ok);
+}
+
+.learn-choice[data-pop] {
+  animation: learn-pop 200ms var(--ease-out);
+}
+
+@keyframes learn-pop {
+  40% {
+    transform: scale(1.03);
+  }
+}
+
+.learn-broke {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+.learn-broke-tag {
+  padding: 0 var(--sp-2);
+  border: var(--bw) solid var(--danger);
+  border-radius: var(--r-pill);
+  font-weight: var(--fw-med);
+  color: var(--danger);
+}
+
+.learn-broke-fig {
+  color: var(--text);
+}
+
+.learn-done {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.learn-done-text {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text);
+}
+
+.learn-done-title {
+  font-weight: var(--fw-med);
+}
+
+.learn-done-score {
+  color: var(--text-dim);
+}
+
+/* A check with a few dots thrown off it. CSS only, and over in 700ms. */
+.learn-burst {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: var(--bw) solid var(--ok-mark);
+  border-radius: var(--r-pill);
+  color: var(--ok);
+  animation: learn-check 360ms var(--ease-out);
+}
+
+.learn-burst-check {
+  display: grid;
+  place-items: center;
+}
+
+.learn-burst i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: var(--r-pill);
+  opacity: 0;
+  animation: learn-dot 700ms var(--ease-out) both;
+}
+
+.learn-burst i:nth-child(1) {
+  --dx: 0px;
+  --dy: -26px;
+  background: var(--accent);
+}
+
+.learn-burst i:nth-child(2) {
+  --dx: 24px;
+  --dy: -12px;
+  background: var(--ok-mark);
+}
+
+.learn-burst i:nth-child(3) {
+  --dx: 24px;
+  --dy: 14px;
+  background: var(--warn-mark);
+}
+
+.learn-burst i:nth-child(4) {
+  --dx: 0px;
+  --dy: 26px;
+  background: var(--accent);
+}
+
+.learn-burst i:nth-child(5) {
+  --dx: -24px;
+  --dy: 14px;
+  background: var(--ok-mark);
+}
+
+.learn-burst i:nth-child(6) {
+  --dx: -24px;
+  --dy: -12px;
+  background: var(--warn-mark);
+}
+
+@keyframes learn-check {
+  0% {
+    transform: scale(0.6);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes learn-dot {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.4);
+  }
+}
+
+.learn-card .learn-following {
+  align-self: stretch;
+  justify-content: center;
+  min-height: 40px;
+  font-size: var(--fs-num);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .learn-choice {
+    transition: none;
+  }
+
+  .learn-choice[data-pop],
+  .learn-burst {
+    animation: none;
+  }
+
+  /* The dots are only motion, so they go; the check and the words stay. */
+  .learn-burst i {
+    display: none;
+  }
+
+  .learn-disclosure-summary::before {
+    transition: none;
+  }
+
+  .learn-watching::before {
+    animation: none;
+  }
+}
+
+/* A phone's card scrolls, so what moves the student on stays in reach: the
+   head and strip stay at the top, the buttons at the bottom. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .learn-card .learn-top {
+    position: sticky;
+    top: calc(var(--sp-3) * -1);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    padding-bottom: var(--sp-1);
+    background: var(--surface);
+    border-bottom: var(--bw) solid var(--border);
+  }
+
+  .learn-strip {
+    gap: var(--sp-1);
+  }
+
+  .learn-strip-item + .learn-strip-item::before {
+    width: 8px;
+    margin-right: var(--sp-1);
+  }
+
+  .learn-card .learn-nav {
+    position: sticky;
+    bottom: calc(var(--sp-4) * -1);
+    z-index: 1;
+    padding-block: var(--sp-2);
+    background: var(--surface);
+  }
+}
+
+.learn-card .btn-primary,
+.learn-card .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  text-align: left;
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  /* The sticky footer must not cover the sentence that was just scrolled to. */
+  .learn-card .learn-live {
+    scroll-margin-bottom: 64px;
+  }
+
+  /* "Start building" stays in reach on the question screen. */
+  .learn-card .learn-start {
+    position: sticky;
+    bottom: calc(var(--sp-4) * -1);
+    padding-block: var(--sp-2);
+    background: var(--surface);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   The welcome: centred over the empty canvas on a desktop, and the same
+   bottom sheet as the task card on a phone (TaskCard.css).
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 721px) and (min-height: 501px),
+  (min-width: 721px) and (pointer: fine),
+  (min-width: 721px) and (pointer: none) {
+  .task.start-welcome,
+  .app-body.has-inspector .task.start-welcome {
+    top: 50%;
+    right: auto;
+    left: 50%;
+    align-items: center;
+    max-height: calc(100% - var(--bar-clear) - var(--sp-4) * 2);
+    transform: translate(-50%, -50%);
+  }
+
+  .start-here {
+    width: min(480px, calc(100vw - var(--sp-4) * 2));
+    padding: var(--sp-5);
+    gap: var(--sp-4);
+    box-shadow: var(--shadow-lg, var(--shadow-md));
+  }
+
+  .start-here .card-float-title {
+    font-size: var(--fs-lg, var(--fs-num));
+  }
+
+  .start-here .start-here-text {
+    font-size: var(--fs-md, var(--fs-base));
+  }
+}

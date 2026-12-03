@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { PATH_KEY } from './pathProgress';
 import { TOUR_KEY } from './tourSteps';
+import { LEARN_KEY } from './interview/progress';
 
 /**
  * The tour mounted in the whole app on a first visit, driven with real
@@ -75,6 +76,9 @@ beforeEach(() => {
     vi.fn(() => Promise.reject(new Error('offline'))),
   );
   localStorage.clear();
+  // These are about the tour itself, so they start past "Start here", which
+  // comes before it on a first visit (see Learn.interaction.test.tsx).
+  localStorage.setItem(LEARN_KEY, JSON.stringify({ startDismissed: true }));
   window.history.replaceState(null, '', '/');
 });
 

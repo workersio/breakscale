@@ -58,12 +58,70 @@ export type Probe =
   | { readonly of: 'connections'; readonly node: string }
   /** Requests the part finished, a second. */
   | { readonly of: 'served'; readonly node: string }
+  /** Work offered to the part, a second, including what it later turns away. */
+  | { readonly of: 'arriving'; readonly node: string }
+  /** Files a transcoder farm sent on to storage, a second. */
+  | { readonly of: 'output'; readonly node: string }
+  /** Share of a cache's reads it answered itself, 0..1. */
+  | { readonly of: 'hits'; readonly node: string }
+  /** Share of a replica set's reads answered by a copy that was behind, 0..1. */
+  | { readonly of: 'stale'; readonly node: string }
+  /** A rate limiter's admissions a second: requests that spent a token. */
+  | { readonly of: 'admitted'; readonly node: string }
+  /** Load shedder: admitted or shed a second, by priority. */
+  | {
+      readonly of: 'highAdmitted' | 'highShed' | 'lowAdmitted' | 'lowShed';
+      readonly node: string;
+    }
+  /** Deliveries a second a pub/sub topic makes, summed over its subscribers. */
+  | { readonly of: 'deliveries'; readonly node: string }
+  /** Links a key-tracking cache holds right now. */
+  | { readonly of: 'cachedKeys'; readonly node: string }
+  /** Messages a retry queue delivered downstream, a second. */
+  | { readonly of: 'delivered'; readonly node: string }
+  /** Failed attempts a retry queue tried again, a second. */
+  | { readonly of: 'redelivering'; readonly node: string }
+  /** Messages that ran out of tries on a retry queue, a second. */
+  | { readonly of: 'deadRate'; readonly node: string }
+  /** Messages on a retry queue's dead letter shelf, since the run began. */
+  | { readonly of: 'deadLetters'; readonly node: string }
+  /** Share of the messages this retry queue has finished with that ran out of tries, 0..1. */
+  | { readonly of: 'deadShare'; readonly node: string }
+  /** Urgent requests a load shedder let through, a second. */
+  | { readonly of: 'highKept'; readonly node: string }
+  /** Urgent requests a load shedder turned away, a second. */
+  | { readonly of: 'highRefused'; readonly node: string }
+  /** Low priority requests a load shedder turned away, a second. */
+  | { readonly of: 'lowRefused'; readonly node: string }
+  /**
+   * Sends `node` has finished beyond the messages `against`, a retry queue,
+   * has handed on and had answered, counted since the run began. A message
+   * sent twice is one extra.
+   */
+  | { readonly of: 'repeats'; readonly node: string; readonly against: string }
+  /** Requests answered well across the whole system, a second. */
+  | { readonly of: 'goodput' }
   /** A sharded store's average shard, 0..1, beside its busiest. */
   | { readonly of: 'shardAverage'; readonly node: string }
+  /** Writes a store has said are saved that are not on disk yet. */
+  | { readonly of: 'unsaved'; readonly node: string }
+  /** Writes lost the last time the whole store went down. */
+  | { readonly of: 'lostInCrash'; readonly node: string }
+  /** A sharded store's busiest shard, 0..1. */
+  | { readonly of: 'hottestShard'; readonly node: string }
+  /** A sharded store's quietest shard, 0..1. */
+  | { readonly of: 'coolestShard'; readonly node: string }
   /** 1 while a breaker is open, else 0. */
   | { readonly of: 'breakerOpen'; readonly node: string }
   /** 1 while the part has this fault, else 0. */
   | { readonly of: 'fault'; readonly node: string; readonly kind: FailureKind }
+  /**
+   * Payments charged more than once among recent settled requests. Needs a
+   * reader set by the host (see `setDoubleChargeReader`); null without one.
+   */
+  | { readonly of: 'doubleCharges' }
+  /** Writes a store said were saved that its last restart lost, as the part reports. */
+  | { readonly of: 'lostInLastCrash'; readonly node: string }
   /** A setting, as the inspector edits it. */
   | { readonly of: 'setting'; readonly node: string; readonly field: NumericField };
 
@@ -177,6 +235,18 @@ function sum(list: readonly number[] | undefined): number {
   return s;
 }
 
+type DoubleChargeReader = (snapshot: SimSnapshot) => number | null;
+let doubleChargeReader: DoubleChargeReader | null = null;
+
+/**
+ * The snapshot has no count of repeated charges, only the engine's operation
+ * log does, so whoever holds the engine says how to read it (see
+ * `interview/doubleCharges.ts`). Pass null to clear it.
+ */
+export function setDoubleChargeReader(reader: DoubleChargeReader | null): void {
+  doubleChargeReader = reader;
+}
+
 /** A probe's value now, or null when the part is gone or has not reported. */
 export function probeValue(
   probe: Probe,
@@ -191,6 +261,8 @@ export function probeValue(
       return snapshot.system.errorRate;
     case 'p99':
       return snapshot.system.p99;
+    case 'goodput':
+      return snapshot.system.goodputRps;
     case 'slots':
       return topology.nodes.some((n) => n.id === probe.node)
         ? totalSlots(topology, probe.node)
@@ -199,6 +271,8 @@ export function probeValue(
       const v = topology.nodes.find((n) => n.id === probe.node)?.config[probe.field];
       return typeof v === 'number' ? v : null;
     }
+    case 'doubleCharges':
+      return doubleChargeReader ? doubleChargeReader(snapshot) : null;
     case 'fault':
       return snapshot.activeFailures.some(
         (f) => f.nodeId === probe.node && f.kind === probe.kind,
@@ -234,12 +308,68 @@ export function probeValue(
       return s.connectionsOpen ?? null;
     case 'served':
       return s.throughput;
+    case 'arriving':
+      return s.arrivalRate;
+    case 'output':
+      return s.outputRate ?? null;
+    case 'hits':
+      return s.hitRate;
+    case 'deliveries':
+      return s.publishAmplification ?? null;
+    case 'cachedKeys':
+      return s.cachedKeys ?? null;
+    case 'delivered':
+      return s.deliveredRate ?? null;
+    case 'redelivering':
+      return s.redeliveryRate ?? null;
+    case 'deadRate':
+      return s.deadLetterRate ?? null;
+    case 'deadLetters':
+      return s.deadLetters ?? null;
+    case 'deadShare':
+      return s.totalCompleted > 0 ? (s.deadLetters ?? 0) / s.totalCompleted : null;
+    case 'highKept':
+      return s.highAdmittedRate ?? null;
+    case 'highRefused':
+      return s.highSheddedRate ?? null;
+    case 'lowRefused':
+      return s.lowSheddedRate ?? null;
+    case 'repeats': {
+      const q = snapshot.nodes[probe.against];
+      if (!q) return null;
+      const handedOn = q.totalCompleted - q.queued - q.inFlight;
+      return Math.max(0, s.totalCompleted - handedOn);
+    }
+    case 'lostInLastCrash':
+      return s.lostInLastCrash ?? 0;
+    case 'admitted':
+      return s.admittedRate ?? null;
+    case 'highAdmitted':
+      return s.highAdmittedRate ?? null;
+    case 'highShed':
+      return s.highSheddedRate ?? null;
+    case 'lowAdmitted':
+      return s.lowAdmittedRate ?? null;
+    case 'lowShed':
+      return s.lowSheddedRate ?? null;
+    case 'stale':
+      return topology.nodes.some((n) => n.id === probe.node && n.kind === 'replica')
+        ? s.staleReadRate
+        : null;
     case 'shardAverage': {
       const list = s.shardUtilization;
       return list.length > 0 ? sum(list) / list.length : null;
     }
     case 'breakerOpen':
       return s.breakerState === 'open' ? 1 : 0;
+    case 'unsaved':
+      return s.unflushedWrites ?? 0;
+    case 'lostInCrash':
+      return s.lostInLastCrash ?? 0;
+    case 'hottestShard':
+      return s.shardUtilization.length > 0 ? Math.max(...s.shardUtilization) : null;
+    case 'coolestShard':
+      return s.shardUtilization.length > 0 ? Math.min(...s.shardUtilization) : null;
   }
 }
 
@@ -381,8 +511,14 @@ export function figViews(
         if (v === 0 && snapshot.system.goodputRps === 0) break;
         out.push({ label: f.label, ...split(formatMs(v)), health: healthOfLatency(v) });
         break;
+      case 'hits':
+        // A high hit rate is the good end, so it never reads as strain.
+        out.push({ label: f.label, ...split(formatPct(v)), health: 'ok' });
+        break;
       case 'busy':
       case 'shardAverage':
+      case 'hottestShard':
+      case 'coolestShard':
         out.push({ label: f.label, ...split(formatPct(v)), health: healthOfLoad(v) });
         break;
       case 'turnedAway':
@@ -396,6 +532,15 @@ export function figViews(
         break;
       case 'refused':
       case 'served':
+      case 'arriving':
+      case 'delivered':
+      case 'redelivering':
+      case 'deadRate':
+      case 'highKept':
+      case 'highRefused':
+      case 'lowRefused':
+      case 'output':
+      case 'goodput':
         out.push({
           label: f.label,
           value: formatRateBare(v),

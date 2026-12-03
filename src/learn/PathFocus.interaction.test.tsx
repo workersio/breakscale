@@ -6,6 +6,7 @@ import App from '../App';
 import { INCIDENTS } from '../sim/incidents';
 import { PRESETS } from '../sim/presets';
 import { TOUR_KEY } from './tourSteps';
+import { LEARN_KEY } from './interview/progress';
 
 /**
  * What a review of the path found, kept fixed: an outage's story over an
@@ -189,6 +190,8 @@ describe('a keyboard', () => {
 
   it('lands on the task card after skipping the tour', () => {
     localStorage.removeItem(TOUR_KEY);
+    // Past "Start here", which comes before the tour on a first visit.
+    localStorage.setItem(LEARN_KEY, JSON.stringify({ startDismissed: true }));
     mount();
     const skip = must('Skip tour');
     enter(skip);

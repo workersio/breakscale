@@ -53,6 +53,7 @@ describe('parseBootParams', () => {
       parseBootParams('?preset=load-balanced&theme=dark&paused=1&warmup=3000', ''),
     ).toEqual({
       presetId: 'load-balanced',
+      learn: null,
       theme: 'dark',
       paused: true,
       warmupMs: 3000,
