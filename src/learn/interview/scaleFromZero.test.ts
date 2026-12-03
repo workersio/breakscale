@@ -112,9 +112,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(busy(r.topology, r.snap, 'web')).toBeGreaterThanOrEqual(0.9);
       expect(busy(r.topology, r.snap, 'db')).toBeLessThan(0.7);
       expect(r.snap.system.errorRate).toBeGreaterThan(0.3);
-      expect(r.snap.system.goodputRps).toBeLessThan(
-        r.snap.system.errorRate * 0 + 600 * 0.7,
-      );
+      expect(r.snap.system.goodputRps).toBeLessThan(600 * 0.7);
       expect(r.session.why).toMatch(/^The web server filled up first\./);
       if (seed === 1) console.log('[1 seed 1]', r.tookMs, 'ms', r.session.why);
     }
