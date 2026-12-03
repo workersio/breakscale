@@ -76,12 +76,16 @@ export const TRIES = 2;
 export const LEDGER_RPS = 100;
 export const LEDGER_DEADLINE_MS = 300;
 export const FLUSH_EVERY_MS = 2000;
-/** The ledger restarts at 10 s, then every 30 s for ten minutes, so a what-if never waits long. */
+/**
+ * The ledger restarts 2.5 s after the design opens (after a flush at 2 s, so
+ * there is something to lose), then every 6 s for ten minutes, so no step or
+ * what-if waits long for one. It is down for 1 s each time.
+ */
 export const LEDGER_RESTARTS_MS: readonly number[] = Array.from(
-  { length: 20 },
-  (_, i) => 10_000 + i * 30_000,
+  { length: 100 },
+  (_, i) => 2500 + i * 6000,
 );
-export const LEDGER_DOWN_MS = 3000;
+export const LEDGER_DOWN_MS = 1000;
 
 /** The design before any step: customers, a checkout service, and the provider. */
 export function startDesign(): Topology {
@@ -141,6 +145,8 @@ export function withLedger(t: Topology): Topology {
 export function withDurableLedger(t: Topology): Topology {
   return {
     ...t,
+    // One restart to show it surviving, not one every few seconds.
+    faults: t.faults?.slice(0, 1),
     nodes: t.nodes.map((n) =>
       n.id === 'ledger' ? { ...n, config: { ...n.config, flushEveryMs: 0 } } : n,
     ),

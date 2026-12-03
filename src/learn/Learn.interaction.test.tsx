@@ -257,7 +257,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(button('Undo').disabled).toBe(false);
     expect(said()).toBe('');
     runUntil(() => said() !== '', 40);
-    expect(said()).toMatch(/up to \d+(\.\d)?% of clicks failed while it was down/);
+    expect(said()).toMatch(/at worst \d+(\.\d)?% of clicks failed while it was down/);
     expect(said()).not.toMatch(/n\/a/i);
     expect(maybeButton('Restart the cache')).toBeUndefined();
   });
@@ -658,5 +658,53 @@ describe('details behind a tap, and the feel of a guess', { timeout: 60_000 }, (
       if (m[1] === 'none') continue;
       expect(['learn-pulse', 'learn-pop', 'learn-check', 'learn-dot']).toContain(m[1]);
     }
+  });
+});
+
+describe('double charges on the canvas', { timeout: 60_000 }, () => {
+  const mark = () =>
+    document.querySelector<SVGTextElement>('.cv-violation-text')?.textContent ?? null;
+  /** The part the mark sits on: the node group that holds it. */
+  const markedPart = () =>
+    document
+      .querySelector('.cv-violation')
+      ?.closest('[data-id]')
+      ?.getAttribute('data-id') ?? null;
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/?learn=payment-system');
+  });
+
+  it('marks the provider "Charged twice" once retries cause some, and clears it when keys stop them', () => {
+    mount();
+    finishSteps(2);
+    // Step 3 measures them, but none are counted before the retries.
+    expect(mark()).toBeNull();
+    doStep();
+    expect(why()).toMatch(/charged twice/);
+    expect(mark()).toMatch(/^Charged twice: [1-9]\d*$/);
+    expect(markedPart()).toBe('psp');
+    // Step 4 keeps it on the same part until the keys are on and the count is gone.
+    press(card()!.querySelector<HTMLButtonElement>('.learn-next')!);
+    doStep();
+    expect(why()).toMatch(/^0 charged twice/);
+    expect(mark()).toBeNull();
+  });
+
+  it('takes the mark away when the lesson is left', () => {
+    mount();
+    finishSteps(2);
+    doStep();
+    expect(mark()).not.toBeNull();
+    press(button('Leave lesson'));
+    expect(card()).toBeNull();
+    expect(mark()).toBeNull();
+  });
+
+  it('shows none on a step that does not measure them', () => {
+    mount();
+    finishSteps(1);
+    doStep();
+    expect(mark()).toBeNull();
   });
 });

@@ -208,7 +208,7 @@ export const VIDEO_STREAMING: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cdn' }, as: 'count' },
         },
-        say: 'While it was down, up to {failPeak} of views failed. It came back empty and refilled to {keys} videos.',
+        say: 'At worst while it was down, {failPeak} of views failed. It came back empty and refilled to {keys} videos.',
       },
     },
     {
@@ -296,7 +296,6 @@ export const VIDEO_STREAMING: Question = {
             { probe: { of: 'served', node: 'farm' }, atLeast: 0.5 },
             { probe: { of: 'output', node: 'farm' }, atLeast: 3 },
           ],
-          holdMs: 3000,
         },
       ],
       figs: [
@@ -360,7 +359,7 @@ export const VIDEO_STREAMING: Question = {
       watch: [
         {
           when: [{ probe: { of: 'waiting', node: 'encodeq' }, below: 5 }],
-          holdMs: 2000,
+          holdMs: 1000,
         },
       ],
       figs: [

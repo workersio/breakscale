@@ -111,7 +111,7 @@ export const PAYMENT_SYSTEM: Question = {
             { probe: { of: 'p99' }, atLeast: 600 },
             { probe: { of: 'failing' }, atLeast: 0.03 },
           ],
-          holdMs: 2000,
+          holdMs: 1000,
         },
       ],
       figs: [
@@ -121,9 +121,9 @@ export const PAYMENT_SYSTEM: Question = {
       ],
       facts: {
         p99: { probe: { of: 'p99' }, as: 'ms' },
-        failing: { probe: { of: 'failing' }, as: 'pct' },
+        failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: '99 in 100 checkouts finished within {p99}, and {failing} of customers gave up.',
+      why: '99 in 100 checkouts finished within {p99}, and at worst {failing} of customers gave up.',
       interviewers: {
         ask: 'What if a service you do not own gets slow?',
         hint: 'Each waiting call holds one of your own slots. Decide how long you will wait.',
@@ -230,9 +230,10 @@ export const PAYMENT_SYSTEM: Question = {
               probe: { of: 'setting', node: 'checkout', field: 'retries' },
               atLeast: TRIES,
             },
-            { probe: { of: 'failing' }, atLeast: 0.5 },
+            { probe: { of: 'failing' }, atLeast: 0.4 },
+            { probe: { of: 'doubleCharges' }, atLeast: 50 },
           ],
-          holdMs: 7000,
+          holdMs: 1500,
         },
       ],
       figs: [
@@ -261,8 +262,9 @@ export const PAYMENT_SYSTEM: Question = {
                 below: 1,
               },
               { probe: { of: 'failing' }, atLeast: 0.2 },
+              { probe: { of: 'doubleCharges' }, below: 1 },
             ],
-            holdMs: 7000,
+            holdMs: 1000,
           },
         ],
         figs: [
@@ -298,8 +300,9 @@ export const PAYMENT_SYSTEM: Question = {
               atLeast: 1,
             },
             { probe: { of: 'failing' }, atLeast: 0.3 },
+            { probe: { of: 'doubleCharges' }, below: 1 },
           ],
-          holdMs: 7000,
+          holdMs: 1000,
         },
       ],
       figs: [
@@ -327,8 +330,9 @@ export const PAYMENT_SYSTEM: Question = {
                 below: 1,
               },
               { probe: { of: 'failing' }, atLeast: 0.3 },
+              { probe: { of: 'doubleCharges' }, atLeast: 50 },
             ],
-            holdMs: 7000,
+            holdMs: 1000,
           },
         ],
         figs: [
@@ -440,7 +444,7 @@ export const PAYMENT_SYSTEM: Question = {
             { probe: { of: 'fault', node: 'ledger', kind: 'restart' }, below: 1 },
             { probe: { of: 'goodput' }, atLeast: 60 },
           ],
-          holdMs: 3000,
+          holdMs: 2000,
         },
       ],
       figs: [

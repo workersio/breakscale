@@ -160,6 +160,7 @@ import { doubleChargesAt } from './learn/interview/doubleCharges';
 import { TaskCard } from './learn/TaskCard';
 import { Tour } from './learn/Tour';
 import { LearnCard } from './learn/interview/LearnCard';
+import { doubleChargeMarks } from './learn/interview/learnMarks';
 import { StartHere } from './learn/interview/StartHere';
 import { LearnPicker } from './learn/interview/LearnPicker';
 import { dismissStart, startDismissed } from './learn/interview/progress';
@@ -4012,6 +4013,16 @@ export default function App() {
     [violationAt, violationShown],
   );
 
+  /* The payment lesson draws its measured double charges on the provider,
+     with the same mark a replay uses. It goes with the step, or the card. */
+  const learnMarks = useMemo(
+    () =>
+      learnShown && learn.active && snapshot
+        ? doubleChargeMarks(learn.active.step, topology, snapshot)
+        : undefined,
+    [learnShown, learn.active, topology, snapshot],
+  );
+
   /** The reader's design under a replay, and the replay as it went on. */
   const breakBeforeRef = useRef<{ before: Topology; installed: Topology } | null>(null);
 
@@ -5554,7 +5565,7 @@ export default function App() {
               frameKey={barBottom}
               visibleRef={stageSafeRef}
               breakMarks={breakMarks}
-              violationMarks={violationMarks}
+              violationMarks={violationMarks ?? learnMarks}
               emptyActions={emptyActions}
               narrowFit={phone}
               onFitClipped={handleFitClipped}

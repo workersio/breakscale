@@ -11,7 +11,7 @@ import { checkAtMostOnce } from '../../sim/oplog';
  * `setDoubleChargeReader` in exampleTask.ts.
  * ------------------------------------------------------------------ */
 
-export const WINDOW_MS = 6000;
+export const WINDOW_MS = 4000;
 export const SETTLE_MS = 1500;
 
 /** Calls charged more than once among requests sent in the trailing window, or null without a log. */

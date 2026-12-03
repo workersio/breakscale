@@ -60,9 +60,11 @@ const COPIES: Partial<NodeConfig> = {
   replicationLagMs: 200,
 };
 const UPLOADS: Partial<NodeConfig> = {
-  rps: 20,
-  traffic: 'spike',
-  trafficPeriodS: 10,
+  rps: 2,
+  traffic: 'herd',
+  trafficPeriodS: 5,
+  herdSize: 80,
+  herdSpreadMs: 0,
   timeoutMs: 2000,
 };
 const RESIZER: Partial<NodeConfig> = {
@@ -72,7 +74,7 @@ const RESIZER: Partial<NodeConfig> = {
   queueLimit: 8,
 };
 const LINE: Partial<NodeConfig> = { serviceMs: 1, serviceCv: 0.2, queueLimit: 400 };
-const WORKERS: Partial<NodeConfig> = { capacity: 4, serviceMs: 400, serviceCv: 0.3 };
+const WORKERS: Partial<NodeConfig> = { capacity: 16, serviceMs: 400, serviceCv: 0.3 };
 const WRITERS: Partial<NodeConfig> = { rps: 800, timeoutMs: 2000 };
 const STORE: Partial<NodeConfig> = {
   shardCount: 1,

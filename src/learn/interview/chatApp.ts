@@ -135,18 +135,18 @@ export const CHAT_APP: Question = {
       whatIf: {
         label: 'Hold connections for less time',
         node: 'gw',
-        patch: { connectionMs: 3000 },
+        patch: { connectionMs: 1500 },
         watch: [
           {
             when: [
               {
                 probe: { of: 'setting', node: 'gw', field: 'connectionMs' },
-                below: 4000,
+                below: 2500,
               },
               { probe: { of: 'turnedAway', node: 'gw' }, below: 1 },
-              { probe: { of: 'connections', node: 'gw' }, below: 300 },
+              { probe: { of: 'connections', node: 'gw' }, below: 350 },
             ],
-            holdMs: 3000,
+            holdMs: 1000,
           },
         ],
         figs: [
@@ -312,7 +312,7 @@ export const CHAT_APP: Question = {
         { when: [{ probe: { of: 'waiting', node: 'inbox' }, atLeast: 100 }] },
         {
           when: [{ probe: { of: 'waiting', node: 'inbox' }, below: 10 }],
-          holdMs: 1000,
+          holdMs: 500,
         },
       ],
       figs: [
@@ -336,15 +336,15 @@ export const CHAT_APP: Question = {
         label: 'Freeze the workers',
         node: 'worker',
         fault: 'pause',
-        opts: { pauseMs: 6000 },
+        opts: { pauseMs: 4000 },
         watch: [
-          { when: [{ probe: { of: 'waiting', node: 'inbox' }, atLeast: 150 }] },
+          { when: [{ probe: { of: 'waiting', node: 'inbox' }, atLeast: 100 }] },
           {
             when: [
               { probe: { of: 'fault', node: 'worker', kind: 'pause' }, below: 1 },
               { probe: { of: 'waiting', node: 'inbox' }, below: 10 },
             ],
-            holdMs: 1000,
+            holdMs: 500,
           },
         ],
         figs: [
@@ -357,7 +357,7 @@ export const CHAT_APP: Question = {
           turned: { probe: { of: 'refused', node: 'inbox' }, as: 'rate', peak: true },
           failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
         },
-        say: 'The backlog reached {depth} while workers froze. At worst {turned} a second were turned away and {failing} failed. Then the queue emptied.',
+        say: 'The backlog peaked at {depth} while workers froze. At worst {turned} a second were turned away and {failing} failed. Then the queue emptied.',
       },
     },
     {

@@ -135,7 +135,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(w.session.peaks.failRate).toBeGreaterThan(0.3);
       expect(w.session.peaks.p99).toBeGreaterThan(1000);
       expect(w.session.said).toMatch(
-        /^With the provider slow, \d+% of requests failed/,
+        /^With the provider slow, at worst \d+% of requests failed/,
       );
       if (seed === 1) {
         console.log('[a seed 1]', r.tookMs, 'ms', r.session.why);

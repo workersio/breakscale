@@ -242,7 +242,8 @@ describe('every step holds its lesson, at several seeds', () => {
       const r = drive(4, seed, { whatIf: true });
       expect(r.session.peaks.waitPeak).toBeGreaterThanOrEqual(30);
       expect(r.session.peaks.failPeak).toBeLessThan(0.02);
-      expect(node(r.snap, 'workers').throughput).toBeLessThan(1);
+      // The pause has just ended; the workers are still far below their 40 a second.
+      expect(node(r.snap, 'workers').throughput).toBeLessThan(10);
       if (seed === 1) console.log('[5 what-if seed 1]', r.session.said);
     }
   });

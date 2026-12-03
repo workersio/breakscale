@@ -258,7 +258,7 @@ export const SCALE_FROM_ZERO: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
         },
-        say: 'While it was down, {failPeak} of visits failed, since every visit goes through it. It came back empty and refilled to {keys} items.',
+        say: 'At worst while it was down, {failPeak} of visits failed, since every visit goes through it. It came back empty and refilled to {keys} items.',
       },
     },
     {
@@ -364,7 +364,7 @@ export const SCALE_FROM_ZERO: Question = {
         change: { kind: 'build', build: withQueue },
       },
       watch: [
-        { when: [{ probe: { of: 'arriving', node: 'uploads' }, atLeast: 50 }] },
+        { when: [{ probe: { of: 'arriving', node: 'uploads' }, atLeast: 40 }] },
         {
           when: [
             { probe: { of: 'arriving', node: 'uploads' }, below: 10 },
@@ -383,7 +383,7 @@ export const SCALE_FROM_ZERO: Question = {
         waitPeak: { probe: { of: 'waiting', node: 'line' }, as: 'count', peak: true },
         workerBusy: { probe: { of: 'busy', node: 'workers' }, as: 'pct', peak: true },
       },
-      why: 'With no queue, a burst failed most uploads. With one, {failPeak} failed at worst, the line peaked at {waitPeak} jobs, and workers were {workerBusy} busy.',
+      why: 'With no queue, a burst failed most uploads. With one, {failPeak} failed at worst, the line peaked at {waitPeak} jobs, and workers peaked at {workerBusy} busy.',
       interviewers: {
         ask: 'What if a job arrives twice, or the queue fills?',
         hint: 'Cap the queue and answer "try later" when it is full. Clients retry with growing waits.',
@@ -392,7 +392,7 @@ export const SCALE_FROM_ZERO: Question = {
         label: 'Stop the workers for a while',
         node: 'workers',
         fault: 'pause',
-        opts: { pauseMs: 12000 },
+        opts: { pauseMs: 6000 },
         watch: [
           {
             when: [
@@ -415,7 +415,7 @@ export const SCALE_FROM_ZERO: Question = {
           waitPeak: { probe: { of: 'waiting', node: 'line' }, as: 'count', peak: true },
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
         },
-        say: 'The line grew to {waitPeak} jobs and {failPeak} of uploads failed at worst. Visitors got answers, but the work piled up.',
+        say: 'At the peak the line held {waitPeak} jobs and {failPeak} of uploads failed. Visitors got answers, but the work piled up.',
       },
     },
     {

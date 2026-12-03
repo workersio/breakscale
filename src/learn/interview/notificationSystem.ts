@@ -151,7 +151,7 @@ export const NOTIFICATION_SYSTEM: Question = {
           failRate: { probe: { of: 'failing' }, as: 'pct', peak: true },
           p99: { probe: { of: 'p99' }, as: 'ms', peak: true },
         },
-        say: 'With the provider slow, {failRate} of requests failed, and 99 in 100 finished within {p99}. Senders felt a problem that was not theirs.',
+        say: 'With the provider slow, at worst {failRate} of requests failed, and 99 in 100 finished within {p99} at most. Senders felt a problem that was not theirs.',
       },
     },
     {
@@ -220,7 +220,7 @@ export const NOTIFICATION_SYSTEM: Question = {
           },
           p99: { probe: { of: 'p99' }, as: 'ms', peak: true },
         },
-        say: 'The line grew to {queuePeak}, yet 99 in 100 senders still got answers within {p99}, because they never waited on the provider.',
+        say: 'At its peak the line held {queuePeak}, yet 99 in 100 senders still got answers within {p99} at most, because they never waited on the provider.',
       },
     },
     {
@@ -274,7 +274,7 @@ export const NOTIFICATION_SYSTEM: Question = {
           before: true,
         },
       },
-      why: '{sharedWaiting} messages waited on one shared line. With a line each, push never held more than {pushWaiting} while email grew to {emailWaiting}. Push still delivered {pushServed} a second.',
+      why: '{sharedWaiting} messages waited on one shared line. With a line each, push never held more than {pushWaiting} while email peaked at {emailWaiting}. Push still delivered {pushServed} a second.',
       interviewers: {
         ask: 'Why a queue per channel, not one for everything?',
         hint: 'One slow message at the front blocks everything behind it. Channels also scale and fail separately. A common design, not a rule.',
@@ -303,7 +303,7 @@ export const NOTIFICATION_SYSTEM: Question = {
           },
           pushServed: { probe: { of: 'served', node: 'prov-push' }, as: 'rate' },
         },
-        say: 'Email backed up to {emailWaiting} while push kept delivering {pushServed} a second as normal.',
+        say: 'Email backed up to {emailWaiting} at its peak while push kept delivering {pushServed} a second as normal.',
       },
     },
     {
@@ -313,8 +313,8 @@ export const NOTIFICATION_SYSTEM: Question = {
         'Backoff means waiting longer after each failed try. The dead letter shelf keeps messages that failed every try.',
       setup: flakyEmail,
       predict: {
-        ask: 'Email fails 15% of calls, with two retries. How many are lost?',
-        choices: ['About 15%', 'Well under 1%', 'None at all'],
+        ask: 'Email fails 18% of calls, with two retries. How many are lost?',
+        choices: ['About 18%', 'Well under 1%', 'None at all'],
         answer: 1,
       },
       act: {
@@ -327,7 +327,7 @@ export const NOTIFICATION_SYSTEM: Question = {
             { probe: { of: 'delivered', node: 'retryq' }, atLeast: 20 },
             { probe: { of: 'deadLetters', node: 'retryq' }, atLeast: 1 },
           ],
-          holdMs: 2000,
+          holdMs: 500,
         },
       ],
       figs: [
@@ -351,7 +351,7 @@ export const NOTIFICATION_SYSTEM: Question = {
         deadLetters: { probe: { of: 'deadLetters', node: 'retryq' }, as: 'count' },
         deadShare: { probe: { of: 'deadShare', node: 'retryq' }, as: 'pct' },
       },
-      why: '{delivered} a second got through, even as {redeliveryRate} failed tries a second were sent again. {deadLetters} messages ran out of tries ({deadShare}) and wait on the shelf.',
+      why: '{delivered} a second got through, even as up to {redeliveryRate} failed tries a second were sent again. {deadLetters} messages ran out of tries ({deadShare}) and wait on the shelf.',
       interviewers: {
         ask: 'How do you retry safely?',
         hint: 'Cap the attempts, wait longer each time, add randomness (jitter), retry at one layer, and only repeat safe operations. Stacked retries multiply the load.',
@@ -391,7 +391,7 @@ export const NOTIFICATION_SYSTEM: Question = {
             peak: true,
           },
         },
-        say: 'With the provider down, {deadLetters} messages ran out of tries. Retries cannot beat an outage, and added {redeliveryRate} a second of calls to a failing provider.',
+        say: 'With the provider down, {deadLetters} messages ran out of tries. Retries cannot beat an outage, adding up to {redeliveryRate} a second of calls to it.',
       },
     },
     {
@@ -541,7 +541,7 @@ export const NOTIFICATION_SYSTEM: Question = {
           peak: true,
         },
       },
-      why: '{highKept} a second of urgent traffic got through, with {highRefused} a second turned away, while {lowRefused} a second of low priority was shed. Failing counts what was turned away on purpose.',
+      why: 'At the peak, {highKept} a second of urgent traffic got through, {highRefused} turned away, while {lowRefused} of low priority was shed. Failing counts what was turned away on purpose.',
       interviewers: {
         ask: 'How do you stop too many notifications to one person?',
         hint: 'One central gateway decides whether, when and where each notification goes, and batches or drops duplicates. Our limiter is global, not per user.',
@@ -578,7 +578,7 @@ export const NOTIFICATION_SYSTEM: Question = {
             peak: true,
           },
         },
-        say: 'The shedder turned away {lowRefused} a second of low priority. Urgent traffic got {highKept} a second, but {highRefused} a second was lost. Sizing still matters.',
+        say: 'At the peak the shedder turned away {lowRefused} a second of low priority. Urgent traffic got {highKept} a second, but {highRefused} a second was lost. Sizing still matters.',
       },
     },
     {

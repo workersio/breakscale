@@ -227,7 +227,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(node(r.snap, 'encodeq').queued).toBeLessThan(5);
       expect(node(r.snap, 'encodeq').queued).toBeLessThan(peak);
       // The farm really is bigger, and the viewers did not feel it.
-      expect(node(r.snap, 'farm').instances ?? 0).toBe(8);
+      expect(node(r.snap, 'farm').instances ?? 0).toBe(16);
       expect(r.snap.system.errorRate).toBeLessThan(0.02);
       if (seed === 1) console.log('[5 seed 1]', r.tookMs, 'ms', r.session.why);
     }

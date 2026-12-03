@@ -262,9 +262,9 @@ export const RATE_LIMITER: Question = {
         {
           when: [
             { probe: { of: 'setting', node: 'limiter', field: 'burst' }, below: 10 },
-            { probe: { of: 'refused', node: 'limiter' }, atLeast: 20 },
+            { probe: { of: 'refused', node: 'limiter' }, atLeast: 5 },
           ],
-          holdMs: 4000,
+          holdMs: 2000,
         },
       ],
       figs: [
@@ -483,7 +483,7 @@ export const RATE_LIMITER: Question = {
             { probe: { of: 'highAdmitted', node: 'limiter' }, atLeast: 150 },
             { probe: { of: 'served', node: 'good' }, atLeast: 85 },
           ],
-          holdMs: 3000,
+          holdMs: 1500,
         },
       ],
       figs: [

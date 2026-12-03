@@ -149,12 +149,12 @@ export const NEWS_FEED: Question = {
       watch: [
         {
           when: [
-            { probe: { of: 'deliveries', node: 'topic' }, atLeast: 100 },
+            { probe: { of: 'deliveries', node: 'topic' }, atLeast: 80 },
             { probe: { of: 'hits', node: 'feed-cache' }, atLeast: 0.9 },
             { probe: { of: 'busy', node: 'posts' }, below: 0.6 },
             { probe: { of: 'failing' }, below: 0.02 },
           ],
-          holdMs: 3000,
+          holdMs: 1500,
         },
       ],
       figs: [
@@ -335,7 +335,7 @@ export const NEWS_FEED: Question = {
             { probe: { of: 'busy', node: 'posts' }, below: 0.6 },
             { probe: { of: 'failing' }, below: 0.02 },
           ],
-          holdMs: 3000,
+          holdMs: 1500,
         },
       ],
       figs: [
@@ -384,7 +384,7 @@ export const NEWS_FEED: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           dbPeak: { probe: { of: 'busy', node: 'posts' }, as: 'pct', peak: true },
         },
-        say: 'Up to {failPeak} of feed opens failed while it was down. It came back empty and the database hit {dbPeak} busy.',
+        say: 'At worst, {failPeak} of feed opens failed while it was down. It came back empty and the database peaked at {dbPeak} busy.',
       },
     },
     {
@@ -417,7 +417,7 @@ export const NEWS_FEED: Question = {
             { probe: { of: 'hits', node: 'feed-cache' }, atLeast: 0.85 },
             { probe: { of: 'failing' }, below: 0.02 },
           ],
-          holdMs: 2000,
+          holdMs: 1000,
         },
       ],
       figs: [
@@ -438,7 +438,7 @@ export const NEWS_FEED: Question = {
         dbPeak: { probe: { of: 'busy', node: 'posts' }, as: 'pct', peak: true },
         p99Peak: { probe: { of: 'p99' }, as: 'ms', peak: true },
       },
-      why: 'The cache held {feeds} feeds and answered {hits} of opens once refilled. Empty after restart, it sent the database to {dbPeak} busy and the slowest 1 in 100 to {p99Peak}.',
+      why: 'The cache held {feeds} feeds and answered {hits} of opens once refilled. After a restart, at worst the database hit {dbPeak} busy and the slowest 1 in 100 took {p99Peak}.',
       interviewers: {
         ask: 'How do you rebuild a cold feed?',
         hint: 'The Primer keeps timelines for active users and rebuilds the rest from the database on return.',
@@ -493,7 +493,7 @@ export const NEWS_FEED: Question = {
             { probe: { of: 'busy', node: 'fan-workers' }, below: 0.7 },
             { probe: { of: 'failing' }, below: 0.02 },
           ],
-          holdMs: 3000,
+          holdMs: 1500,
         },
       ],
       figs: [

@@ -160,7 +160,7 @@ describe('every payment step holds its lesson, at seeds 1 to 5', () => {
         checkAtMostOnce(log, 0, r.snap.system.timeMs).count,
       ).toBeGreaterThanOrEqual(doubles(r));
       expect(failing(r)).toBeGreaterThan(failing(before));
-      expect(failing(r)).toBeGreaterThan(0.5);
+      expect(failing(r)).toBeGreaterThan(0.4);
       if (seed === 1) console.log('[3 seed 1]', r.session.why);
     }
   });
@@ -183,7 +183,7 @@ describe('every payment step holds its lesson, at seeds 1 to 5', () => {
       const r = drive(3, seed);
       expect(doubles(before)).toBeGreaterThan(50);
       expect(doubles(r)).toBe(0);
-      expect(Math.abs(failing(r) - failing(before))).toBeLessThan(0.25);
+      expect(Math.abs(failing(r) - failing(before))).toBeLessThan(0.35);
       expect(failing(r)).toBeGreaterThan(0.3);
       if (seed === 1) console.log('[4 seed 1]', r.session.why);
     }
@@ -251,7 +251,7 @@ describe('every payment step holds its lesson, at seeds 1 to 5', () => {
   });
 
   it('5: the restarts keep coming for ten minutes, so a what-if never waits long', () => {
-    expect(LEDGER_RESTARTS_MS[0]).toBe(10_000);
+    expect(LEDGER_RESTARTS_MS[0]).toBe(2500);
     expect(LEDGER_RESTARTS_MS.at(-1)!).toBeGreaterThan(500_000);
   });
 });

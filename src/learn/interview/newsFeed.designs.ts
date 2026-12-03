@@ -129,9 +129,11 @@ export const REMEMBERED_FEEDS: Partial<NodeConfig> = {
 export const SMALL_FEED_CACHE: Partial<NodeConfig> = { cacheKeys: 6 };
 /** A burst of posts, then quiet. */
 export const POST_BURSTS: Partial<NodeConfig> = {
-  rps: 50,
-  traffic: 'spike',
-  trafficPeriodS: 10,
+  rps: 20,
+  traffic: 'herd',
+  trafficPeriodS: 5,
+  herdSize: 150,
+  herdSpreadMs: 0,
 };
 /** How unevenly feeds are read once readers are the same people over and over. */
 export const HOT_READS = 1.3;
@@ -284,8 +286,8 @@ export function withHybrid(t: Topology): Topology {
 }
 
 /** When the feed cache restarts in step six, and how long it stays down. */
-export const CACHE_RESTART_AT_MS = 12_000;
-export const CACHE_DOWN_MS = 2000;
+export const CACHE_RESTART_AT_MS = 3000;
+export const CACHE_DOWN_MS = 1500;
 
 /** Step six's button: the feed cache holds real feeds, then restarts once it is warm. */
 export function withRememberedFeeds(t: Topology): Topology {

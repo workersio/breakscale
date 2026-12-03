@@ -74,7 +74,7 @@ const CHANNEL_WORKER: Partial<NodeConfig> = {
   serviceCv: 0.3,
 };
 /** The email provider that fails some calls, from step four on. */
-export const FLAKY_ERROR_RATE = 0.15;
+export const FLAKY_ERROR_RATE = 0.18;
 const RETRYQ: Partial<NodeConfig> = {
   capacity: 16,
   serviceMs: 3,

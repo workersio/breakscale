@@ -230,7 +230,7 @@ export const URL_SHORTENER: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
         },
-        say: 'Every click goes through the cache, so up to {failPeak} of clicks failed while it was down. It came back empty and refilled to {keys} links.',
+        say: 'Every click goes through the cache, so at worst {failPeak} of clicks failed while it was down. It came back empty and refilled to {keys} links.',
       },
     },
     {
@@ -259,7 +259,7 @@ export const URL_SHORTENER: Question = {
             { probe: { of: 'failing' }, below: 0.02 },
             { probe: { of: 'stale', node: 'db' }, atLeast: 0.01 },
           ],
-          holdMs: 3000,
+          holdMs: 1500,
         },
       ],
       figs: [
@@ -441,7 +441,7 @@ export const URL_SHORTENER: Question = {
             { probe: { of: 'busy', node: 'db' }, below: 0.6 },
             { probe: { of: 'busy', node: 'links' }, below: 0.5 },
           ],
-          holdMs: 3000,
+          holdMs: 1500,
         },
       ],
       figs: [

@@ -14,7 +14,7 @@ import { layoutTopology } from './layout';
  *            a fetch holds its slot while storage answers (90ms), so about
  *            32 / 120ms = 267/s get through
  *   storage: 64 slots / 90ms, about 700/s, and it is not the limit
- *   farm:    1 box x 2 jobs / 1.2s = about 1.7 jobs/s; 8 boxes about 13
+ *   farm:    1 box x 2 jobs / 1.2s = about 1.7 jobs/s; 16 boxes about 26
  * ------------------------------------------------------------------ */
 
 function node(
@@ -49,7 +49,7 @@ export const EDGE_BIG = 48;
 export const TRICKLE_RPS = 1;
 export const BURST_RPS = 10;
 /** Encoders in the bigger farm. */
-export const BIG_FARM = 8;
+export const BIG_FARM = 16;
 
 const VIEWERS: Partial<NodeConfig> = {
   rps: GENTLE_RPS,

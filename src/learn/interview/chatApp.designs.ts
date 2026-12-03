@@ -8,8 +8,8 @@ import { layoutTopology } from './layout';
  * Ids are fixed so a part keeps its identity as the design grows.
  *
  * The arithmetic, so the lesson is not an accident:
- *   gateway: 400 connection slots, each held 8 s, so it fills at 50 new
- *            connections a second (400 / 8).
+ *   gateway: 400 connection slots, each held 4 s, so it fills at 100 new
+ *            connections a second (400 / 4).
  *   store:   8 slots / 15 ms, about 530 writes a second of its own work.
  *   a group has five members, so one message becomes five deliveries.
  * ------------------------------------------------------------------ */
@@ -38,7 +38,7 @@ const GATEWAY: Partial<NodeConfig> = {
   capacity: 400,
   serviceMs: 5,
   serviceCv: 0.3,
-  connectionMs: 8000,
+  connectionMs: 4000,
 };
 const CHAT: Partial<NodeConfig> = {
   capacity: 256,
@@ -83,7 +83,7 @@ const PATIENCE_MS = 15000;
 /** Normal evening: people connect at a steady pace. */
 export const CALM_RPS = 20;
 /** Everyone connects at once: more than the gateway can hold. */
-export const BUSY_RPS = 60;
+export const BUSY_RPS = 120;
 /** Messages a second through the rest of the lesson. */
 export const MESSAGE_RPS = 30;
 /** Members in the group, and so deliveries for each message. */
@@ -171,10 +171,12 @@ export function withBurst(t: Topology): Topology {
     t,
     [
       node('busy', 'client', 'Busy group chat', {
-        rps: 100,
+        rps: 20,
         timeoutMs: PATIENCE_MS,
-        traffic: 'spike',
-        trafficPeriodS: 10,
+        traffic: 'herd',
+        trafficPeriodS: 4,
+        herdSize: 250,
+        herdSpreadMs: 1000,
       }),
     ],
     [edge('busy', 'chat')],
@@ -196,7 +198,7 @@ export function withInbox(t: Topology): Topology {
 
 /** The busy chat now sends at a steady pace, so the store sees one even load. */
 export function steadyBusy(t: Topology): Topology {
-  return configOf(t, 'busy', { traffic: 'steady' });
+  return configOf(t, 'busy', { traffic: 'steady', rps: 100 });
 }
 
 /** History is split into four stores by chat, and one chat takes most of the writes. */
