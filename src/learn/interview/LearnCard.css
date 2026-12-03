@@ -10,6 +10,10 @@
   --learn-phone-h: 46vh;
 }
 
+.learn-top {
+  display: contents;
+}
+
 .learn-strip {
   display: flex;
   flex-wrap: nowrap;
@@ -553,12 +557,16 @@
 /* A phone's card scrolls, so what moves the student on stays in reach: the
    head and strip stay at the top, the buttons at the bottom. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
-  .learn-card .card-float-head,
-  .learn-card .learn-strip {
+  .learn-card .learn-top {
     position: sticky;
     top: calc(var(--sp-3) * -1);
-    z-index: 1;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    padding-bottom: var(--sp-1);
     background: var(--surface);
+    border-bottom: var(--bw) solid var(--border);
   }
 
   .learn-strip {
@@ -568,11 +576,6 @@
   .learn-strip-item + .learn-strip-item::before {
     width: 8px;
     margin-right: var(--sp-1);
-  }
-
-  .learn-card .learn-strip {
-    top: 24px;
-    padding-bottom: var(--sp-1);
   }
 
   .learn-card .learn-nav {

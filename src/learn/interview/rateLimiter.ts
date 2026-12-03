@@ -99,6 +99,7 @@ export const RATE_LIMITER: Question = {
     {
       id: 'noisy-client',
       name: 'A noisy client',
+      ring: 'good',
       banner:
         'Two clients share one API server (the program that answers requests). One is about to send far too many.',
       predict: {
@@ -138,7 +139,11 @@ export const RATE_LIMITER: Question = {
       facts: {
         noisyAsked: { probe: { of: 'arriving', node: 'noisy' }, as: 'rate' },
         goodAsked: { probe: { of: 'arriving', node: 'good' }, as: 'rate' },
-        goodDone: { probe: { of: 'served', node: 'good' }, as: 'rate' },
+        goodDone: {
+          probe: { of: 'served', node: 'good' },
+          as: 'rate',
+          cap: 'goodAsked',
+        },
         apiBusy: { probe: { of: 'busy', node: 'api' }, as: 'pct' },
         apiDone: { probe: { of: 'served', node: 'api' }, as: 'rate' },
       },
@@ -175,7 +180,7 @@ export const RATE_LIMITER: Question = {
       figs: [
         { probe: { of: 'admitted', node: 'limiter' }, label: 'let through' },
         { probe: { of: 'refused', node: 'limiter' }, label: 'turned away' },
-        { probe: { of: 'busy', node: 'api' }, label: 'API server full' },
+        { probe: { of: 'busy', node: 'api' }, label: 'API server busy' },
         {
           probe: { of: 'served', node: 'good' },
           label: 'well-behaved client answered',
@@ -189,10 +194,14 @@ export const RATE_LIMITER: Question = {
           as: 'rate',
         },
         apiBusy: { probe: { of: 'busy', node: 'api' }, as: 'pct' },
-        goodDone: { probe: { of: 'served', node: 'good' }, as: 'rate' },
+        goodDone: {
+          probe: { of: 'served', node: 'good' },
+          as: 'rate',
+          cap: 'goodAsked',
+        },
         goodAsked: { probe: { of: 'arriving', node: 'good' }, as: 'rate' },
       },
-      why: 'The limit is {limit} a second: {admitted} got through and {refused} were turned away. The server fell to {apiBusy} full, and the good client got {goodDone} of its {goodAsked}.',
+      why: 'The limit is {limit} a second: {admitted} got through and {refused} were turned away. The server fell to {apiBusy} busy, and the good client got {goodDone} of its {goodAsked}.',
       interviewers: {
         ask: 'Token bucket or sliding window? Why?',
         hint: 'A token bucket has two settings: average rate and burst size. Stripe and Hello Interview both pick it. Redis and Cloudflare cover window versions.',
@@ -215,11 +224,15 @@ export const RATE_LIMITER: Question = {
             probe: { of: 'served', node: 'good' },
             label: 'well-behaved client answered',
           },
-          { probe: { of: 'busy', node: 'api' }, label: 'API server full' },
+          { probe: { of: 'busy', node: 'api' }, label: 'API server busy' },
           { probe: { of: 'p99' }, label: 'slowest 1 in 100 took' },
         ],
         facts: {
-          goodDone: { probe: { of: 'served', node: 'good' }, as: 'rate' },
+          goodDone: {
+            probe: { of: 'served', node: 'good' },
+            as: 'rate',
+            cap: 'goodAsked',
+          },
           goodAsked: { probe: { of: 'arriving', node: 'good' }, as: 'rate' },
           p99: { probe: { of: 'p99' }, as: 'ms' },
         },
@@ -257,7 +270,7 @@ export const RATE_LIMITER: Question = {
       figs: [
         { probe: { of: 'arriving', node: 'limiter' }, label: 'clumpy client sending' },
         { probe: { of: 'refused', node: 'limiter' }, label: 'turned away' },
-        { probe: { of: 'busy', node: 'api' }, label: 'API server full' },
+        { probe: { of: 'busy', node: 'api' }, label: 'API server busy' },
       ],
       facts: {
         burst: {
@@ -369,7 +382,7 @@ export const RATE_LIMITER: Question = {
         ],
         figs: [
           { probe: { of: 'admitted', node: 'limiter' }, label: 'let through' },
-          { probe: { of: 'busy', node: 'api' }, label: 'first server full' },
+          { probe: { of: 'busy', node: 'api' }, label: 'first server busy' },
           { probe: { of: 'failing' }, label: 'requests failing' },
         ],
         facts: {
@@ -486,16 +499,20 @@ export const RATE_LIMITER: Question = {
           probe: { of: 'served', node: 'good' },
           label: 'well-behaved client answered',
         },
-        { probe: { of: 'busy', node: 'api' }, label: 'API server full' },
+        { probe: { of: 'busy', node: 'api' }, label: 'API server busy' },
       ],
       facts: {
         highKept: { probe: { of: 'highAdmitted', node: 'limiter' }, as: 'rate' },
         lowLost: { probe: { of: 'lowShed', node: 'limiter' }, as: 'rate' },
-        goodDone: { probe: { of: 'served', node: 'good' }, as: 'rate' },
+        goodDone: {
+          probe: { of: 'served', node: 'good' },
+          as: 'rate',
+          cap: 'goodAsked',
+        },
         goodAsked: { probe: { of: 'arriving', node: 'good' }, as: 'rate' },
         apiBusy: { probe: { of: 'busy', node: 'api' }, as: 'pct' },
       },
-      why: 'The shedder lets {highKept} important requests a second through and turns away {lowLost} less important ones. The good client gets {goodDone} of its {goodAsked}, and the API server is {apiBusy} full.',
+      why: 'The shedder lets {highKept} important requests a second through and turns away {lowLost} less important ones. The good client gets {goodDone} of its {goodAsked}, and the API server is {apiBusy} busy.',
       wrapUp: {
         cannotShow: [
           {

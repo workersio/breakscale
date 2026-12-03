@@ -85,6 +85,7 @@ export const VIDEO_STREAMING: Question = {
     {
       id: 'origin',
       name: 'Everything from origin',
+      ring: 'servers',
       banner:
         'Viewers ask video servers for chunks. The servers fetch each from object storage, a big cheap shelf for files, and wait.',
       predict: {
@@ -107,7 +108,7 @@ export const VIDEO_STREAMING: Question = {
       ],
       figs: [
         { probe: { of: 'waiting', node: 'servers' }, label: 'waiting at the servers' },
-        { probe: { of: 'busy', node: 'blobs' }, label: 'storage full' },
+        { probe: { of: 'busy', node: 'blobs' }, label: 'storage busy' },
         { probe: { of: 'failing' }, label: 'requests failing' },
         { probe: { of: 'goodput' }, label: 'answered a second' },
       ],
@@ -118,7 +119,7 @@ export const VIDEO_STREAMING: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         storeBusy: { probe: { of: 'busy', node: 'blobs' }, as: 'pct' },
       },
-      why: 'The {first} filled up first. {goodputRps} of {offeredRps} requests a second got answered and {failing} failed, while storage was only {storeBusy} full.',
+      why: 'The {first} filled up first. {goodputRps} of {offeredRps} requests a second got answered and {failing} failed, while storage was only {storeBusy} busy.',
       interviewers: {
         ask: 'Why not push big uploads through your app servers?',
         hint: 'Both sources hand the client a presigned URL, a time-limited upload address, so files go straight to storage. The simulator cannot show this.',

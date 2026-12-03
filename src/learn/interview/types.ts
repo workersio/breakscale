@@ -29,6 +29,8 @@ export type Fact =
       readonly as: FactFormat;
       readonly peak?: boolean;
       readonly before?: boolean;
+      /** Name of another fact this one may not exceed, such as served against sent. */
+      readonly cap?: string;
     }
   /** The part the engine says is holding the system back, by name. */
   | { readonly first: true };
@@ -65,6 +67,8 @@ export interface WhatIf {
   /** The button: "What if the cache restarts?" */
   readonly label: string;
   readonly node: string;
+  /** The part the result is about, when it is not the one the button acts on. */
+  readonly ring?: string;
   /** A fault put on the part, as the inspector's buttons do. */
   readonly fault?: NodeFault;
   readonly opts?: FailureOpts;
@@ -133,6 +137,8 @@ export interface LearnStep {
   readonly banner: string;
   /** Applied when the step opens, before anything is asked: the problem to look at. */
   readonly setup?: (t: Topology) => Topology;
+  /** The part to ring, when the first reading's part is not the story. */
+  readonly ring?: string;
   readonly predict?: Predict;
   /** The one button. A step without one starts watching as soon as it opens. */
   readonly act?: { readonly label: string; readonly change: Change };

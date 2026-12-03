@@ -150,9 +150,29 @@ function write(v: number | null, as: 'pct' | 'rate' | 'ms' | 'count'): string {
   }
 }
 
+function numberOf(
+  fact: Exclude<Fact, { first: true }>,
+  name: string,
+  facts: Facts,
+  peaks: Readonly<Record<string, number>>,
+  topology: Topology,
+  snapshot: SimSnapshot,
+): number | null {
+  const v =
+    fact.peak || fact.before
+      ? (peaks[name] ?? null)
+      : probeValue(fact.probe, topology, snapshot);
+  // A reading that cannot honestly exceed another one is held to it.
+  const cap = fact.cap ? facts[fact.cap] : undefined;
+  if (v === null || !cap || 'first' in cap) return v;
+  const top = numberOf(cap, fact.cap ?? '', facts, peaks, topology, snapshot);
+  return top === null ? v : Math.min(v, top);
+}
+
 function valueOf(
   fact: Fact,
   name: string,
+  facts: Facts,
   peaks: Readonly<Record<string, number>>,
   topology: Topology,
   snapshot: SimSnapshot,
@@ -163,11 +183,7 @@ function valueOf(
     const label = topology.nodes.find((n) => n.id === v.nodeId)?.label;
     return label ? lowerFirst(label) : NA;
   }
-  const v =
-    fact.peak || fact.before
-      ? (peaks[name] ?? null)
-      : probeValue(fact.probe, topology, snapshot);
-  return write(v, fact.as);
+  return write(numberOf(fact, name, facts, peaks, topology, snapshot), fact.as);
 }
 
 /** A template with every `{name}` read from this snapshot. */
@@ -180,7 +196,7 @@ export function say(
 ): string {
   return template.replace(/\{(\w+)\}/g, (_, name: string) => {
     const fact = facts[name];
-    return fact ? valueOf(fact, name, peaks, topology, snapshot) : NA;
+    return fact ? valueOf(fact, name, facts, peaks, topology, snapshot) : NA;
   });
 }
 
@@ -293,8 +309,10 @@ function firstNode(
  */
 export function ringOf(s: Session, step: LearnStep, topology: Topology): string | null {
   let id: string | null = null;
-  if (s.phase === 'watch' || s.phase === 'why') id = firstNode(step.facts, step.figs);
-  else if (s.phase === 'ask' || s.phase === 'asked') id = step.whatIf?.node ?? null;
+  if (s.phase === 'watch' || s.phase === 'why')
+    id = step.ring ?? firstNode(step.facts, step.figs);
+  else if (s.phase === 'ask') id = step.whatIf?.node ?? null;
+  else if (s.phase === 'asked') id = step.whatIf?.ring ?? step.whatIf?.node ?? null;
   return id !== null && topology.nodes.some((n) => n.id === id) ? id : null;
 }
 

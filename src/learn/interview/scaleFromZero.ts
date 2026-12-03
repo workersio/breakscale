@@ -110,8 +110,8 @@ export const SCALE_FROM_ZERO: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'web' }, label: 'web server full' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
+        { probe: { of: 'busy', node: 'web' }, label: 'web server busy' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         { probe: { of: 'failing' }, label: 'visits failing' },
         { probe: { of: 'goodput' }, label: 'answered a second' },
       ],
@@ -123,7 +123,7 @@ export const SCALE_FROM_ZERO: Question = {
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
         offeredRps: { probe: { of: 'load' }, as: 'rate' },
       },
-      why: 'The {first} filled up first. It was {webBusy} full, the database only {dbBusy}, and {failing} of visits failed. Just {goodputRps} of {offeredRps} a second got answered.',
+      why: 'The {first} filled up first. It was {webBusy} busy, the database only {dbBusy}, and {failing} of visits failed. Just {goodputRps} of {offeredRps} a second got answered.',
       interviewers: {
         ask: 'Scale up or scale out, and why?',
         hint: 'A bigger machine is simple but has a ceiling and one point of failure. More machines is how big systems grow.',
@@ -131,6 +131,7 @@ export const SCALE_FROM_ZERO: Question = {
       whatIf: {
         label: 'Buy a bigger web server',
         node: 'web',
+        ring: 'db',
         patch: { capacity: 30 },
         watch: [
           {
@@ -142,15 +143,15 @@ export const SCALE_FROM_ZERO: Question = {
           },
         ],
         figs: [
-          { probe: { of: 'busy', node: 'web' }, label: 'web server full' },
-          { probe: { of: 'busy', node: 'db' }, label: 'database full' },
+          { probe: { of: 'busy', node: 'web' }, label: 'web server busy' },
+          { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
           { probe: { of: 'failing' }, label: 'visits failing' },
         ],
         facts: {
           dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'The database became the limit: {dbBusy} full, and {failing} of visits still failed. Bigger machines only move the problem.',
+        say: 'The database became the limit: {dbBusy} busy, and {failing} of visits still failed. Bigger machines only move the problem.',
       },
     },
     {
@@ -178,7 +179,7 @@ export const SCALE_FROM_ZERO: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         { probe: { of: 'arriving', node: 'db' }, label: 'reaching the database' },
         { probe: { of: 'failing' }, label: 'visits failing' },
       ],
@@ -187,7 +188,7 @@ export const SCALE_FROM_ZERO: Question = {
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
         dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
       },
-      why: 'The database got {dbArr} requests a second and finished {dbDone}, so it was {dbBusy} full. More servers sent more work, not more capacity.',
+      why: 'The database got {dbArr} requests a second and finished {dbDone}, so it was {dbBusy} busy. More servers sent more work, not more capacity.',
       interviewers: {
         ask: 'What does stateless mean?',
         hint: 'No session data lives in the server. It sits in a shared store, so any copy can serve anyone. The simulator does not model sessions.',
@@ -219,7 +220,7 @@ export const SCALE_FROM_ZERO: Question = {
       figs: [
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
         { probe: { of: 'arriving', node: 'db' }, label: 'reaching the database' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         { probe: { of: 'failing' }, label: 'visits failing' },
       ],
       facts: {
@@ -290,7 +291,7 @@ export const SCALE_FROM_ZERO: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         { probe: { of: 'failing' }, label: 'visits failing' },
         {
           probe: { of: 'stale', node: 'db' },
@@ -310,7 +311,7 @@ export const SCALE_FROM_ZERO: Question = {
         },
         stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
       },
-      why: '{copies} copies shared the {dbArr} requests a second, so the database side is {dbBusy} full. The price: with {lag} of lag, {stale} of reads were behind.',
+      why: '{copies} copies shared the {dbArr} requests a second, so the database side is {dbBusy} busy. The price: with {lag} of lag, {stale} of reads were behind.',
       interviewers: {
         ask: 'What happens when the primary fails?',
         hint: 'A copy may hold older data, so promoting it can lose writes. More copies also means more lag to manage.',
@@ -335,7 +336,7 @@ export const SCALE_FROM_ZERO: Question = {
             probe: { of: 'stale', node: 'db' },
             label: 'reads from a copy that was behind',
           },
-          { probe: { of: 'busy', node: 'db' }, label: 'database full' },
+          { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         ],
         facts: {
           lag: {
@@ -374,7 +375,7 @@ export const SCALE_FROM_ZERO: Question = {
       figs: [
         { probe: { of: 'arriving', node: 'uploads' }, label: 'uploads arriving' },
         { probe: { of: 'waiting', node: 'line' }, label: 'jobs waiting in the line' },
-        { probe: { of: 'busy', node: 'workers' }, label: 'workers full' },
+        { probe: { of: 'busy', node: 'workers' }, label: 'workers busy' },
         { probe: { of: 'failing' }, label: 'uploads failing' },
       ],
       facts: {
@@ -382,7 +383,7 @@ export const SCALE_FROM_ZERO: Question = {
         waitPeak: { probe: { of: 'waiting', node: 'line' }, as: 'count', peak: true },
         workerBusy: { probe: { of: 'busy', node: 'workers' }, as: 'pct', peak: true },
       },
-      why: 'With no queue, a burst failed most uploads. With one, {failPeak} failed at worst, the line peaked at {waitPeak} jobs, and workers were {workerBusy} full.',
+      why: 'With no queue, a burst failed most uploads. With one, {failPeak} failed at worst, the line peaked at {waitPeak} jobs, and workers were {workerBusy} busy.',
       interviewers: {
         ask: 'What if a job arrives twice, or the queue fills?',
         hint: 'Cap the queue and answer "try later" when it is full. Clients retry with growing waits.',
@@ -458,7 +459,7 @@ export const SCALE_FROM_ZERO: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         avgBusy: { probe: { of: 'shardAverage', node: 'store' }, as: 'pct' },
       },
-      why: 'One store finished {before} writes a second at most. Four shards finished {after}, with {failing} failing and an average of {avgBusy} full.',
+      why: 'One store finished {before} writes a second at most. Four shards finished {after}, with {failing} failing and an average of {avgBusy} busy.',
       interviewers: {
         ask: 'How do you pick the shard key?',
         hint: 'A bad key makes a hot spot, where one shard takes most traffic. Joins and moving data get harder, so shard last.',
@@ -489,7 +490,7 @@ export const SCALE_FROM_ZERO: Question = {
           avgBusy: { probe: { of: 'shardAverage', node: 'store' }, as: 'pct' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'One shard ran {maxBusy} full while the average was {avgBusy}, and {failing} of writes failed. More shards do not help, since one key lives on one shard.',
+        say: 'One shard ran {maxBusy} busy while the average was {avgBusy}, and {failing} of writes failed. More shards do not help, since one key lives on one shard.',
       },
     },
     {
@@ -510,7 +511,7 @@ export const SCALE_FROM_ZERO: Question = {
       ],
       figs: [
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
-        { probe: { of: 'busy', node: 'db' }, label: 'database full' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         {
           probe: { of: 'shardAverage', node: 'store' },
           label: 'shards busy on average',
@@ -524,7 +525,7 @@ export const SCALE_FROM_ZERO: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
       },
-      why: 'Final numbers: the cache answers {hit} of reads and the database side is {dbBusy} full. Shards average {avgBusy}. {goodputRps} requests a second are answered, {failing} fail.',
+      why: 'Final numbers: the cache answers {hit} of reads and the database side is {dbBusy} busy. Shards average {avgBusy}. {goodputRps} requests a second are answered, {failing} fail.',
       wrapUp: {
         cannotShow: [
           {

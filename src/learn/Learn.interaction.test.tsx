@@ -544,7 +544,7 @@ describe('details behind a tap, and the feel of a guess', { timeout: 60_000 }, (
     begin();
     expect(card()?.querySelector('.learn-score')).toBeNull();
     doStep(); // the first choice is wrong on step 1
-    expect(card()?.querySelector('.learn-score')?.textContent).toBe('Guesses 0/1');
+    expect(card()?.querySelector('.learn-score')?.textContent).toBe('0/1 first try');
     press(button('Next: More servers'));
     // Step 2: pick the right one.
     const right = url.steps[1]!.predict!.answer;
@@ -553,7 +553,7 @@ describe('details behind a tap, and the feel of a guess', { timeout: 60_000 }, (
       card()!.querySelector<HTMLButtonElement>('.card-float-actions .btn-primary')!,
     );
     runUntil(() => why() !== '', 40);
-    expect(card()?.querySelector('.learn-score')?.textContent).toBe('Guesses 1/2');
+    expect(card()?.querySelector('.learn-score')?.textContent).toBe('1/2 first try');
     expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').guesses).toEqual({
       'url-shortener': { 0: false, 1: true },
     });
@@ -618,13 +618,12 @@ describe('details behind a tap, and the feel of a guess', { timeout: 60_000 }, (
     mount();
     finishSteps(6);
     expect(card()?.querySelector('.learn-burst')).toBeNull();
-    doStep();
     runUntil(() => why() !== '', 40);
     expect(card()?.querySelector('.learn-burst')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
     expect(card()?.querySelector('.learn-done')?.textContent).toMatch(
-      /Question done\. Guesses \d\/\d/,
+      /You built it\. \d of \d right on the first try/,
     );
     const next = button('Next: Design a rate limiter');
     expect(next.className).toContain('btn-primary');

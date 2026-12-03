@@ -119,7 +119,7 @@ export const CHAT_APP: Question = {
         { probe: { of: 'connections', node: 'gw' }, label: 'connections open' },
         { probe: { of: 'slots', node: 'gw' }, label: 'connection slots' },
         { probe: { of: 'turnedAway', node: 'gw' }, label: 'connections refused' },
-        { probe: { of: 'busy', node: 'chat' }, label: 'chat service full' },
+        { probe: { of: 'busy', node: 'chat' }, label: 'chat service busy' },
       ],
       facts: {
         open: { probe: { of: 'connections', node: 'gw' }, as: 'count', peak: true },
@@ -127,7 +127,7 @@ export const CHAT_APP: Question = {
         refused: { probe: { of: 'turnedAway', node: 'gw' }, as: 'rate', peak: true },
         chatBusy: { probe: { of: 'busy', node: 'chat' }, as: 'pct', peak: true },
       },
-      why: 'At the peak, {open} of {slots} connection slots were held and {refused} a second were refused. The chat service stayed under {chatBusy} full.',
+      why: 'At the peak, {open} of {slots} connection slots were held and {refused} a second were refused. The chat service stayed under {chatBusy} busy.',
       interviewers: {
         ask: 'Why not have phones ask for new messages every few seconds?',
         hint: 'Most of those requests come back empty. Long polling helps, and plain polling stays useful as a backstop.',
@@ -251,14 +251,14 @@ export const CHAT_APP: Question = {
       figs: [
         { probe: { of: 'arriving', node: 'topic' }, label: 'messages sent a second' },
         { probe: { of: 'deliveries', node: 'topic' }, label: 'deliveries a second' },
-        { probe: { of: 'busy', node: 'member1' }, label: 'a member full' },
+        { probe: { of: 'busy', node: 'member1' }, label: 'a member busy' },
       ],
       facts: {
         sent: { probe: { of: 'arriving', node: 'topic' }, as: 'rate' },
         deliveries: { probe: { of: 'deliveries', node: 'topic' }, as: 'rate' },
         busy: { probe: { of: 'busy', node: 'member1' }, as: 'pct' },
       },
-      why: '{sent} messages a second made {deliveries} deliveries a second. Each member path is only {busy} full, but work is sends times group size.',
+      why: '{sent} messages a second made {deliveries} deliveries a second. Each member path is only {busy} busy, but work is sends times group size.',
       interviewers: {
         ask: 'One channel per user, or one per chat?',
         hint: 'Per user is common, per chat suits very big chats. Pub/sub can drop messages, so the stored inbox stays the truth.',
@@ -317,7 +317,7 @@ export const CHAT_APP: Question = {
       ],
       figs: [
         { probe: { of: 'waiting', node: 'inbox' }, label: 'messages waiting' },
-        { probe: { of: 'busy', node: 'worker' }, label: 'worker full' },
+        { probe: { of: 'busy', node: 'worker' }, label: 'worker busy' },
         { probe: { of: 'refused', node: 'inbox' }, label: 'turned away' },
         { probe: { of: 'failing' }, label: 'messages failing' },
       ],
@@ -327,7 +327,7 @@ export const CHAT_APP: Question = {
         turned: { probe: { of: 'refused', node: 'inbox' }, as: 'rate', peak: true },
         failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: 'In a wave, up to {depth} messages waited and the worker hit {busy} full. At worst {turned} a second were turned away, {failing} failed. The queue turned a spike into a wait.',
+      why: 'In a wave, up to {depth} messages waited and the worker hit {busy} busy. At worst {turned} a second were turned away, {failing} failed. The queue turned a spike into a wait.',
       interviewers: {
         ask: 'How does a phone find messages it missed offline?',
         hint: 'Each device remembers the newest message number it has seen, then asks for anything newer. Polling is a backstop.',
@@ -398,7 +398,7 @@ export const CHAT_APP: Question = {
         cool: { probe: { of: 'coolestShard', node: 'store' }, as: 'pct' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The busiest store ran {hot} full, the quietest only {cool}, and {failing} of messages failed. Splitting by chat cannot split one chat.',
+      why: 'The busiest store ran {hot} busy, the quietest only {cool}, and {failing} of messages failed. Splitting by chat cannot split one chat.',
       interviewers: {
         ask: 'What is your partition key, and how do you tame a hot chat?',
         hint: 'Discord keyed by channel plus a time window, and busy channels still ran hot. Its write-up lists more fixes.',
@@ -427,12 +427,13 @@ export const CHAT_APP: Question = {
           hot: { probe: { of: 'hottestShard', node: 'store' }, as: 'pct' },
           cool: { probe: { of: 'coolestShard', node: 'store' }, as: 'pct' },
         },
-        say: 'With twice as many stores, the busiest was still {hot} full and the quietest {cool}. One chat still lives on one store.',
+        say: 'With twice as many stores, the busiest was still {hot} busy and the quietest {cool}. One chat still lives on one store.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
+      ring: 'store',
       banner:
         'Gateway, save first, topic, queue, shards. The hot chat is still open. Give it a few seconds to settle.',
       watch: [
@@ -458,7 +459,7 @@ export const CHAT_APP: Question = {
         hot: { probe: { of: 'hottestShard', node: 'store' }, as: 'pct' },
         cool: { probe: { of: 'coolestShard', node: 'store' }, as: 'pct' },
       },
-      why: 'Final numbers: {open} of {slots} connection slots are held, with {deliveries} deliveries a second. The busiest store is {hot} full, the quietest {cool}, so the hot chat is left.',
+      why: 'Final numbers: {open} of {slots} connection slots are held, with {deliveries} deliveries a second. The busiest store is {hot} busy, the quietest {cool}, so the hot chat is left.',
       wrapUp: {
         cannotShow: [
           {

@@ -121,8 +121,8 @@ export const NOTIFICATION_SYSTEM: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'notify' }, label: 'notify service full' },
-        { probe: { of: 'busy', node: 'provider' }, label: 'provider full' },
+        { probe: { of: 'busy', node: 'notify' }, label: 'notify service busy' },
+        { probe: { of: 'busy', node: 'provider' }, label: 'provider busy' },
         { probe: { of: 'failing' }, label: 'requests failing' },
         { probe: { of: 'goodput' }, label: 'answered a second' },
       ],
@@ -131,7 +131,7 @@ export const NOTIFICATION_SYSTEM: Question = {
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
         offeredRps: { probe: { of: 'load' }, as: 'rate' },
       },
-      why: 'Our service is {svcBusy} full, though it does only a few milliseconds of work. Each call waits on the provider, so the provider sets the pace.',
+      why: 'Our service is {svcBusy} busy, though it does only a few milliseconds of work. Each call waits on the provider, so the provider sets the pace.',
       interviewers: {
         ask: 'Why not call the provider right in the request?',
         hint: 'Providers are slow and sometimes down, so a direct call shares their trouble with every sender. Put a queue in between.',
@@ -186,14 +186,14 @@ export const NOTIFICATION_SYSTEM: Question = {
         { probe: { of: 'waiting', node: 'queue' }, label: 'messages waiting in line' },
         { probe: { of: 'failing' }, label: 'requests failing' },
         { probe: { of: 'p99' }, label: 'slowest requests' },
-        { probe: { of: 'busy', node: 'provider' }, label: 'provider full' },
+        { probe: { of: 'busy', node: 'provider' }, label: 'provider busy' },
       ],
       facts: {
         goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
         queuePeak: { probe: { of: 'waiting', node: 'queue' }, as: 'count', peak: true },
         providerBusy: { probe: { of: 'busy', node: 'provider' }, as: 'pct' },
       },
-      why: '{goodputRps} answers a second still reached senders, while the provider, {providerBusy} full, worked through the line. The line peaked at {queuePeak}, and it cannot grow forever.',
+      why: '{goodputRps} answers a second still reached senders, while the provider, {providerBusy} busy, worked through the line. The line peaked at {queuePeak}, and it cannot grow forever.',
       interviewers: {
         ask: 'What if the line fills up?',
         hint: 'A full queue has to turn work away, so size it and watch its depth. Real systems also watch time in line to add workers.',
@@ -351,7 +351,7 @@ export const NOTIFICATION_SYSTEM: Question = {
         deadLetters: { probe: { of: 'deadLetters', node: 'retryq' }, as: 'count' },
         deadShare: { probe: { of: 'deadShare', node: 'retryq' }, as: 'pct' },
       },
-      why: '{delivered} a second got through, even as {redeliveryRate} failed tries a second were sent again. {deadLetters} messages ran out of tries and sit on the shelf, {deadShare} of those finished.',
+      why: '{delivered} a second got through, even as {redeliveryRate} failed tries a second were sent again. {deadLetters} messages ran out of tries ({deadShare}) and wait on the shelf.',
       interviewers: {
         ask: 'How do you retry safely?',
         hint: 'Cap the attempts, wait longer each time, add randomness (jitter), retry at one layer, and only repeat safe operations. Stacked retries multiply the load.',

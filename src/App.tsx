@@ -4636,6 +4636,8 @@ export default function App() {
       }
 
       if (e.code === 'Space') {
+        // A disclosure or a lesson button owns Space: it opens or presses.
+        if (target?.closest('summary, .learn-card button, .learn-card a')) return;
         e.preventDefault();
         setRunning((r) => !r);
         return;
@@ -5593,7 +5595,7 @@ export default function App() {
               />
             ) : null}
             {/* Hidden in a challenge too: it would narrate the answer. */}
-            {!challenge ? (
+            {!challenge && !learnShown ? (
               <WhatHappened topology={topology} snapshot={snapshot} />
             ) : null}
             {startShown ? (

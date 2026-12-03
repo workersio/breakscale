@@ -76,8 +76,8 @@ export function LearnCard({
   const watching = phase === 'watch';
   const asking = phase === 'ask';
   const revealed = phase === 'why' || phase === 'ask' || phase === 'asked';
-  /* The wrap-up keeps its numbers on show once the step has said them. */
-  const showFigs = watching || asking || (lastStep && revealed);
+  /* Once the step has said its numbers, the sentence is the one set on the card. */
+  const showFigs = watching || asking;
   const figs =
     snapshot && showFigs
       ? figViews((asking ? step.whatIf?.figs : step.figs) ?? [], topology, snapshot)
@@ -107,47 +107,48 @@ export function LearnCard({
         aria-labelledby="learn-title"
         tabIndex={-1}
       >
-        <header className="card-float-head">
-          <p className="task-count learn-head-title">
-            <span className="learn-head-name">{question.name},</span>{' '}
-            <span className="task-count-n learn-head-step">
-              step {n + 1} of {total}
-            </span>
-          </p>
-          {score.made > 0 ? (
-            <p
-              className="learn-score num"
-              aria-label={`Guesses ${score.right} of ${score.made}`}
-            >
-              Guesses {score.right}/{score.made}
+        <div className="learn-top">
+          <header className="card-float-head">
+            <p className="task-count learn-head-title">
+              <span className="task-count-n learn-head-step">
+                step {n + 1} of {total}
+              </span>
             </p>
-          ) : null}
-          <button type="button" className="btn btn-sm btn-ghost" onClick={learn.exit}>
-            Leave lesson
-          </button>
-        </header>
-
-        <ol className="learn-strip" aria-label="Steps">
-          {question.steps.map((s, i) => {
-            const at = i < n ? 'done' : i === n ? 'now' : 'next';
-            return (
-              <li
-                key={s.id}
-                className="learn-strip-item"
-                data-at={at}
-                aria-current={at === 'now' ? 'step' : undefined}
+            {score.made > 0 ? (
+              <p
+                className="learn-score num"
+                aria-label={`${score.right} of ${score.made} right on the first try`}
               >
-                <span className="task-mark" aria-hidden="true">
-                  {at === 'done' ? <Check size={14} strokeWidth={2} /> : i + 1}
-                </span>
-                <span className="sr-only">
-                  {s.name}
-                  {at === 'done' ? ', done' : ''}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+                {score.right}/{score.made} first try
+              </p>
+            ) : null}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={learn.exit}>
+              Leave lesson
+            </button>
+          </header>
+
+          <ol className="learn-strip" aria-label="Steps">
+            {question.steps.map((s, i) => {
+              const at = i < n ? 'done' : i === n ? 'now' : 'next';
+              return (
+                <li
+                  key={s.id}
+                  className="learn-strip-item"
+                  data-at={at}
+                  aria-current={at === 'now' ? 'step' : undefined}
+                >
+                  <span className="task-mark" aria-hidden="true">
+                    {at === 'done' ? <Check size={14} strokeWidth={2} /> : i + 1}
+                  </span>
+                  <span className="sr-only">
+                    {s.name}
+                    {at === 'done' ? ', done' : ''}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
 
         <h2 id="learn-title" className="card-float-title">
           {step.name}
@@ -270,6 +271,14 @@ export function LearnCard({
           </p>
         ) : null}
 
+        {step.whatIf && phase === 'why' ? (
+          <div className="card-float-actions">
+            <button type="button" className="btn btn-sm" onClick={learn.whatIf}>
+              {step.whatIf.label}
+            </button>
+          </div>
+        ) : null}
+
         {step.interviewers && revealed && phase !== 'ask' ? (
           <Disclosure key={step.id} summary="Interview tip" look="chip">
             <p className="learn-interviewers">
@@ -277,14 +286,6 @@ export function LearnCard({
               <span className="learn-hintline">{step.interviewers.hint}</span>
             </p>
           </Disclosure>
-        ) : null}
-
-        {step.whatIf && phase === 'why' ? (
-          <div className="card-float-actions">
-            <button type="button" className="btn btn-sm" onClick={learn.whatIf}>
-              {step.whatIf.label}
-            </button>
-          </div>
         ) : null}
 
         {lastStep && revealed ? (
@@ -301,11 +302,11 @@ export function LearnCard({
               </span>
             </span>
             <p className="learn-done-text">
-              <span className="learn-done-title">Question done.</span>
+              <span className="learn-done-title">You built it.</span>
               {score.made > 0 ? (
                 <span className="learn-done-score num">
                   {' '}
-                  Guesses {score.right}/{score.made}
+                  {score.right} of {score.made} right on the first try.
                 </span>
               ) : null}
             </p>
@@ -376,8 +377,8 @@ export function LearnCard({
           ) : null}
           <button
             type="button"
-            className="btn btn-sm btn-primary learn-next"
-            disabled={!revealed}
+            className={`btn btn-sm learn-next ${nextName ? 'btn-primary' : 'btn-ghost'}`}
+            disabled={!revealed || asking}
             aria-describedby={revealed ? undefined : 'learn-next-hint'}
             onClick={press(learn.next)}
           >

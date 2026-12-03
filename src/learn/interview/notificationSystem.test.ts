@@ -130,7 +130,7 @@ describe('every step holds its lesson, at several seeds', () => {
       const slots = 32;
       const own = (SENDERS_RPS * 4) / 1000 / slots;
       expect(val(r, { of: 'busy', node: 'notify' })).toBeGreaterThan(own * 3);
-      expect(r.session.why).toMatch(/^Our service is \d+% full/);
+      expect(r.session.why).toMatch(/^Our service is \d+% busy/);
       const w = drive(0, seed, { whatIf: true });
       expect(w.session.peaks.failRate).toBeGreaterThan(0.3);
       expect(w.session.peaks.p99).toBeGreaterThan(1000);
