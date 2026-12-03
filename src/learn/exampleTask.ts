@@ -76,6 +76,13 @@ export type Probe =
   | { readonly of: 'breakerOpen'; readonly node: string }
   /** 1 while the part has this fault, else 0. */
   | { readonly of: 'fault'; readonly node: string; readonly kind: FailureKind }
+  /**
+   * Payments charged more than once among recent settled requests. Needs a
+   * reader set by the host (see `setDoubleChargeReader`); null without one.
+   */
+  | { readonly of: 'doubleCharges' }
+  /** Writes a store said were saved that its last restart lost, as the part reports. */
+  | { readonly of: 'lostInLastCrash'; readonly node: string }
   /** A setting, as the inspector edits it. */
   | { readonly of: 'setting'; readonly node: string; readonly field: NumericField };
 
@@ -189,6 +196,18 @@ function sum(list: readonly number[] | undefined): number {
   return s;
 }
 
+type DoubleChargeReader = (snapshot: SimSnapshot) => number | null;
+let doubleChargeReader: DoubleChargeReader | null = null;
+
+/**
+ * The snapshot has no count of repeated charges, only the engine's operation
+ * log does, so whoever holds the engine says how to read it (see
+ * `interview/doubleCharges.ts`). Pass null to clear it.
+ */
+export function setDoubleChargeReader(reader: DoubleChargeReader | null): void {
+  doubleChargeReader = reader;
+}
+
 /** A probe's value now, or null when the part is gone or has not reported. */
 export function probeValue(
   probe: Probe,
@@ -213,6 +232,8 @@ export function probeValue(
       const v = topology.nodes.find((n) => n.id === probe.node)?.config[probe.field];
       return typeof v === 'number' ? v : null;
     }
+    case 'doubleCharges':
+      return doubleChargeReader ? doubleChargeReader(snapshot) : null;
     case 'fault':
       return snapshot.activeFailures.some(
         (f) => f.nodeId === probe.node && f.kind === probe.kind,
@@ -254,6 +275,8 @@ export function probeValue(
       return s.hitRate;
     case 'cachedKeys':
       return s.cachedKeys ?? null;
+    case 'lostInLastCrash':
+      return s.lostInLastCrash ?? 0;
     case 'admitted':
       return s.admittedRate ?? null;
     case 'stale':
