@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { PATH_KEY } from './pathProgress';
 import { TOUR_KEY } from './tourSteps';
+import { LEARN_KEY } from './interview/progress';
 import { TASK_HIDDEN_KEY } from './useExampleTask';
 
 /**
@@ -190,6 +191,8 @@ describe('your task', { timeout: 30_000 }, () => {
 
   it('waits for the first-visit tour', () => {
     localStorage.removeItem(TOUR_KEY);
+    // Past "Start here", which comes before the tour on a first visit.
+    localStorage.setItem(LEARN_KEY, JSON.stringify({ startDismissed: true }));
     mount();
     expect(document.querySelector('.tour-card')).not.toBeNull();
     expect(card()).toBeNull();

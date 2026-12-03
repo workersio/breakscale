@@ -1,0 +1,211 @@
+/* --------------------------------------------------------------------------
+   The interview card
+
+   Rides the task card's slot, frame and figures (TaskCard.css), so the two
+   read as one family. What it adds is the step strip, the guess, and the
+   sentence the engine's readings earn.
+   -------------------------------------------------------------------------- */
+
+.app-body {
+  --learn-phone-h: 340px;
+}
+
+.learn-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-strip-item {
+  display: flex;
+  align-items: center;
+}
+
+/* A thin rule between the marks, so they read as a path. Decorative. */
+.learn-strip-item + .learn-strip-item::before {
+  content: '';
+  width: 14px;
+  height: var(--bw);
+  margin-right: var(--sp-2);
+  background: var(--border-strong);
+}
+
+.learn-strip-item[data-at='done'] .task-mark {
+  color: var(--ok);
+  border-color: var(--ok-mark);
+}
+
+.learn-strip-item[data-at='now'] .task-mark {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.learn-banner,
+.learn-why,
+.learn-verdict {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+.learn-why {
+  color: var(--text);
+}
+
+.learn-said {
+  margin-top: var(--sp-2);
+}
+
+.learn-verdict {
+  margin-bottom: var(--sp-2);
+  font-weight: var(--fw-med);
+  color: var(--text);
+}
+
+.learn-live:empty {
+  display: none;
+}
+
+.learn-predict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.learn-ask {
+  padding: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-med);
+  line-height: var(--lh-sm);
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.learn-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+}
+
+.learn-choice {
+  height: auto;
+  min-height: 32px;
+  padding-block: var(--sp-1);
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  line-height: var(--lh-sm);
+}
+
+/* The guess is marked by a ring and a filled tint, never by colour alone:
+   the pressed state is also spoken, and after the reveal the answer carries
+   a check. */
+.learn-choice[data-picked] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.learn-choice[data-answer='right'] {
+  border-color: var(--ok-mark);
+}
+
+.learn-choice[data-answer='right']::after {
+  content: '\2713';
+  margin-left: auto;
+  padding-left: var(--sp-2);
+  color: var(--ok);
+}
+
+.learn-hint,
+.learn-watching {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-dim);
+}
+
+.learn-nav {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--sp-1);
+}
+
+.learn-next {
+  margin-left: auto;
+}
+
+.learn-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.learn-more-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-med);
+  color: var(--text);
+}
+
+.learn-more-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-more-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-dim);
+}
+
+.learn-soon {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+/* --------------------------------------------------------------------------
+   "New to system design? Start here"
+   -------------------------------------------------------------------------- */
+
+.start-here-text {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .app-body.has-task.has-learn .stage-safe {
+    bottom: calc(var(--learn-phone-h) + var(--sp-2));
+  }
+
+  /* The strip says where the student is; the card keeps one step's worth. */
+  .learn-banner {
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .learn-choice {
+    transition: none;
+  }
+}

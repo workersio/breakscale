@@ -16,6 +16,7 @@ import type {
   ReactNode,
 } from 'react';
 import type {
+  FailureOpts,
   NodeConfig,
   NodeKind,
   RouteStats,
@@ -151,10 +152,16 @@ import {
   usePathProgress,
 } from './learn/pathProgress';
 import type { PathStep } from './content/learningPath';
+import type { NodeFault } from './learn/interview/types';
 import { PassStrip } from './learn/PassStrip';
 import { useExampleTask } from './learn/useExampleTask';
 import { TaskCard } from './learn/TaskCard';
 import { Tour } from './learn/Tour';
+import { LearnCard } from './learn/interview/LearnCard';
+import { StartHere } from './learn/interview/StartHere';
+import { dismissStart, startDismissed } from './learn/interview/progress';
+import { QUESTIONS, questionById } from './learn/interview/questions';
+import { useLearn } from './learn/interview/useLearn';
 import { useTour } from './learn/useTour';
 import { setPreference, togglePreference, usePreference } from './content/preferences';
 import type { ThemeChoice } from './content/preferences';
@@ -1405,8 +1412,15 @@ export default function App() {
    * so a key can be learned from the menu without opening a second thing to
    * read about the first.
    */
+  /** Opens the first interview question; set once the card's state exists. */
+  const startLearnRef = useRef<() => void>(() => {});
   const menuItems = useMemo(
     () => [
+      {
+        label: 'Learn system design',
+        icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
+        onSelect: () => startLearnRef.current(),
+      },
       {
         label: 'Learning path',
         icon: 'M3 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15M15 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
@@ -3386,6 +3400,33 @@ export default function App() {
         : null,
   );
 
+  /* ---------------- interview questions ----------------
+   *
+   * A guided question builds its design a step at a time on the canvas. It
+   * drives the engine only through the paths the controls already use: a
+   * whole design through replaceDesign, a setting through handleConfigChange,
+   * a fault through the same onInject the inspector's buttons call.
+   */
+  const injectRef = useRef<(id: string, kind: NodeFault, opts?: FailureOpts) => void>(
+    () => {},
+  );
+  const learnHost = useMemo(
+    () => ({
+      install: (t: Topology) => replaceDesign(t, null, 'learning step'),
+      config: handleConfigChange,
+      inject: (id: string, kind: NodeFault, opts?: FailureOpts) =>
+        injectRef.current(id, kind, opts),
+    }),
+    [replaceDesign, handleConfigChange],
+  );
+  const learn = useLearn(
+    learnHost,
+    topology,
+    snapshot,
+    !!challenge || presetId !== null,
+  );
+  const [startDone, setStartDone] = useState(startDismissed);
+
   /* ---------------- design files ----------------
    *
    * A share link moves a design between two browsers; a file moves it
@@ -3728,11 +3769,24 @@ export default function App() {
      was when it closes. Hidden, not ended: its first step says to break it
      on purpose, and that is not a reason to lose it. An incident's panel
      takes the same room. */
-  const tourShown = tour.open && !breakShown && !incident;
+  const learnOpen = learn.active !== null && !breakShown && !incident;
+  const learnShown = learnOpen && !(phone && inspectorVisible);
+  /* A first-time visitor is asked what they came for before the tour is
+     shown. The tour is still one press away, and it is what a visitor who
+     has already said no thanks sees. */
+  const startShown =
+    tour.open && !startDone && !learn.active && !breakShown && !incident;
+  const tourShown =
+    tour.open && !breakShown && !incident && !learn.active && !startShown;
   /* The task card takes the tour's corner, so it waits for the tour, and
      for the panels that take the same column. */
   const taskShown =
-    taskView.kind !== 'none' && !challenge && !tour.open && !breakShown && !incident;
+    taskView.kind !== 'none' &&
+    !challenge &&
+    !tour.open &&
+    !breakShown &&
+    !incident &&
+    !learn.active;
   const taskOpen = taskShown && !taskView.hidden && !(phone && inspectorVisible);
   /* A brief, an outage or a task card takes a corner of the canvas as it
      opens, so the diagram is framed again in what is left. Loading a design
@@ -3753,9 +3807,11 @@ export default function App() {
     ? `brief:${challenge.id}`
     : incident
       ? `outage:${incident.id}`
-      : taskShown
-        ? `task:${taskView.task.presetId}:${exampleRun}`
-        : null;
+      : learnShown && learn.active
+        ? `learn:${learn.active.question.id}`
+        : taskShown
+          ? `task:${taskView.task.presetId}:${exampleRun}`
+          : null;
   const [lastGuide, setLastGuide] = useState<string | null>(null);
   if (guide !== null && lastGuide !== guide) {
     setLastGuide(guide);
@@ -4247,6 +4303,31 @@ export default function App() {
     },
     [handleLoadPreset],
   );
+  const startLearn = useCallback(
+    (id: string) => {
+      const q = questionById(id);
+      if (!q) return;
+      setIncidentId(null);
+      setIncidentScene(null);
+      setPathOpen(false);
+      setExamplesOpen(false);
+      tour.end();
+      learn.start(id);
+      say(`Opened ${q.name}. Undo brings your design back.`);
+    },
+    [learn, tour, say],
+  );
+  useEffect(() => {
+    startLearnRef.current = () => startLearn(QUESTIONS[0]!.id);
+  });
+  // ?learn=<question> opens it straight away, once.
+  const learnLinked = useRef(false);
+  useEffect(() => {
+    if (learnLinked.current || params.learn === null || challengeId) return;
+    learnLinked.current = true;
+    startLearn(params.learn);
+  }, [params.learn, challengeId, startLearn]);
+
   /** Open a step of the learning path through the handler its own picker uses. */
   const openPathStep = useCallback(
     (step: PathStep) => {
@@ -4711,6 +4792,10 @@ export default function App() {
       }),
     [engine, recordedFault, history, topology, selectedIds, rps, presetId, challengeId],
   );
+
+  useEffect(() => {
+    injectRef.current = faultActions.onInject;
+  }, [faultActions]);
 
   const inspectorFaults = useMemo(
     () => ({
@@ -5337,7 +5422,8 @@ export default function App() {
           (inspectorVisible ? ' has-inspector' : '') +
           (metricsVisible ? ' has-metrics' : '') +
           (challenge || breakShown || incident ? ' has-challenge' : '') +
-          (taskOpen ? ' has-task' : '')
+          (taskOpen || learnShown ? ' has-task' : '') +
+          (learnShown ? ' has-learn' : '')
         }
         /* The three panel sizes, written here because .app-body is where the
            slots and the strip's insets all read them from. A drag rewrites
@@ -5472,6 +5558,24 @@ export default function App() {
             {/* Hidden in a challenge too: it would narrate the answer. */}
             {!challenge ? (
               <WhatHappened topology={topology} snapshot={snapshot} />
+            ) : null}
+            {startShown ? (
+              <StartHere
+                questionName={QUESTIONS[0]!.name}
+                onStart={() => startLearn(QUESTIONS[0]!.id)}
+                onSkip={() => {
+                  dismissStart();
+                  setStartDone(true);
+                }}
+              />
+            ) : null}
+            {learnShown && learn.active ? (
+              <LearnCard
+                state={learn.active}
+                learn={learn}
+                topology={topology}
+                snapshot={snapshot}
+              />
             ) : null}
             {tourShown ? (
               <Tour
@@ -5939,6 +6043,10 @@ export default function App() {
         onLoadExample={handlePathExample}
         onStartChallenge={handleStartChallenge}
         onOpenIncident={handleOpenPathIncident}
+        learn={{
+          name: QUESTIONS[0]!.name,
+          onStart: () => startLearn(QUESTIONS[0]!.id),
+        }}
       />
     </div>
   );

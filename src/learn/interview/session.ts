@@ -1,0 +1,243 @@
+import type { SimSnapshot, Topology } from '../../sim/types';
+import {
+  formatCount,
+  formatMs,
+  formatPct,
+  formatRateBare,
+  NA,
+} from '../../components/format';
+import { findBottleneck } from '../bottleneck';
+import {
+  TASK_START,
+  advanceTask,
+  probeValue,
+  type ExampleTask,
+  type TaskProgress,
+} from '../exampleTask';
+import type { Change, Fact, Facts, LearnStep, Question, Stage } from './types';
+
+/* ------------------------------------------------------------------ *
+ * A student's place in a question, as plain functions.
+ *
+ * No React and no timers. A step moves on only when the engine's own
+ * readings say so (the tick rules of exampleTask.ts, one stage at a time),
+ * and the sentence it then says is written from that same snapshot and kept,
+ * so it does not change under the reader's eyes as the run carries on.
+ * ------------------------------------------------------------------ */
+
+export type Phase =
+  /** A question is asked; the answer is hidden. */
+  | 'predict'
+  /** A choice is made; the button waits. */
+  | 'do'
+  /** The change is made; the engine is being watched. */
+  | 'watch'
+  /** The step ticked and its sentence is said. */
+  | 'why'
+  /** A what-if is running. */
+  | 'ask'
+  /** The what-if ticked and its sentence is said. */
+  | 'asked';
+
+export interface Session {
+  readonly step: number;
+  readonly phase: Phase;
+  /** The choice made, or null. */
+  readonly pick: number | null;
+  readonly progress: TaskProgress;
+  /** Highest value seen of each peak fact since the watch began. */
+  readonly peaks: Readonly<Record<string, number>>;
+  /** The step's sentence, written when it ticked. */
+  readonly why: string | null;
+  /** The what-if's sentence, written when it ticked. */
+  readonly said: string | null;
+}
+
+/** A step opened, ready for the student. */
+export function enter(q: Question, step: number): Session {
+  const s = q.steps[step];
+  const phase: Phase = s?.predict ? 'predict' : s?.act ? 'do' : 'watch';
+  return {
+    step,
+    phase,
+    pick: null,
+    progress: TASK_START,
+    peaks: {},
+    why: null,
+    said: null,
+  };
+}
+
+/** The student chose an answer. Choosing again before pressing the button is allowed. */
+export function choose(s: Session, i: number): Session {
+  if (s.phase !== 'predict' && s.phase !== 'do') return s;
+  return { ...s, pick: i, phase: 'do' };
+}
+
+/** The button was pressed: watch the engine from now. */
+export function acted(s: Session): Session {
+  if (s.phase !== 'do' && s.phase !== 'predict') return s;
+  return { ...s, phase: 'watch', progress: TASK_START, peaks: {} };
+}
+
+/** The what-if was pressed. */
+export function asked(s: Session): Session {
+  if (s.phase !== 'why') return s;
+  return { ...s, phase: 'ask', progress: TASK_START, peaks: {}, said: null };
+}
+
+/* ---------------- the design a step starts from ---------------- */
+
+/** One change applied to a design, as the card's button would. */
+export function applyChange(t: Topology, c: Change): Topology {
+  if (c.kind === 'build') return c.build(t);
+  return {
+    ...t,
+    nodes: t.nodes.map((n) =>
+      n.id === c.node ? { ...n, config: { ...n.config, ...c.patch } } : n,
+    ),
+  };
+}
+
+/**
+ * The design on the canvas when a step opens: the question's start, with
+ * every earlier step's setup and button applied in order, then this step's
+ * own setup. Built from the steps rather than stored, so a step cannot
+ * start from something the one before it did not make.
+ */
+export function designAt(q: Question, step: number): Topology {
+  let t = q.start();
+  for (let j = 0; j <= step; j++) {
+    const s = q.steps[j];
+    if (!s) break;
+    if (s.setup) t = s.setup(t);
+    if (j < step && s.act) t = applyChange(t, s.act.change);
+  }
+  return t;
+}
+
+/* ---------------- measured sentences ---------------- */
+
+function lowerFirst(label: string): string {
+  // "API server" keeps its capitals; "Database" reads as "database".
+  return /^[A-Z]{2}/.test(label)
+    ? label
+    : label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+function write(v: number | null, as: 'pct' | 'rate' | 'ms' | 'count'): string {
+  if (v === null) return NA;
+  switch (as) {
+    case 'pct':
+      return formatPct(v);
+    case 'rate':
+      return formatRateBare(v);
+    case 'ms':
+      return formatMs(v);
+    case 'count':
+      return formatCount(Math.round(v));
+  }
+}
+
+function valueOf(
+  fact: Fact,
+  name: string,
+  peaks: Readonly<Record<string, number>>,
+  topology: Topology,
+  snapshot: SimSnapshot,
+): string {
+  if ('first' in fact) {
+    const v = findBottleneck(topology, snapshot);
+    if (v.kind !== 'problem') return NA;
+    const label = topology.nodes.find((n) => n.id === v.nodeId)?.label;
+    return label ? lowerFirst(label) : NA;
+  }
+  const v = fact.peak
+    ? (peaks[name] ?? null)
+    : probeValue(fact.probe, topology, snapshot);
+  return write(v, fact.as);
+}
+
+/** A template with every `{name}` read from this snapshot. */
+export function say(
+  template: string,
+  facts: Facts,
+  peaks: Readonly<Record<string, number>>,
+  topology: Topology,
+  snapshot: SimSnapshot,
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const fact = facts[name];
+    return fact ? valueOf(fact, name, peaks, topology, snapshot) : NA;
+  });
+}
+
+/* ---------------- moving on from a snapshot ---------------- */
+
+function taskOf(stages: readonly Stage[]): ExampleTask {
+  return {
+    presetId: '',
+    goal: '',
+    learned: '',
+    steps: stages.map((st) => ({ text: '', when: st.when, holdMs: st.holdMs })),
+  };
+}
+
+function withPeaks(
+  facts: Facts,
+  peaks: Readonly<Record<string, number>>,
+  topology: Topology,
+  snapshot: SimSnapshot,
+): Readonly<Record<string, number>> {
+  let out: Record<string, number> | null = null;
+  for (const [name, fact] of Object.entries(facts)) {
+    if ('first' in fact || !fact.peak) continue;
+    const v = probeValue(fact.probe, topology, snapshot);
+    if (v === null) continue;
+    if (v > (peaks[name] ?? Number.NEGATIVE_INFINITY)) {
+      out ??= { ...peaks };
+      out[name] = v;
+    }
+  }
+  return out ?? peaks;
+}
+
+/**
+ * Move a session on by one snapshot. Returns the same object when nothing
+ * changed, so a caller can skip the update and a render-time caller comes to
+ * rest after one pass.
+ */
+export function advanceSession(
+  s: Session,
+  step: LearnStep,
+  topology: Topology,
+  snapshot: SimSnapshot,
+): Session {
+  if (s.phase !== 'watch' && s.phase !== 'ask') return s;
+  const watching = s.phase === 'watch';
+  const what = step.whatIf;
+  const stages = watching ? step.watch : (what?.watch ?? []);
+  const facts = watching ? step.facts : (what?.facts ?? {});
+  const peaks = withPeaks(facts, s.peaks, topology, snapshot);
+  const progress = advanceTask(taskOf(stages), s.progress, topology, snapshot);
+  if (progress.step >= stages.length) {
+    const text = say(
+      watching ? step.why : (what?.say ?? ''),
+      facts,
+      peaks,
+      topology,
+      snapshot,
+    );
+    return watching
+      ? { ...s, phase: 'why', progress, peaks, why: text }
+      : { ...s, phase: 'asked', progress, peaks, said: text };
+  }
+  if (progress === s.progress && peaks === s.peaks) return s;
+  return { ...s, progress, peaks };
+}
+
+/** Was the pick the one the engine bears out? Null when there was nothing to pick. */
+export function pickedRight(s: Session, step: LearnStep): boolean | null {
+  if (!step.predict || s.pick === null) return null;
+  return s.pick === step.predict.answer;
+}

@@ -1,0 +1,260 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Check } from 'lucide-react';
+import type { SimSnapshot, Topology } from '../../sim/types';
+import { toneClass } from '../../components/format';
+import { figViews } from '../exampleTask';
+import type { Learn, LearnState } from './useLearn';
+import { pickedRight } from './session';
+import { UPCOMING } from './questions';
+import '../TaskCard.css';
+import './LearnCard.css';
+
+/* ==========================================================================
+   The interview card: one question, one step at a time.
+
+   It sits where the task card sits, and speaks the same way: numbered marks,
+   live figures in the same type, one button that does the work. Each step
+   runs in the same order, so the student always knows what comes next:
+
+     banner -> predict -> do -> watch -> why -> what if -> next
+
+   The reader sets the pace. Nothing moves on by itself, and what a step says
+   about the run is written once, when the engine's readings said it was so.
+   ========================================================================== */
+
+export interface LearnCardProps {
+  state: LearnState;
+  learn: Learn;
+  topology: Topology;
+  snapshot: SimSnapshot | null;
+}
+
+export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) {
+  const { question, session, step } = state;
+  const total = question.steps.length;
+  const n = session.step;
+  const lastStep = n === total - 1;
+  const cardRef = useRef<HTMLElement | null>(null);
+
+  /* A step opened from the keyboard keeps the keyboard's place: focus goes to
+     the card, so a screen reader starts the new step at its title. A press
+     elsewhere is left alone. */
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    cardRef.current?.focus({ preventScroll: true });
+  }, [n]);
+  useEffect(() => {
+    cardRef.current?.focus({ preventScroll: true });
+    // Once, when the card first opens.
+  }, []);
+
+  /* A sentence that lands below the fold (a phone's card scrolls) is brought
+     into view, so the student does not have to hunt for what just ticked. */
+  const liveRef = useRef<HTMLDivElement | null>(null);
+  const spoken = session.said ?? session.why;
+  useEffect(() => {
+    if (spoken) liveRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [spoken]);
+
+  const phase = session.phase;
+  const watching = phase === 'watch';
+  const asking = phase === 'ask';
+  const figs =
+    snapshot && (watching || asking)
+      ? figViews((asking ? step.whatIf?.figs : step.figs) ?? [], topology, snapshot)
+      : [];
+  const revealed = phase === 'why' || phase === 'ask' || phase === 'asked';
+  const right = pickedRight(session, step);
+  const predict = step.predict;
+  const choice = (i: number): string => predict?.choices[i] ?? '';
+  const nextName = lastStep ? null : question.steps[n + 1]?.name;
+
+  const press = (fn: () => void) => (e: React.MouseEvent) => {
+    // detail is 0 for a click made with Enter or Space.
+    refocus.current = e.detail === 0;
+    fn();
+  };
+
+  return (
+    <div className="task learn" data-chrome="learn">
+      <section
+        ref={cardRef}
+        className="card-float task-card learn-card"
+        data-spot-avoid
+        aria-labelledby="learn-title"
+        tabIndex={-1}
+      >
+        <header className="card-float-head">
+          <p className="task-count">
+            {question.name},{' '}
+            <span className="task-count-n">
+              step {n + 1} of {total}
+            </span>
+          </p>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={learn.exit}>
+            Leave
+          </button>
+        </header>
+
+        <ol className="learn-strip" aria-label="Steps">
+          {question.steps.map((s, i) => {
+            const at = i < n ? 'done' : i === n ? 'now' : 'next';
+            return (
+              <li
+                key={s.id}
+                className="learn-strip-item"
+                data-at={at}
+                aria-current={at === 'now' ? 'step' : undefined}
+              >
+                <span className="task-mark" aria-hidden="true">
+                  {at === 'done' ? <Check size={14} strokeWidth={2} /> : i + 1}
+                </span>
+                <span className="sr-only">
+                  {s.name}
+                  {at === 'done' ? ', done' : ''}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+
+        <h2 id="learn-title" className="card-float-title">
+          {step.name}
+        </h2>
+        <p className="learn-banner">{step.banner}</p>
+
+        {predict ? (
+          <fieldset
+            className="learn-predict"
+            disabled={phase !== 'predict' && phase !== 'do'}
+          >
+            <legend className="learn-ask">{predict.ask}</legend>
+            <div className="learn-choices" role="group" aria-label="Your guess">
+              {predict.choices.map((c, i) => (
+                <button
+                  key={c}
+                  type="button"
+                  className="btn btn-sm learn-choice"
+                  aria-pressed={session.pick === i}
+                  data-picked={session.pick === i || undefined}
+                  data-answer={revealed && i === predict.answer ? 'right' : undefined}
+                  onClick={() => learn.choose(i)}
+                >
+                  {c}
+                  {revealed && i === predict.answer ? (
+                    <span className="sr-only"> (the answer)</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+
+        {step.act && (phase === 'predict' || phase === 'do') ? (
+          <div className="card-float-actions">
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={predict !== undefined && session.pick === null}
+              onClick={press(learn.act)}
+            >
+              {step.act.label}
+            </button>
+            {predict && session.pick === null ? (
+              <span className="learn-hint">Pick a guess first.</span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {figs.length > 0 ? (
+          <ul className="task-figs" aria-label="Right now">
+            {figs.map((f) => (
+              <li key={f.label} className="task-fig" data-health={f.health}>
+                <span className={`task-fig-v num ${toneClass(f.health) ?? ''}`}>
+                  {f.value}
+                  {f.unit ? <span className="unit">{f.unit}</span> : null}
+                </span>{' '}
+                <span className="task-fig-k">{f.label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {watching || asking ? (
+          <p className="learn-watching">Watching the engine</p>
+        ) : null}
+
+        {/* Always mounted, so a screen reader hears the sentence arrive. */}
+        <div
+          ref={liveRef}
+          className="learn-live"
+          aria-live="polite"
+          aria-atomic="false"
+        >
+          {session.why ? (
+            <>
+              {right !== null && predict ? (
+                <p className="learn-verdict" data-right={right}>
+                  {right
+                    ? `You guessed "${choice(session.pick ?? 0)}". That was right.`
+                    : `You guessed "${choice(session.pick ?? 0)}". Not this time: "${choice(predict.answer)}".`}
+                </p>
+              ) : null}
+              <p className="learn-why">{session.why}</p>
+            </>
+          ) : null}
+          {session.said ? <p className="learn-why learn-said">{session.said}</p> : null}
+        </div>
+
+        {step.whatIf && phase === 'why' ? (
+          <div className="card-float-actions">
+            <button type="button" className="btn btn-sm" onClick={learn.whatIf}>
+              {step.whatIf.label}
+            </button>
+          </div>
+        ) : null}
+
+        {lastStep && phase === 'why' ? (
+          <div className="learn-more">
+            <p className="learn-more-title">More questions</p>
+            <ul className="learn-more-list">
+              {UPCOMING.map((u) => (
+                <li key={u.id} className="learn-more-item">
+                  <span>{u.name}</span>
+                  <span className="learn-soon">Coming soon</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="card-float-actions learn-nav">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            disabled={n === 0}
+            onClick={press(learn.back)}
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={press(learn.again)}
+          >
+            Start this step again
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary learn-next"
+            disabled={!revealed}
+            onClick={press(learn.next)}
+          >
+            {nextName ? `Next: ${nextName}` : 'Finish'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

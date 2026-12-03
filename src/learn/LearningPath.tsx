@@ -49,6 +49,8 @@ export interface LearningPathProps {
   onLoadExample: (preset: Preset) => void;
   onStartChallenge: (id: string) => void;
   onOpenIncident: (id: string) => void;
+  /** A guided interview question, offered above the path for someone new. */
+  learn?: { name: string; onStart: () => void };
 }
 
 const KIND_TEXT = {
@@ -95,6 +97,7 @@ export function LearningPath({
   onLoadExample,
   onStartChallenge,
   onOpenIncident,
+  learn,
 }: LearningPathProps) {
   const { mounted, closing, unmount } = usePresence(open);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -233,6 +236,26 @@ export function LearningPath({
         </div>
 
         <div className="lp-body">
+          {learn ? (
+            <div className="lp-learn">
+              <p className="label lp-next-label">New to system design? Start here</p>
+              <p className="lp-next-learn">
+                Build one answer to a common interview question, a piece at a time.
+              </p>
+              <div className="lp-next-act">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    learn.onStart();
+                    onClose();
+                  }}
+                >
+                  {learn.name}
+                </button>
+              </div>
+            </div>
+          ) : null}
           {next ? (
             <div className="lp-next">
               <p className="label lp-next-label">Up next</p>

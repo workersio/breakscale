@@ -58,6 +58,14 @@ export type Probe =
   | { readonly of: 'connections'; readonly node: string }
   /** Requests the part finished, a second. */
   | { readonly of: 'served'; readonly node: string }
+  /** Work offered to the part, a second, including what it later turns away. */
+  | { readonly of: 'arriving'; readonly node: string }
+  /** Share of a cache's reads it answered itself, 0..1. */
+  | { readonly of: 'hits'; readonly node: string }
+  /** Links a key-tracking cache holds right now. */
+  | { readonly of: 'cachedKeys'; readonly node: string }
+  /** Requests answered well across the whole system, a second. */
+  | { readonly of: 'goodput' }
   /** A sharded store's average shard, 0..1, beside its busiest. */
   | { readonly of: 'shardAverage'; readonly node: string }
   /** 1 while a breaker is open, else 0. */
@@ -191,6 +199,8 @@ export function probeValue(
       return snapshot.system.errorRate;
     case 'p99':
       return snapshot.system.p99;
+    case 'goodput':
+      return snapshot.system.goodputRps;
     case 'slots':
       return topology.nodes.some((n) => n.id === probe.node)
         ? totalSlots(topology, probe.node)
@@ -234,6 +244,12 @@ export function probeValue(
       return s.connectionsOpen ?? null;
     case 'served':
       return s.throughput;
+    case 'arriving':
+      return s.arrivalRate;
+    case 'hits':
+      return s.hitRate;
+    case 'cachedKeys':
+      return s.cachedKeys ?? null;
     case 'shardAverage': {
       const list = s.shardUtilization;
       return list.length > 0 ? sum(list) / list.length : null;
@@ -381,6 +397,10 @@ export function figViews(
         if (v === 0 && snapshot.system.goodputRps === 0) break;
         out.push({ label: f.label, ...split(formatMs(v)), health: healthOfLatency(v) });
         break;
+      case 'hits':
+        // A high hit rate is the good end, so it never reads as strain.
+        out.push({ label: f.label, ...split(formatPct(v)), health: 'ok' });
+        break;
       case 'busy':
       case 'shardAverage':
         out.push({ label: f.label, ...split(formatPct(v)), health: healthOfLoad(v) });
@@ -396,6 +416,8 @@ export function figViews(
         break;
       case 'refused':
       case 'served':
+      case 'arriving':
+      case 'goodput':
         out.push({
           label: f.label,
           value: formatRateBare(v),
