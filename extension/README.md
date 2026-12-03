@@ -16,7 +16,7 @@ thinking about an architecture is in the same window as the code you are thinkin
 ## Using it
 
 Open the command palette and run **Open Breakscale**. The panel opens beside your editor and
-behaves exactly like the web app: 33 components, 23 worked examples, chaos controls, and the same
+behaves exactly like the web app: 33 components, 24 worked examples, chaos controls, and the same
 engine underneath.
 
 Everything runs locally. The simulation needs no network, and nothing about your designs is sent
@@ -28,7 +28,7 @@ anywhere.
 limiters, circuit breakers, read replicas, sharded stores, autoscalers, stream brokers, WebSocket
 gateways, serverless functions and bulkheads.
 
-**23 worked examples.** Sixteen teaching scenarios and seven reconstructions of real
+**24 worked examples.** Seventeen teaching scenarios and seven reconstructions of real
 architectures, each one loadable in a click.
 
 **Chaos controls.** Crash a node, slow it down, force an error rate, or cut a single link, then
