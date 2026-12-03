@@ -198,3 +198,8 @@ export function withCreates(t: Topology): Topology {
     ],
   );
 }
+
+/** The viral burst is over: clicks go back to steady traffic and an even spread of links. */
+export function endSpike(t: Topology): Topology {
+  return configOf(t, 'client', { traffic: 'steady', keySkew: HOT_LINKS });
+}

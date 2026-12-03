@@ -6,6 +6,7 @@ import {
   withGrowth,
   withMoreServers,
   withReplicas,
+  endSpike,
   VIRAL_CONFIG,
 } from './urlShortener.designs';
 
@@ -55,9 +56,9 @@ export const URL_SHORTENER: Question = {
     how: {
       by: { text: 'Hello Interview', href: HELLO_BITLY.href },
       lines: [
-        'A click gets its answer in under 100 ms.',
+        'A click gets its answer in under 100 ms (a thousandth of a second each).',
         'The service is up 99.99% of the time.',
-        'Being up matters more than every copy of the data being fully up to date.',
+        'Staying available matters more than strict consistency. Hello Interview writes this as "availability > consistency", where consistency means each short code points to exactly one long address.',
       ],
     },
     quoted: [
@@ -68,7 +69,7 @@ export const URL_SHORTENER: Question = {
       },
       {
         by: 'Hello Interview assumes',
-        say: '100 million daily users with 5 clicks each, which is 500 million clicks a day, or about 5,787 clicks a second.',
+        say: '100 million daily users with 5 clicks each, which is 500 million clicks a day, or about 5,787 clicks a second. It puts new links at about 100,000 a day, roughly 1 a second.',
         ref: { text: 'Hello Interview', href: HELLO_BITLY.href },
       },
     ],
@@ -85,7 +86,7 @@ export const URL_SHORTENER: Question = {
       id: 'one-server',
       name: 'One server',
       banner:
-        'A URL shortener turns a long web address into a short link. Each click asks our API server (the program that answers it) where the link points, and the server looks it up in a database.',
+        'A URL shortener turns a long web address into a short link. Each click asks our API server (the program that answers it) where the link points, and the server looks it up in a database (the store that holds every link).',
       predict: {
         ask: 'We are about to send 1,000 clicks a second. Which part gives out first?',
         choices: ['The API server', 'The database', 'Neither, it copes fine'],
@@ -125,7 +126,7 @@ export const URL_SHORTENER: Question = {
       id: 'more-servers',
       name: 'More servers',
       banner:
-        'API servers do not remember anything between clicks, so we can add more of them. A load balancer shares the clicks out between them.',
+        'API servers do not remember anything between clicks, so we can add more of them. A load balancer (a program that shares the clicks out between them) sits in front.',
       predict: {
         ask: 'We add two more API servers. Does that fix the problem?',
         choices: [
@@ -168,7 +169,7 @@ export const URL_SHORTENER: Question = {
       id: 'cache',
       name: 'A cache',
       banner:
-        'A few short links are far more popular than the rest, as in real traffic. A cache keeps their answers in fast memory, so most clicks never reach the database.',
+        'We assume a few short links are far more popular than the rest. A cache keeps their answers in fast memory, so most clicks never reach the database.',
       predict: {
         ask: 'With a cache in front of the database, how many clicks can it answer on its own?',
         choices: ['Almost none', 'About half', 'Most of them'],
@@ -226,14 +227,14 @@ export const URL_SHORTENER: Question = {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
         },
-        say: 'In this design every click goes through the cache, so while it was down up to {failPeak} of clicks failed. It came back empty and has refilled to {keys} links. Real systems let clicks fall back to the database, which then takes the rush.',
+        say: 'In this design every click goes through the cache, so while it was down up to {failPeak} of clicks failed. It came back empty and has refilled to {keys} links. A common design lets clicks fall back to the database, which then takes the rush.',
       },
     },
     {
       id: 'replicas',
       name: 'Read copies',
       banner:
-        'Traffic has grown, so more clicks miss the cache and the database is the limit again. A read replica is a copy of the database that only answers reads, so several copies can share the misses. The cost: a copy can be a moment behind the original.',
+        'Traffic has grown, so more clicks miss the cache and the database is the limit again. A read replica is a copy of the database that only answers reads, so several copies can share the misses. The original, which still takes every new link, is called the primary. The cost: a copy can be a moment behind the primary.',
       setup: withGrowth,
       predict: {
         ask: 'What is the cost of read copies?',
@@ -245,7 +246,7 @@ export const URL_SHORTENER: Question = {
         answer: 1,
       },
       act: {
-        label: 'Replace the database with a primary and three read copies',
+        label: 'Add three read copies',
         change: { kind: 'build', build: withReplicas },
       },
       watch: [
@@ -283,7 +284,7 @@ export const URL_SHORTENER: Question = {
       why: 'The {copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} busy and {failing} of clicks fail. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
       interviewers: {
         ask: 'Where is the single point of failure now?',
-        hint: 'The System Design Primer keeps one write master and sends reads to copies, because writes are few. Think about what happens to new links if that one master goes down.',
+        hint: 'The System Design Primer sends cache misses to read replicas and writes to a master that has a standby. Think about what happens to new links if the primary goes down.',
       },
       whatIf: {
         label: 'What if the copies fall further behind?',
@@ -321,7 +322,7 @@ export const URL_SHORTENER: Question = {
       id: 'viral',
       name: 'A viral link',
       banner:
-        'Until now traffic was steady. Real traffic jumps: one link gets shared, nearly every click is for it, and the clicks arrive in short bursts far above normal. We will make that happen and see where the extra clicks land.',
+        'Until now traffic was steady. Real traffic jumps: one link gets shared, nearly every click is for it, and the clicks arrive in short bursts far above normal. We will make that happen and see where the extra clicks land. The burst is short, so the numbers below are taken at its peak.',
       predict: {
         ask: 'A link goes viral. Which part gives out first?',
         choices: [
@@ -363,7 +364,7 @@ export const URL_SHORTENER: Question = {
       id: 'rate-limit',
       name: 'Limit creates',
       banner:
-        'Anyone can ask to create a short link, and a script could ask without end. A rate limiter lets through a steady number of requests a second and turns the rest away at once. Here a second group of visitors creates links, on a write path of its own so we can watch it.',
+        "Anyone can ask to create a short link, and a script could ask without end. A rate limiter (called the limiter below) lets through a steady number of requests a second and turns the rest away at once. The viral burst is over. Here a second group of visitors creates links, on a write path (the part of the system that saves new links) of its own so we can watch it. The top bar's Failing figure counts the creates the limiter turns away.",
       predict: {
         ask: 'A flood of create requests arrives. What does the limiter do with the extras?',
         choices: [
@@ -373,6 +374,7 @@ export const URL_SHORTENER: Question = {
         ],
         answer: 1,
       },
+      setup: endSpike,
       act: {
         label: 'Add link creators behind a rate limiter',
         change: { kind: 'build', build: withCreates },
@@ -401,7 +403,7 @@ export const URL_SHORTENER: Question = {
       why: 'Creators asked for {asked} new links a second. The limiter let {admitted} through and turned away {refused}, so the write path stayed {linksBusy} busy.',
       interviewers: {
         ask: 'Do you limit per IP address, per user or per API key, and where does the limiter run?',
-        hint: "ByteByteGo limits by IP address or other rules; DesignGurus uses the caller's API key.",
+        hint: "ByteByteGo says to limit by IP address or other rules. Stripe's article limits each user. Pick one and say why.",
       },
       whatIf: {
         label: 'What if there is no limit?',
@@ -457,7 +459,7 @@ export const URL_SHORTENER: Question = {
       wrapUp: {
         cannotShow: [
           {
-            say: 'How the short code is made (hash the address, count and turn the count into letters and digits, or make keys ahead of time) is not modelled.',
+            say: 'How the short code is made is not modelled. Hello Interview covers two ways: hash the address (scramble it into a fixed-length code), or count and turn the count into letters and digits.',
             ref: HELLO_BITLY,
           },
           {
@@ -469,11 +471,11 @@ export const URL_SHORTENER: Question = {
             ref: BYTEBYTEGO,
           },
           {
-            say: "SQL versus NoSQL storage is not shown: the sources disagree, partly because they assume different sizes, and the simulator's database has no tables.",
+            say: "Which kind of database to use (one with tables, or a simpler key and value store) is not shown, because the simulator's database has no tables.",
             ref: HELLO_BITLY,
           },
           {
-            say: 'Click analytics is left out because we found no solid source for one right way; the Primer runs batch jobs over server logs.',
+            say: 'Counting clicks is left out. The Primer counts hits by running batch jobs (programs that run over saved logs later) over server logs; Hello Interview treats real-time analytics as out of scope.',
             ref: PRIMER_PASTEBIN,
           },
           {

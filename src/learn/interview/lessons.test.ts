@@ -256,6 +256,20 @@ describe('every step holds its lesson, at several seeds', () => {
     }
   });
 
+  it('f: the viral burst is over before the creates step, and clicks are not harmed', () => {
+    for (const seed of SEEDS) {
+      const t = designAt(Q, 5);
+      const c = t.nodes.find((n) => n.id === 'client')!.config;
+      expect(c.traffic).toBe('steady');
+      const r = drive(5, seed);
+      // The visitors' own path: the first API server is the one clicks reach.
+      const api = node(r.snap, 'api');
+      if (seed === 1) console.log('[f clicks]', api.errorRate, api.utilization);
+      expect(api.errorRate).toBeLessThan(0.02);
+      expect(api.utilization).toBeLessThan(0.45);
+    }
+  });
+
   it('g: the finished design settles', () => {
     for (const seed of SEEDS) {
       const r = drive(6, seed);

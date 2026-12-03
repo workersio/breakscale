@@ -342,8 +342,8 @@ describe('the interview question', { timeout: 60_000 }, () => {
     for (const word of [
       'base62',
       '301',
-      'SQL versus NoSQL',
-      'Click analytics',
+      'Which kind of database',
+      'Counting clicks',
       'Bloom filters',
     ]) {
       expect(cannot).toContain(word);

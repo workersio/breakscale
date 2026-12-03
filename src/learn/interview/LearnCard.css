@@ -7,11 +7,12 @@
    -------------------------------------------------------------------------- */
 
 .app-body {
-  --learn-phone-h: 340px;
+  --learn-phone-h: 46vh;
 }
 
 .learn-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
   margin: 0;
@@ -267,6 +268,30 @@
     position: sticky;
     bottom: calc(var(--sp-4) * -1);
     z-index: 1;
+    padding-block: var(--sp-2);
+    background: var(--surface);
+  }
+}
+
+.learn-card .btn-primary,
+.learn-card .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  text-align: left;
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  /* The sticky footer must not cover the sentence that was just scrolled to. */
+  .learn-card .learn-live {
+    scroll-margin-bottom: 64px;
+  }
+
+  /* "Start building" stays in reach on the question screen. */
+  .learn-card .learn-start {
+    position: sticky;
+    bottom: calc(var(--sp-4) * -1);
     padding-block: var(--sp-2);
     background: var(--surface);
   }

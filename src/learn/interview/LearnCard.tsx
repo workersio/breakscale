@@ -208,7 +208,7 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
                 <p className="learn-verdict" data-right={right}>
                   {right
                     ? `You guessed "${choice(session.pick ?? 0)}". That was right.`
-                    : `You guessed "${choice(session.pick ?? 0)}". Not this time: "${choice(predict.answer)}".`}
+                    : `You guessed "${choice(session.pick ?? 0)}". Not this time: "${choice(predict.answer).replace(/\.$/, '')}".`}
                 </p>
               ) : null}
               <p className="learn-why">{session.why}</p>
@@ -216,6 +216,12 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
           ) : null}
           {session.said ? <p className="learn-why learn-said">{session.said}</p> : null}
         </div>
+        {session.why ? (
+          <p className="learn-note">
+            These figures are measured over the step, so the canvas can differ a little
+            from them.
+          </p>
+        ) : null}
 
         {step.interviewers && revealed && phase !== 'ask' ? (
           <p className="learn-interviewers">
@@ -283,7 +289,7 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
           >
             Back
           </button>
-          {phase !== 'predict' && phase !== 'do' ? (
+          {phase !== 'predict' && phase !== 'do' && !lastStep ? (
             <button
               type="button"
               className="btn btn-sm btn-ghost"

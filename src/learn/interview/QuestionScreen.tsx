@@ -83,7 +83,7 @@ export function QuestionScreen({ name, intro, learn }: QuestionScreenProps) {
           {intro.framing.say} (<ExtLink to={intro.framing.ref} />)
         </p>
 
-        <div className="card-float-actions">
+        <div className="card-float-actions learn-start">
           <button
             type="button"
             className="btn btn-sm btn-primary"
