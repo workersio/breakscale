@@ -60,6 +60,8 @@ export type Probe =
   | { readonly of: 'served'; readonly node: string }
   /** Work offered to the part, a second, including what it later turns away. */
   | { readonly of: 'arriving'; readonly node: string }
+  /** Files a transcoder farm sent on to storage, a second. */
+  | { readonly of: 'output'; readonly node: string }
   /** Share of a cache's reads it answered itself, 0..1. */
   | { readonly of: 'hits'; readonly node: string }
   /** Share of a replica set's reads answered by a copy that was behind, 0..1. */
@@ -287,6 +289,8 @@ export function probeValue(
       return s.throughput;
     case 'arriving':
       return s.arrivalRate;
+    case 'output':
+      return s.outputRate ?? null;
     case 'hits':
       return s.hitRate;
     case 'deliveries':
@@ -512,6 +516,7 @@ export function figViews(
       case 'highKept':
       case 'highRefused':
       case 'lowRefused':
+      case 'output':
       case 'goodput':
         out.push({
           label: f.label,
