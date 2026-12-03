@@ -72,6 +72,16 @@ export type Probe =
   | { readonly of: 'goodput' }
   /** A sharded store's average shard, 0..1, beside its busiest. */
   | { readonly of: 'shardAverage'; readonly node: string }
+  /** Writes a store has said are saved that are not on disk yet. */
+  | { readonly of: 'unsaved'; readonly node: string }
+  /** Writes lost the last time the whole store went down. */
+  | { readonly of: 'lostInCrash'; readonly node: string }
+  /** Deliveries a second a pub/sub topic makes across all its subscribers. */
+  | { readonly of: 'deliveries'; readonly node: string }
+  /** A sharded store's busiest shard, 0..1. */
+  | { readonly of: 'hottestShard'; readonly node: string }
+  /** A sharded store's quietest shard, 0..1. */
+  | { readonly of: 'coolestShard'; readonly node: string }
   /** 1 while a breaker is open, else 0. */
   | { readonly of: 'breakerOpen'; readonly node: string }
   /** 1 while the part has this fault, else 0. */
@@ -266,6 +276,16 @@ export function probeValue(
     }
     case 'breakerOpen':
       return s.breakerState === 'open' ? 1 : 0;
+    case 'unsaved':
+      return s.unflushedWrites ?? 0;
+    case 'lostInCrash':
+      return s.lostInLastCrash ?? 0;
+    case 'deliveries':
+      return s.publishAmplification ?? null;
+    case 'hottestShard':
+      return s.shardUtilization.length > 0 ? Math.max(...s.shardUtilization) : null;
+    case 'coolestShard':
+      return s.shardUtilization.length > 0 ? Math.min(...s.shardUtilization) : null;
   }
 }
 
@@ -413,6 +433,8 @@ export function figViews(
         break;
       case 'busy':
       case 'shardAverage':
+      case 'hottestShard':
+      case 'coolestShard':
         out.push({ label: f.label, ...split(formatPct(v)), health: healthOfLoad(v) });
         break;
       case 'turnedAway':
