@@ -144,9 +144,3 @@ export interface Question {
   readonly start: () => Topology;
   readonly steps: readonly LearnStep[];
 }
-
-/** A question that is not ready yet, shown as "coming soon". */
-export interface UpcomingQuestion {
-  readonly id: string;
-  readonly name: string;
-}

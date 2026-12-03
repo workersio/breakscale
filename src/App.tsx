@@ -155,10 +155,13 @@ import type { PathStep } from './content/learningPath';
 import type { NodeFault } from './learn/interview/types';
 import { PassStrip } from './learn/PassStrip';
 import { useExampleTask } from './learn/useExampleTask';
+import { setDoubleChargeReader } from './learn/exampleTask';
+import { doubleChargesAt } from './learn/interview/doubleCharges';
 import { TaskCard } from './learn/TaskCard';
 import { Tour } from './learn/Tour';
 import { LearnCard } from './learn/interview/LearnCard';
 import { StartHere } from './learn/interview/StartHere';
+import { LearnPicker } from './learn/interview/LearnPicker';
 import { dismissStart, startDismissed } from './learn/interview/progress';
 import { QUESTIONS, questionById } from './learn/interview/questions';
 import { useLearn } from './learn/interview/useLearn';
@@ -1123,6 +1126,8 @@ export default function App() {
   /** The real incident whose panel is open, by id. Only in the reader's own workspace. */
   const [incidentId, setIncidentId] = useState<string | null>(null);
   const [pathOpen, setPathOpen] = useState(false);
+  /** The list of interview questions. */
+  const [learnPickerOpen, setLearnPickerOpen] = useState(false);
 
   /**
    * The challenge being attempted, by id, or null for the reader's own
@@ -1412,14 +1417,12 @@ export default function App() {
    * so a key can be learned from the menu without opening a second thing to
    * read about the first.
    */
-  /** Opens the first interview question; set once the card's state exists. */
-  const startLearnRef = useRef<() => void>(() => {});
   const menuItems = useMemo(
     () => [
       {
         label: 'Learn system design',
         icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
-        onSelect: () => startLearnRef.current(),
+        onSelect: () => setLearnPickerOpen(true),
       },
       {
         label: 'Learning path',
@@ -1516,6 +1519,18 @@ export default function App() {
     }
     return e;
   });
+
+  /* The payment question counts double charges from the engine's operation
+     log. The log ends with each reset, so it is started again whenever the
+     count is asked for and none is running: it covers requests from then on,
+     and the question's window is a few seconds. It changes nothing in the run. */
+  useEffect(() => {
+    setDoubleChargeReader((s) => {
+      if (engine.readOpLog() === null) engine.startOpLog();
+      return doubleChargesAt(engine, s.system.timeMs);
+    });
+    return () => setDoubleChargeReader(null);
+  }, [engine]);
 
   /**
    * Seeded from the engine's initial state rather than set by an effect, so
@@ -4329,6 +4344,7 @@ export default function App() {
       setIncidentId(null);
       setIncidentScene(null);
       setPathOpen(false);
+      setLearnPickerOpen(false);
       setExamplesOpen(false);
       tour.end();
       setTaskOffRun(exampleRun);
@@ -4337,9 +4353,6 @@ export default function App() {
     },
     [learn, tour, say, exampleRun],
   );
-  useEffect(() => {
-    startLearnRef.current = () => startLearn(QUESTIONS[0]!.id);
-  });
   // ?learn=<question> opens it straight away, once.
   const learnLinked = useRef(false);
   useEffect(() => {
@@ -5582,7 +5595,9 @@ export default function App() {
             {startShown ? (
               <StartHere
                 questionName={QUESTIONS[0]!.name}
+                questionCount={QUESTIONS.length}
                 onStart={() => startLearn(QUESTIONS[0]!.id)}
+                onBrowse={() => setLearnPickerOpen(true)}
                 onSkip={() => {
                   dismissStart();
                   setStartDone(true);
@@ -5595,6 +5610,7 @@ export default function App() {
                 learn={learn}
                 topology={topology}
                 snapshot={snapshot}
+                onOpenPicker={() => setLearnPickerOpen(true)}
               />
             ) : null}
             {tourShown ? (
@@ -6063,10 +6079,12 @@ export default function App() {
         onLoadExample={handlePathExample}
         onStartChallenge={handleStartChallenge}
         onOpenIncident={handleOpenPathIncident}
-        learn={{
-          name: QUESTIONS[0]!.name,
-          onStart: () => startLearn(QUESTIONS[0]!.id),
-        }}
+        learn={{ count: QUESTIONS.length, onOpen: () => setLearnPickerOpen(true) }}
+      />
+      <LearnPicker
+        open={learnPickerOpen}
+        onClose={() => setLearnPickerOpen(false)}
+        onOpenQuestion={startLearn}
       />
     </div>
   );

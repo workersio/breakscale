@@ -257,25 +257,10 @@
   color: var(--text);
 }
 
-.learn-more-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.learn-more-item {
+.learn-more-actions {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-2);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-sm);
-  color: var(--text-dim);
-}
-
-.learn-soon {
-  font-size: var(--fs-sm);
-  color: var(--text-dim);
 }
 
 /* --------------------------------------------------------------------------
@@ -367,5 +352,39 @@
     bottom: calc(var(--sp-4) * -1);
     padding-block: var(--sp-2);
     background: var(--surface);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   The welcome: centred over the empty canvas on a desktop, and the same
+   bottom sheet as the task card on a phone (TaskCard.css).
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 721px) and (min-height: 501px),
+  (min-width: 721px) and (pointer: fine),
+  (min-width: 721px) and (pointer: none) {
+  .task.start-welcome,
+  .app-body.has-inspector .task.start-welcome {
+    top: 50%;
+    right: auto;
+    left: 50%;
+    align-items: center;
+    max-height: calc(100% - var(--bar-clear) - var(--sp-4) * 2);
+    transform: translate(-50%, -50%);
+  }
+
+  .start-here {
+    width: min(480px, calc(100vw - var(--sp-4) * 2));
+    padding: var(--sp-5);
+    gap: var(--sp-4);
+    box-shadow: var(--shadow-lg, var(--shadow-md));
+  }
+
+  .start-here .card-float-title {
+    font-size: var(--fs-lg, var(--fs-num));
+  }
+
+  .start-here .start-here-text {
+    font-size: var(--fs-md, var(--fs-base));
   }
 }

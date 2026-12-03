@@ -105,8 +105,6 @@ export type Probe =
   | { readonly of: 'unsaved'; readonly node: string }
   /** Writes lost the last time the whole store went down. */
   | { readonly of: 'lostInCrash'; readonly node: string }
-  /** Deliveries a second a pub/sub topic makes across all its subscribers. */
-  | { readonly of: 'deliveries'; readonly node: string }
   /** A sharded store's busiest shard, 0..1. */
   | { readonly of: 'hottestShard'; readonly node: string }
   /** A sharded store's quietest shard, 0..1. */
@@ -364,8 +362,6 @@ export function probeValue(
       return s.unflushedWrites ?? 0;
     case 'lostInCrash':
       return s.lostInLastCrash ?? 0;
-    case 'deliveries':
-      return s.publishAmplification ?? null;
     case 'hottestShard':
       return s.shardUtilization.length > 0 ? Math.max(...s.shardUtilization) : null;
     case 'coolestShard':

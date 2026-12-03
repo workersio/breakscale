@@ -5,7 +5,7 @@ import { toneClass } from '../../components/format';
 import { figViews } from '../exampleTask';
 import type { Learn, LearnState } from './useLearn';
 import { pickedRight } from './session';
-import { UPCOMING } from './questions';
+import { questionAfter } from './questions';
 import { ExtLink } from './ExtLink';
 import { QuestionScreen } from './QuestionScreen';
 import '../TaskCard.css';
@@ -29,9 +29,17 @@ export interface LearnCardProps {
   learn: Learn;
   topology: Topology;
   snapshot: SimSnapshot | null;
+  /** Open the list of every question. */
+  onOpenPicker: () => void;
 }
 
-export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) {
+export function LearnCard({
+  state,
+  learn,
+  topology,
+  snapshot,
+  onOpenPicker,
+}: LearnCardProps) {
   const { question, session, step } = state;
   const intro = state.intro ? question.intro : undefined;
   const total = question.steps.length;
@@ -73,6 +81,7 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
   const right = pickedRight(session, step);
   const predict = step.predict;
   const choice = (i: number): string => predict?.choices[i] ?? '';
+  const following = questionAfter(question.id);
   const nextName = lastStep ? null : question.steps[n + 1]?.name;
 
   const press = (fn: () => void) => (e: React.MouseEvent) => {
@@ -272,14 +281,24 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
         {lastStep && phase === 'why' ? (
           <div className="learn-more">
             <p className="learn-more-title">More questions</p>
-            <ul className="learn-more-list">
-              {UPCOMING.map((u) => (
-                <li key={u.id} className="learn-more-item">
-                  <span>{u.name}</span>
-                  <span className="learn-soon">Coming soon</span>
-                </li>
-              ))}
-            </ul>
+            <div className="learn-more-actions">
+              {following ? (
+                <button
+                  type="button"
+                  className="btn btn-sm learn-following"
+                  onClick={press(() => learn.start(following.id))}
+                >
+                  Next question: {following.name}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={press(onOpenPicker)}
+              >
+                All questions
+              </button>
+            </div>
           </div>
         ) : null}
 

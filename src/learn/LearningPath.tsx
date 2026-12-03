@@ -50,7 +50,7 @@ export interface LearningPathProps {
   onStartChallenge: (id: string) => void;
   onOpenIncident: (id: string) => void;
   /** A guided interview question, offered above the path for someone new. */
-  learn?: { name: string; onStart: () => void };
+  learn?: { count: number; onOpen: () => void };
 }
 
 const KIND_TEXT = {
@@ -240,18 +240,19 @@ export function LearningPath({
             <div className="lp-learn">
               <p className="label lp-next-label">New to system design? Start here</p>
               <p className="lp-next-learn">
-                Build one answer to a common interview question, a piece at a time.
+                Build the answer to a common interview question a piece at a time. There
+                are {learn.count} questions, from the basics to harder ideas.
               </p>
               <div className="lp-next-act">
                 <button
                   type="button"
                   className="btn"
                   onClick={() => {
-                    learn.onStart();
+                    learn.onOpen();
                     onClose();
                   }}
                 >
-                  {learn.name}
+                  Learn system design
                 </button>
               </div>
             </div>

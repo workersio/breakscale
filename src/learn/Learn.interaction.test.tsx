@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { LEARN_KEY } from './interview/progress';
+import { QUESTIONS } from './interview/questions';
 import { TOUR_KEY } from './tourSteps';
 
 /**
@@ -359,14 +360,9 @@ describe('the interview question', { timeout: 60_000 }, () => {
       expect(a.getAttribute('target')).toBe('_blank');
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     }
-    const soon = [...card()!.querySelectorAll('.learn-more-item')];
-    expect(soon.map((l) => l.textContent)).toEqual([
-      'Design a rate limiterComing soon',
-      'Design a chat appComing soon',
-    ]);
-    expect(
-      card()?.querySelectorAll('.learn-more-item button, .learn-more-item a'),
-    ).toHaveLength(0);
+    // The next question in course order is offered, with the whole list.
+    expect(maybeButton('Next question: Design a rate limiter')).toBeDefined();
+    expect(maybeButton('All questions')).toBeDefined();
     expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').done).toEqual([
       'url-shortener',
     ]);
@@ -409,13 +405,15 @@ describe('the way in', { timeout: 30_000 }, () => {
       'New to system design? Start here',
     );
     expect(document.querySelector('.tour-card')).toBeNull();
-    expect(maybeButton('Start: Design a URL shortener')).toBeDefined();
+    expect(maybeButton('Start: Scale from zero to millions of users')).toBeDefined();
+    expect(document.querySelector('.start-here')?.textContent).toContain('8 questions');
   });
 
   it('starts the question, and the tour never shows after it', () => {
     mount();
-    press(button('Start: Design a URL shortener'));
+    press(button('Start: Scale from zero to millions of users'));
     expect(card()).not.toBeNull();
+    expect(count()).toContain('Scale from zero to millions of users');
     expect(document.getElementById('start-here-title')).toBeNull();
     expect(document.querySelector('.tour-card')).toBeNull();
     expect(localStorage.getItem(TOUR_KEY)).toBe('1');
@@ -440,6 +438,9 @@ describe('the way in', { timeout: 30_000 }, () => {
     expect(document.getElementById('start-here-title')).toBeNull();
     press(document.querySelector<HTMLElement>('[aria-haspopup="menu"]')!);
     press(button('Learn system design'));
+    // The menu opens the list, and nothing starts until one is picked.
+    expect(card()).toBeNull();
+    press(button('Start question 1, Scale from zero to millions of users'));
     expect(card()).not.toBeNull();
   });
 
@@ -448,7 +449,60 @@ describe('the way in', { timeout: 30_000 }, () => {
     mount();
     press(document.querySelector<HTMLElement>('[aria-haspopup="menu"]')!);
     press(button('Learning path'));
-    press(button('Design a URL shortener'));
+    press(button('Learn system design'));
+    expect(document.getElementById('learn-picker-title')).not.toBeNull();
+    press(button('Start question 2, Design a URL shortener'));
     expect(card()).not.toBeNull();
+    expect(count()).toContain('Design a URL shortener');
+  });
+
+  it("lists every question in order with its steps and the student's progress", () => {
+    localStorage.setItem(TOUR_KEY, '1');
+    localStorage.setItem(
+      LEARN_KEY,
+      JSON.stringify({
+        steps: { 'url-shortener': 2, 'scale-from-zero': 6 },
+        done: ['scale-from-zero'],
+        startDismissed: true,
+      }),
+    );
+    mount();
+    press(document.querySelector<HTMLElement>('[aria-haspopup="menu"]')!);
+    press(button('Learn system design'));
+    const dialog = document
+      .getElementById('learn-picker-title')!
+      .closest('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('basics to harder ideas');
+    expect(dialog.textContent).toContain('1 of 8 done');
+    const rows = [...dialog.querySelectorAll('.lp-step')];
+    expect(rows).toHaveLength(8);
+    expect(rows.map((r) => r.querySelector('.lp-step-title')?.textContent)).toEqual(
+      QUESTIONS.map((q) => q.name),
+    );
+    const badge = (i: number) => rows[i]!.querySelector('.lp-badge')?.textContent;
+    expect(badge(0)).toBe('Done');
+    expect(badge(1)).toBe(`Step 3 of ${QUESTIONS[1]!.steps.length}`);
+    expect(badge(2)).toBe('Not started');
+    for (const [i, q] of QUESTIONS.entries()) {
+      expect(rows[i]!.querySelector('.lp-kind')?.textContent).toBe(
+        `${q.steps.length} steps`,
+      );
+      expect(rows[i]!.textContent).toContain(q.blurb);
+    }
+  });
+
+  it('opens the list from "See all 8 questions" on the welcome card', () => {
+    mount();
+    press(button('See all 8 questions'));
+    expect(document.getElementById('learn-picker-title')).not.toBeNull();
+    press(button('Start question 5, Design a news feed'));
+    expect(count()).toContain('Design a news feed');
+  });
+
+  it('opens any question straight from ?learn=', () => {
+    localStorage.setItem(TOUR_KEY, '1');
+    window.history.replaceState(null, '', '/?learn=payment-system');
+    mount();
+    expect(count()).toContain('Design a payment system');
   });
 });
