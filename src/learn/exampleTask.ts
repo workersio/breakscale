@@ -73,6 +73,26 @@ export type Probe =
     }
   /** Links a key-tracking cache holds right now. */
   | { readonly of: 'cachedKeys'; readonly node: string }
+  /** Messages a retry queue delivered downstream, a second. */
+  | { readonly of: 'delivered'; readonly node: string }
+  /** Failed attempts a retry queue tried again, a second. */
+  | { readonly of: 'redelivering'; readonly node: string }
+  /** Messages that ran out of tries on a retry queue, a second. */
+  | { readonly of: 'deadRate'; readonly node: string }
+  /** Messages on a retry queue's dead letter shelf, since the run began. */
+  | { readonly of: 'deadLetters'; readonly node: string }
+  /** Urgent requests a load shedder let through, a second. */
+  | { readonly of: 'highKept'; readonly node: string }
+  /** Urgent requests a load shedder turned away, a second. */
+  | { readonly of: 'highRefused'; readonly node: string }
+  /** Low priority requests a load shedder turned away, a second. */
+  | { readonly of: 'lowRefused'; readonly node: string }
+  /**
+   * Sends `node` has finished beyond the messages `against`, a retry queue,
+   * has handed on and had answered, counted since the run began. A message
+   * sent twice is one extra.
+   */
+  | { readonly of: 'repeats'; readonly node: string; readonly against: string }
   /** Requests answered well across the whole system, a second. */
   | { readonly of: 'goodput' }
   /** A sharded store's average shard, 0..1, beside its busiest. */
@@ -259,6 +279,26 @@ export function probeValue(
       return s.hitRate;
     case 'cachedKeys':
       return s.cachedKeys ?? null;
+    case 'delivered':
+      return s.deliveredRate ?? null;
+    case 'redelivering':
+      return s.redeliveryRate ?? null;
+    case 'deadRate':
+      return s.deadLetterRate ?? null;
+    case 'deadLetters':
+      return s.deadLetters ?? null;
+    case 'highKept':
+      return s.highAdmittedRate ?? null;
+    case 'highRefused':
+      return s.highSheddedRate ?? null;
+    case 'lowRefused':
+      return s.lowSheddedRate ?? null;
+    case 'repeats': {
+      const q = snapshot.nodes[probe.against];
+      if (!q) return null;
+      const handedOn = q.totalCompleted - q.queued - q.inFlight;
+      return Math.max(0, s.totalCompleted - handedOn);
+    }
     case 'admitted':
       return s.admittedRate ?? null;
     case 'highAdmitted':
@@ -440,6 +480,12 @@ export function figViews(
       case 'refused':
       case 'served':
       case 'arriving':
+      case 'delivered':
+      case 'redelivering':
+      case 'deadRate':
+      case 'highKept':
+      case 'highRefused':
+      case 'lowRefused':
       case 'goodput':
         out.push({
           label: f.label,
