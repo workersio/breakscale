@@ -4,7 +4,9 @@ import type { SimSnapshot, Topology } from '../../sim/types';
 import { toneClass } from '../../components/format';
 import { figViews } from '../exampleTask';
 import type { Learn, LearnState } from './useLearn';
-import { pickedRight } from './session';
+import { breaksThings, cheerFor, pickedRight } from './session';
+import { scoreOf } from './progress';
+import { Disclosure } from './Disclosure';
 import { questionAfter } from './questions';
 import { ExtLink } from './ExtLink';
 import { QuestionScreen } from './QuestionScreen';
@@ -73,11 +75,15 @@ export function LearnCard({
   const phase = session.phase;
   const watching = phase === 'watch';
   const asking = phase === 'ask';
+  const revealed = phase === 'why' || phase === 'ask' || phase === 'asked';
+  /* The wrap-up keeps its numbers on show once the step has said them. */
+  const showFigs = watching || asking || (lastStep && revealed);
   const figs =
-    snapshot && (watching || asking)
+    snapshot && showFigs
       ? figViews((asking ? step.whatIf?.figs : step.figs) ?? [], topology, snapshot)
       : [];
-  const revealed = phase === 'why' || phase === 'ask' || phase === 'asked';
+  const score = scoreOf(state.guesses);
+  const broke = breaksThings(step) && (asking || phase === 'asked');
   const right = pickedRight(session, step);
   const predict = step.predict;
   const choice = (i: number): string => predict?.choices[i] ?? '';
@@ -108,6 +114,14 @@ export function LearnCard({
               step {n + 1} of {total}
             </span>
           </p>
+          {score.made > 0 ? (
+            <p
+              className="learn-score num"
+              aria-label={`Guesses ${score.right} of ${score.made}`}
+            >
+              Guesses {score.right}/{score.made}
+            </p>
+          ) : null}
           <button type="button" className="btn btn-sm btn-ghost" onClick={learn.exit}>
             Leave lesson
           </button>
@@ -156,6 +170,9 @@ export function LearnCard({
                   aria-pressed={session.pick === i}
                   data-picked={session.pick === i || undefined}
                   data-answer={revealed && i === predict.answer ? 'right' : undefined}
+                  data-pop={
+                    (revealed && right === true && session.pick === i) || undefined
+                  }
                   onClick={() => learn.choose(i)}
                 >
                   {c}
@@ -209,6 +226,17 @@ export function LearnCard({
           aria-live="polite"
           aria-atomic="false"
         >
+          {broke ? (
+            <p className="learn-broke">
+              <span className="learn-broke-tag">You broke it</span>
+              {asking && figs[0] ? (
+                <span className="learn-broke-fig num">
+                  {figs[0].value}
+                  {figs[0].unit} {figs[0].label}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
           {watching || asking ? (
             <p className="learn-watching">
               Watching the engine. The result appears here in a few seconds.
@@ -218,9 +246,17 @@ export function LearnCard({
             <>
               {right !== null && predict ? (
                 <p className="learn-verdict" data-right={right}>
-                  {right
-                    ? `You guessed "${choice(session.pick ?? 0)}". That was right.`
-                    : `You guessed "${choice(session.pick ?? 0)}". Not this time: "${choice(predict.answer).replace(/\.$/, '')}".`}
+                  {right ? (
+                    <>
+                      <span className="learn-cheer">{cheerFor(n)}.</span> You guessed
+                      &quot;{choice(session.pick ?? 0)}&quot;.
+                    </>
+                  ) : (
+                    <>
+                      <span className="learn-cheer">Not quite.</span> It was &quot;
+                      {choice(predict.answer).replace(/\.$/, '')}&quot;.
+                    </>
+                  )}
                 </p>
               ) : null}
               <p className="learn-why">{session.why}</p>
@@ -230,17 +266,17 @@ export function LearnCard({
         </div>
         {session.why ? (
           <p className="learn-note">
-            These figures are measured over the step, so the canvas can differ a little
-            from them.
+            Measured over the step, so the canvas can differ a little.
           </p>
         ) : null}
 
         {step.interviewers && revealed && phase !== 'ask' ? (
-          <p className="learn-interviewers">
-            <span className="learn-more-title">Interviewers often ask... </span>
-            {step.interviewers.ask}{' '}
-            <span className="learn-hintline">{step.interviewers.hint}</span>
-          </p>
+          <Disclosure key={step.id} summary="Interview tip" look="chip">
+            <p className="learn-interviewers">
+              {step.interviewers.ask}{' '}
+              <span className="learn-hintline">{step.interviewers.hint}</span>
+            </p>
+          </Disclosure>
         ) : null}
 
         {step.whatIf && phase === 'why' ? (
@@ -251,14 +287,34 @@ export function LearnCard({
           </div>
         ) : null}
 
-        {lastStep &&
-        (phase === 'why' || phase === 'ask' || phase === 'asked') &&
-        step.wrapUp ? (
+        {lastStep && revealed ? (
+          <div className="learn-done">
+            <span className="learn-burst" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+              <span className="learn-burst-check">
+                <Check size={18} strokeWidth={2.5} />
+              </span>
+            </span>
+            <p className="learn-done-text">
+              <span className="learn-done-title">Question done.</span>
+              {score.made > 0 ? (
+                <span className="learn-done-score num">
+                  {' '}
+                  Guesses {score.right}/{score.made}
+                </span>
+              ) : null}
+            </p>
+          </div>
+        ) : null}
+
+        {lastStep && revealed && step.wrapUp ? (
           <>
-            <div className="learn-block">
-              <h3 className="learn-more-title">
-                What the simulator can&apos;t show here
-              </h3>
+            <Disclosure summary="What the simulator can't show">
               <ul className="learn-list">
                 {step.wrapUp.cannotShow.map((c) => (
                   <li key={c.say}>
@@ -266,9 +322,8 @@ export function LearnCard({
                   </li>
                 ))}
               </ul>
-            </div>
-            <div className="learn-block">
-              <h3 className="learn-more-title">Further reading</h3>
+            </Disclosure>
+            <Disclosure summary="Further reading">
               <ul className="learn-list">
                 {step.wrapUp.reading.map((r) => (
                   <li key={r.ref.href}>
@@ -276,31 +331,28 @@ export function LearnCard({
                   </li>
                 ))}
               </ul>
-            </div>
+            </Disclosure>
           </>
         ) : null}
 
         {lastStep && revealed ? (
           <div className="learn-more">
-            <p className="learn-more-title">More questions</p>
-            <div className="learn-more-actions">
-              {following ? (
-                <button
-                  type="button"
-                  className="btn btn-sm learn-following"
-                  onClick={press(() => learn.start(following.id))}
-                >
-                  Next question: {following.name}
-                </button>
-              ) : null}
+            {following ? (
               <button
                 type="button"
-                className="btn btn-sm btn-ghost"
-                onClick={press(onOpenPicker)}
+                className="btn btn-primary learn-following"
+                onClick={press(() => learn.nextQuestion(following.id))}
               >
-                All questions
+                Next: {following.name}
               </button>
-            </div>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={press(onOpenPicker)}
+            >
+              All questions
+            </button>
           </div>
         ) : null}
 

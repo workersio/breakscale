@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Disclosure } from './Disclosure';
 import { ExtLink } from './ExtLink';
 import type { Intro } from './types';
 import type { Learn } from './useLearn';
@@ -24,6 +25,8 @@ export function QuestionScreen({ name, intro, learn }: QuestionScreenProps) {
   const ref = useRef<HTMLElement | null>(null);
   // Focus lands on the card so a screen reader starts at its title.
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  const first = intro.quoted[0];
+  const headline = intro.headline ?? (first ? `${first.by} ${first.say}` : '');
   return (
     <div className="task learn" data-chrome="learn">
       <section
@@ -53,35 +56,40 @@ export function QuestionScreen({ name, intro, learn }: QuestionScreenProps) {
         </div>
 
         <div className="learn-block">
-          <h3 className="learn-more-title">
-            How well, as <ExtLink to={intro.how.by} /> puts it
-          </h3>
-          <ul className="learn-list">
-            {intro.how.lines.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
+          <p className="learn-headline num">{headline}</p>
+          <p className="learn-note">A source&apos;s assumption, not measured here.</p>
         </div>
 
-        <div className="learn-block">
-          <h3 className="learn-more-title">Rough size</h3>
+        <Disclosure summary="Sources and sizes">
+          <div className="learn-block">
+            <h3 className="learn-more-title">
+              How well, as <ExtLink to={intro.how.by} /> puts it
+            </h3>
+            <ul className="learn-list">
+              {intro.how.lines.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="learn-block">
+            <h3 className="learn-more-title">Rough size</h3>
+            <p className="learn-note">
+              These are the sources&apos; assumptions, not measurements. They differ,
+              and that is fine.
+            </p>
+            <ul className="learn-list">
+              {intro.quoted.map((q) => (
+                <li key={q.by}>
+                  {q.by} {q.say} (<ExtLink to={q.ref} />)
+                </li>
+              ))}
+            </ul>
+            <p className="learn-note">{intro.method}</p>
+          </div>
           <p className="learn-note">
-            These are the sources&apos; assumptions, not measurements. They differ, and
-            that is fine.
+            {intro.framing.say} (<ExtLink to={intro.framing.ref} />)
           </p>
-          <ul className="learn-list">
-            {intro.quoted.map((q) => (
-              <li key={q.by}>
-                {q.by} {q.say} (<ExtLink to={q.ref} />)
-              </li>
-            ))}
-          </ul>
-          <p className="learn-note">{intro.method}</p>
-        </div>
-
-        <p className="learn-note">
-          {intro.framing.say} (<ExtLink to={intro.framing.ref} />)
-        </p>
+        </Disclosure>
 
         <div className="card-float-actions learn-start">
           <button

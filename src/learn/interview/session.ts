@@ -12,6 +12,7 @@ import {
   advanceTask,
   probeValue,
   type ExampleTask,
+  type Probe,
   type TaskProgress,
 } from '../exampleTask';
 import type { Change, Fact, Facts, LearnStep, Question, Stage } from './types';
@@ -256,4 +257,48 @@ export function advanceSession(
 export function pickedRight(s: Session, step: LearnStep): boolean | null {
   if (!step.predict || s.pick === null) return null;
   return s.pick === step.predict.answer;
+}
+
+/* ---------------- game feel ---------------- */
+
+/** One-word cheers for a right guess, picked by step so a run is the same every time. */
+export const CHEERS: readonly string[] = [
+  'Nice',
+  'Spot on',
+  'Yes',
+  'Got it',
+  'Right on',
+];
+
+export function cheerFor(step: number): string {
+  return CHEERS[((step % CHEERS.length) + CHEERS.length) % CHEERS.length] ?? 'Nice';
+}
+
+/** The part a set of readings is about: the first one that names a part. */
+function firstNode(
+  facts: Facts,
+  figs: readonly { readonly probe: Probe }[],
+): string | null {
+  for (const f of Object.values(facts)) {
+    if (!('first' in f) && 'node' in f.probe) return f.probe.node;
+  }
+  for (const f of figs) if ('node' in f.probe) return f.probe.node;
+  return null;
+}
+
+/**
+ * The part the canvas should ring: while a step is watched and after its why,
+ * the part its first reading is about; for a what-if, the part it is done to.
+ * Null when the step has no obvious part, or the part is not on the canvas.
+ */
+export function ringOf(s: Session, step: LearnStep, topology: Topology): string | null {
+  let id: string | null = null;
+  if (s.phase === 'watch' || s.phase === 'why') id = firstNode(step.facts, step.figs);
+  else if (s.phase === 'ask' || s.phase === 'asked') id = step.whatIf?.node ?? null;
+  return id !== null && topology.nodes.some((n) => n.id === id) ? id : null;
+}
+
+/** Does this what-if break something on purpose, by putting a fault on a part? */
+export function breaksThings(step: LearnStep): boolean {
+  return step.whatIf?.fault !== undefined;
 }

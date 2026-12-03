@@ -107,6 +107,19 @@ export function LearnPicker({ open, onClose, onOpenQuestion }: LearnPickerProps)
             <p className="lp-progress">
               {done} of {QUESTIONS.length} done
             </p>
+            <div
+              className="lp-bar"
+              role="progressbar"
+              aria-label="Questions done"
+              aria-valuemin={0}
+              aria-valuemax={QUESTIONS.length}
+              aria-valuenow={done}
+            >
+              <span
+                className="lp-bar-fill"
+                style={{ width: `${(done / QUESTIONS.length) * 100}%` }}
+              />
+            </div>
           </div>
           <CloseButton onClick={onClose} />
         </div>

@@ -164,6 +164,7 @@ import { StartHere } from './learn/interview/StartHere';
 import { LearnPicker } from './learn/interview/LearnPicker';
 import { dismissStart, startDismissed } from './learn/interview/progress';
 import { QUESTIONS, questionById } from './learn/interview/questions';
+import { ringOf } from './learn/interview/session';
 import { useLearn } from './learn/interview/useLearn';
 import { useTour } from './learn/useTour';
 import { setPreference, togglePreference, usePreference } from './content/preferences';
@@ -5560,6 +5561,9 @@ export default function App() {
               spotlightId={
                 (tourShown ? tour.spotlight : null) ??
                 spotlightOf(shownFinding) ??
+                (learnShown && learn.active
+                  ? ringOf(learn.active.session, learn.active.step, topology)
+                  : null) ??
                 (taskOpen ? taskRing : null)
               }
               spotlightKey={shownFinding?.atMs ?? null}

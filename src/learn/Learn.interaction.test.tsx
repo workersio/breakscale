@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { LEARN_KEY } from './interview/progress';
 import { QUESTIONS } from './interview/questions';
+import { CHEERS, cheerFor } from './interview/session';
+import { readFileSync } from 'node:fs';
 import { TOUR_KEY } from './tourSteps';
 
 /**
@@ -203,7 +205,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(why()).toMatch(/^The database fills up first\. It is \d/);
     // Every number in it was read from the run, and the guess is judged.
     expect(card()?.querySelector('.learn-verdict')?.textContent).toContain(
-      'Not this time',
+      'Not quite.',
     );
     expect(card()?.querySelector('[data-answer="right"]')?.textContent).toContain(
       'The database',
@@ -300,17 +302,18 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(card()).toBeNull();
   });
 
-  it('shows an "Interviewers often ask" line after the why, and not before', () => {
+  it('keeps the interviewer line behind an "Interview tip" chip, shown after the why', () => {
     mount();
     begin();
-    const asking = () =>
-      card()?.querySelector('.learn-interviewers')?.textContent ?? '';
-    expect(asking()).toBe('');
+    const tip = () => card()?.querySelector<HTMLDetailsElement>('.learn-disclosure');
+    expect(tip()).toBeNull();
     doStep();
-    expect(asking()).toMatch(
-      /^Interviewers often ask\.\.\. What is your read to write ratio/,
-    );
-    expect(asking()).toMatch(/Say which you assume and why/);
+    expect(tip()?.querySelector('summary')?.textContent).toBe('Interview tip');
+    expect(tip()?.open).toBe(false);
+    press(tip()!.querySelector('summary')!);
+    const text = card()?.querySelector('.learn-interviewers')?.textContent ?? '';
+    expect(text).toMatch(/^What is your read to write ratio/);
+    expect(text).toMatch(/Say which you assume and why/);
   });
 
   it('walks every step on the running engine and finishes with the wrap-up', () => {
@@ -338,11 +341,11 @@ describe('the interview question', { timeout: 60_000 }, () => {
     runUntil(() => why() !== '', 40);
     expect(why()).toMatch(/^Final numbers: the cache answers \d/);
     expect(why()).not.toMatch(/n\/a/i);
-    const heads = [...card()!.querySelectorAll('.learn-more-title')].map(
+    const folds = [...card()!.querySelectorAll('.learn-disclosure-summary')].map(
       (h) => h.textContent,
     );
-    expect(heads).toContain("What the simulator can't show here");
-    expect(heads).toContain('Further reading');
+    expect(folds).toContain("What the simulator can't show");
+    expect(folds).toContain('Further reading');
     const cannot = card()!.textContent ?? '';
     for (const word of [
       'base62',
@@ -361,7 +364,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     }
     // The next question in course order is offered, with the whole list.
-    expect(maybeButton('Next question: Design a rate limiter')).toBeDefined();
+    expect(maybeButton('Next: Design a rate limiter')).toBeDefined();
     expect(maybeButton('All questions')).toBeDefined();
     // Reaching the wrap-up does not count: only Finish does.
     expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').done ?? []).toEqual([]);
@@ -506,5 +509,157 @@ describe('the way in', { timeout: 30_000 }, () => {
     window.history.replaceState(null, '', '/?learn=payment-system');
     mount();
     expect(count()).toContain('Design a payment system');
+  });
+});
+
+describe('details behind a tap, and the feel of a guess', { timeout: 60_000 }, () => {
+  const folded = () => [
+    ...(card()?.querySelectorAll<HTMLDetailsElement>('details') ?? []),
+  ];
+  const url = QUESTIONS.find((q) => q.id === 'url-shortener')!;
+
+  it('shows what it must do, one big line, and sizes behind "Sources and sizes"', () => {
+    mount();
+    const [sources] = folded();
+    expect(sources?.querySelector('summary')?.textContent).toBe('Sources and sizes');
+    expect(sources?.open).toBe(false);
+    expect(
+      card()?.querySelector('.learn-headline')?.textContent?.length,
+    ).toBeGreaterThan(0);
+    // The quotes live inside the fold, not beside the headline.
+    expect(sources?.textContent).toContain('ByteByteGo assumes');
+    expect(card()?.querySelector('.learn-headline')?.closest('details')).toBeNull();
+    press(sources!.querySelector('summary')!);
+    expect(sources?.open).toBe(true);
+  });
+
+  it('can be opened from the keyboard, since the summary is a native control', () => {
+    mount();
+    const summary = folded()[0]!.querySelector('summary')!;
+    expect(summary.tagName).toBe('SUMMARY');
+    expect(summary.closest('details')?.tagName).toBe('DETAILS');
+    expect(summary.getAttribute('tabindex')).not.toBe('-1');
+  });
+
+  it('keeps the guess score in the header and saves it with the progress', () => {
+    mount();
+    begin();
+    expect(card()?.querySelector('.learn-score')).toBeNull();
+    doStep(); // the first choice is wrong on step 1
+    expect(card()?.querySelector('.learn-score')?.textContent).toBe('Guesses 0/1');
+    press(button('Next: More servers'));
+    // Step 2: pick the right one.
+    const right = url.steps[1]!.predict!.answer;
+    press(card()!.querySelectorAll<HTMLButtonElement>('.learn-choice')[right]!);
+    press(
+      card()!.querySelector<HTMLButtonElement>('.card-float-actions .btn-primary')!,
+    );
+    runUntil(() => why() !== '', 40);
+    expect(card()?.querySelector('.learn-score')?.textContent).toBe('Guesses 1/2');
+    expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').guesses).toEqual({
+      'url-shortener': { 0: false, 1: true },
+    });
+  });
+
+  it('cheers a right guess with a pop, and says "Not quite" to a wrong one', () => {
+    mount();
+    begin();
+    doStep();
+    const wrong = card()!.querySelector('.learn-verdict')!;
+    expect(wrong.textContent).toMatch(/^Not quite\./);
+    expect(wrong.getAttribute('data-right')).toBe('false');
+    expect(card()!.querySelector('[data-pop]')).toBeNull();
+    expect(card()!.querySelector('[data-answer="right"]')).not.toBeNull();
+    press(button('Next: More servers'));
+    const right = url.steps[1]!.predict!.answer;
+    press(card()!.querySelectorAll<HTMLButtonElement>('.learn-choice')[right]!);
+    press(
+      card()!.querySelector<HTMLButtonElement>('.card-float-actions .btn-primary')!,
+    );
+    runUntil(() => why() !== '', 40);
+    expect(card()!.querySelector('.learn-verdict')!.textContent).toMatch(
+      new RegExp(`^${cheerFor(1)}\\.`),
+    );
+    expect(card()!.querySelector('[data-pop]')?.textContent).toContain(
+      url.steps[1]!.predict!.choices[right]!,
+    );
+  });
+
+  it('picks cheers from a fixed list by step, never at random', () => {
+    expect(CHEERS.length).toBeGreaterThanOrEqual(3);
+    expect(cheerFor(0)).toBe(cheerFor(0));
+    expect(new Set([0, 1, 2].map(cheerFor)).size).toBe(3);
+    expect(cheerFor(CHEERS.length)).toBe(cheerFor(0));
+  });
+
+  it('labels a broken moment "You broke it" with the failing figure', () => {
+    mount();
+    finishSteps(2);
+    doStep();
+    press(button('What if the cache restarts?'));
+    expect(card()?.querySelector('.learn-broke-tag')?.textContent).toBe('You broke it');
+    expect(card()?.querySelector('.learn-broke-fig')?.textContent).toMatch(/\d/);
+    runUntil(() => said() !== '', 40);
+    expect(card()?.querySelector('.learn-broke-tag')?.textContent).toBe('You broke it');
+  });
+
+  it('rings the part a step is about while it is watched and after its why', () => {
+    mount();
+    finishSteps(2);
+    expect(document.querySelector('.cv-spotlight')).toBeNull();
+    press(card()!.querySelectorAll<HTMLButtonElement>('.learn-choice')[0]!);
+    press(
+      card()!.querySelector<HTMLButtonElement>('.card-float-actions .btn-primary')!,
+    );
+    expect(document.querySelector('.cv-spotlight')).not.toBeNull();
+    runUntil(() => why() !== '', 40);
+    expect(document.querySelector('.cv-spotlight')).not.toBeNull();
+  });
+
+  it('celebrates the finish with the score and a big "Next" button', () => {
+    mount();
+    finishSteps(6);
+    expect(card()?.querySelector('.learn-burst')).toBeNull();
+    doStep();
+    runUntil(() => why() !== '', 40);
+    expect(card()?.querySelector('.learn-burst')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(card()?.querySelector('.learn-done')?.textContent).toMatch(
+      /Question done\. Guesses \d\/\d/,
+    );
+    const next = button('Next: Design a rate limiter');
+    expect(next.className).toContain('btn-primary');
+    expect(next.className).not.toContain('btn-sm');
+    // The numbers come first, the two folds after.
+    const order = [...card()!.querySelectorAll('.learn-why, .learn-done, details')].map(
+      (e) => e.className || e.tagName,
+    );
+    expect(order[0]).toContain('learn-why');
+    expect(folded().map((d) => d.querySelector('summary')?.textContent)).toEqual([
+      "What the simulator can't show",
+      'Further reading',
+    ]);
+    expect(folded().every((d) => !d.open)).toBe(true);
+    // Going on counts this one as done and opens the next.
+    press(next);
+    expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').done).toEqual([
+      'url-shortener',
+    ]);
+    expect(count()).toContain('Design a rate limiter');
+  });
+
+  it('turns every animation off under prefers-reduced-motion', () => {
+    const css = readFileSync('src/learn/interview/LearnCard.css', 'utf8');
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toMatch(/\.learn-choice\[data-pop\][\s\S]*animation: none/);
+    expect(block).toMatch(/\.learn-burst[\s\S]*animation: none/);
+    expect(block).toMatch(/\.learn-burst i \{\s*display: none/);
+    expect(block).toMatch(/\.learn-watching::before[\s\S]*animation: none/);
+    // Every keyframe animation in the file is covered by that block.
+    for (const m of css.matchAll(/animation: ([\w-]+)/g)) {
+      if (m[1] === 'none') continue;
+      expect(['learn-pulse', 'learn-pop', 'learn-check', 'learn-dot']).toContain(m[1]);
+    }
   });
 });

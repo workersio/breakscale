@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FailureOpts, NodeConfig, SimSnapshot, Topology } from '../../sim/types';
 import { trackLearn } from './analytics';
 import {
+  clearGuesses,
+  guessesOf,
   hasStarted,
   isFinished,
   reachedStep,
   rememberFinished,
+  rememberGuesses,
   rememberStep,
 } from './progress';
 import { questionById } from './questions';
@@ -17,6 +20,7 @@ import {
   choose,
   designAt,
   enter,
+  pickedRight,
   type Session,
 } from './session';
 import type { LearnStep, NodeFault, Question } from './types';
@@ -37,6 +41,8 @@ export interface LearnState {
   readonly intro: boolean;
   readonly session: Session;
   readonly step: LearnStep;
+  /** Guesses made so far in this question: step index to whether it was right. */
+  readonly guesses: Readonly<Record<number, boolean>>;
 }
 
 export interface Learn {
@@ -44,6 +50,8 @@ export interface Learn {
   readonly active: LearnState | null;
   /** Open a question, where the student left it. */
   readonly start: (id: string) => void;
+  /** Count the question as done, then open another. */
+  readonly nextQuestion: (id: string) => void;
   /** Put the card away. The design stays on the canvas, and so does the progress. */
   readonly exit: () => void;
   readonly choose: (i: number) => void;
@@ -61,6 +69,7 @@ interface Run {
   readonly id: string;
   readonly session: Session;
   readonly intro: boolean;
+  readonly guesses: Readonly<Record<number, boolean>>;
 }
 
 /**
@@ -90,7 +99,16 @@ export function useLearn(
   if (run && away) setRun(null);
   else if (run && step && snapshot) {
     const next = advanceSession(run.session, step, topology, snapshot);
-    if (next !== run.session) setRun({ ...run, session: next });
+    if (next !== run.session) {
+      // A guess counts the moment the engine has answered it.
+      const judged = run.session.phase !== 'why' && next.phase === 'why';
+      const right = pickedRight(next, step);
+      const guesses =
+        judged && right !== null
+          ? { ...run.guesses, [run.session.step]: right }
+          : run.guesses;
+      setRun({ ...run, session: next, guesses });
+    }
   }
 
   // Storage and analytics are the external systems.
@@ -99,11 +117,21 @@ export function useLearn(
   useEffect(() => {
     if (qid !== undefined && at !== undefined) rememberStep(qid, at);
   }, [qid, at]);
+  const guessed = run?.guesses;
+  useEffect(() => {
+    if (qid !== undefined && guessed !== undefined) rememberGuesses(qid, guessed);
+  }, [qid, guessed]);
   const sentFinish = useRef<string | null>(null);
 
-  const open = useCallback((q: Question, i: number, intro = false) => {
+  const open = useCallback((q: Question, i: number, intro = false, fresh = false) => {
     hostRef.current.install(designAt(q, i));
-    setRun({ id: q.id, session: enter(q, i), intro });
+    setRun((r) => ({
+      id: q.id,
+      session: enter(q, i),
+      intro,
+      // Moving between steps of one question keeps its guesses.
+      guesses: r && r.id === q.id && !fresh ? r.guesses : guessesOf(q.id),
+    }));
   }, []);
 
   const start = useCallback(
@@ -114,9 +142,12 @@ export function useLearn(
       // A finished question starts over; one half done picks up where it was.
       const from = isFinished(id) ? 0 : Math.min(saved, q.steps.length - 1);
       if (!hasStarted(id)) trackLearn('learn_start', id);
+      // Starting a finished question over starts its score over.
+      const over = isFinished(id);
+      if (over) clearGuesses(id);
       sentFinish.current = null;
       // A question with a screen of its own opens on it when it starts from the top.
-      open(q, from, from === 0 && q.intro !== undefined);
+      open(q, from, from === 0 && q.intro !== undefined, over);
     },
     [open],
   );
@@ -154,18 +185,29 @@ export function useLearn(
     },
     [question, open],
   );
+  /** A question counts as done when the student presses Finish, not on reaching the last step. */
+  const markFinished = useCallback((id: string) => {
+    if (sentFinish.current === id) return;
+    sentFinish.current = id;
+    rememberFinished(id);
+    trackLearn('learn_finish', id);
+  }, []);
   const next = useCallback(() => {
     if (!run || !question) return;
     if (run.session.step >= question.steps.length - 1) {
-      // A question counts as done when the student presses Finish, not on reaching the last step.
-      if (sentFinish.current !== question.id) {
-        sentFinish.current = question.id;
-        rememberFinished(question.id);
-        trackLearn('learn_finish', question.id);
-      }
+      markFinished(question.id);
       setRun(null);
     } else go(run.session.step + 1);
-  }, [run, question, go]);
+  }, [run, question, go, markFinished]);
+  const nextQuestion = useCallback(
+    (id: string) => {
+      if (question && run && run.session.step >= question.steps.length - 1) {
+        markFinished(question.id);
+      }
+      start(id);
+    },
+    [run, question, markFinished, start],
+  );
   const back = useCallback(() => {
     if (run && run.session.step > 0) go(run.session.step - 1);
   }, [run, go]);
@@ -176,9 +218,16 @@ export function useLearn(
   return {
     active:
       run && question && step
-        ? { question, intro: run.intro, session: run.session, step }
+        ? {
+            question,
+            intro: run.intro,
+            session: run.session,
+            step,
+            guesses: run.guesses,
+          }
         : null,
     start,
+    nextQuestion,
     exit,
     choose: pick,
     act,

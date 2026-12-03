@@ -277,3 +277,19 @@
     justify-self: start;
   }
 }
+
+/* The questions finished, as a bar under the count. */
+.lp-bar {
+  height: 4px;
+  margin-top: var(--sp-2);
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.lp-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--ok-mark);
+}

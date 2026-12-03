@@ -109,6 +109,12 @@ export interface Quoted {
 /** The screen before the first step: what the system must do, and rough sizes. */
 export interface Intro {
   readonly title: string;
+  /**
+   * The one big line under "what it must do": the scale in a few words, such as
+   * "About 100 million new links a month". A quoted size, never measured here.
+   * The first quoted size stands in when it is missing.
+   */
+  readonly headline?: string;
   readonly does: readonly string[];
   /** How well it must do it, as one named source states it. */
   readonly how: { readonly by: Ref; readonly lines: readonly string[] };
