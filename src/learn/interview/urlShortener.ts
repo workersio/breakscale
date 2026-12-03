@@ -25,7 +25,7 @@ export const URL_SHORTENER: Question = {
       id: 'one-server',
       name: 'One server',
       banner:
-        'Each click on a short link asks our API server where it points. The server looks the answer up in a database. A hundred clicks a second is easy. What if a lot more people show up?',
+        'A URL shortener turns a long web address into a short link. Each click asks our API server (the program that answers it) where the link points, and the server looks it up in a database.',
       predict: {
         ask: 'We are about to send 1,000 clicks a second. Which part gives out first?',
         choices: ['The API server', 'The database', 'Neither, it copes fine'],
@@ -55,19 +55,19 @@ export const URL_SHORTENER: Question = {
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
-      why: 'The {first} fills up first. It is {dbBusy} busy and can only finish {dbDone} requests a second, so {failing} of clicks fail.',
+      why: 'The {first} fills up first. It is {dbBusy} busy and can only finish {dbDone} clicks a second, so {failing} of clicks fail.',
     },
     {
       id: 'more-servers',
       name: 'More servers',
       banner:
-        'Our API servers do not remember anything between clicks, so any server can answer any click. That means we can add more of them. A load balancer shares the clicks out between them.',
+        'API servers do not remember anything between clicks, so we can add more of them. A load balancer shares the clicks out between them.',
       predict: {
-        ask: 'We add two more API servers. How many clicks get answered each second?',
+        ask: 'We add two more API servers. Does that fix the problem?',
         choices: [
-          'About three times as many',
-          'About the same as before',
-          'Fewer than before',
+          'Yes, it is fixed',
+          'No, the database is still stuck',
+          'It gets worse',
         ],
         answer: 1,
       },
@@ -86,22 +86,21 @@ export const URL_SHORTENER: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'busy', node: 'api' }, label: 'API server busy' },
         { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
-        { probe: { of: 'goodput' }, label: 'answered a second' },
+        { probe: { of: 'arriving', node: 'db' }, label: 'reaching the database' },
+        { probe: { of: 'failing' }, label: 'clicks failing' },
       ],
       facts: {
-        apiBusy: { probe: { of: 'busy', node: 'api' }, as: 'pct' },
         dbArr: { probe: { of: 'arriving', node: 'db' }, as: 'rate' },
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
       },
-      why: 'The API servers are only {apiBusy} busy now, but {dbArr} requests a second reach the database and it still finishes only {dbDone}. More servers send it more work, not more capacity.',
+      why: 'The servers keep up now, but {dbArr} clicks a second reach the database and it still finishes only {dbDone}. More servers send it more work, not more capacity.',
     },
     {
       id: 'cache',
       name: 'A cache',
       banner:
-        'A few short links are far more popular than the rest. A cache keeps those answers in fast memory, so most clicks never reach the database. We make a few links much hotter than the others, like real traffic.',
+        'A few short links are far more popular than the rest, as in real traffic. A cache keeps their answers in fast memory, so most clicks never reach the database.',
       predict: {
         ask: 'With a cache in front of the database, how many clicks can it answer on its own?',
         choices: ['Almost none', 'About half', 'Most of them'],
@@ -130,7 +129,7 @@ export const URL_SHORTENER: Question = {
         dbArr: { probe: { of: 'arriving', node: 'db' }, as: 'rate' },
         cacheArr: { probe: { of: 'arriving', node: 'cache' }, as: 'rate' },
       },
-      why: 'The cache answers {hit} of reads, so the database only sees {dbArr} a second instead of {cacheArr}.',
+      why: 'The cache answers {hit} of clicks, so the database only sees {dbArr} a second instead of {cacheArr}.',
       whatIf: {
         label: 'What if the cache restarts?',
         node: 'cache',
@@ -154,24 +153,19 @@ export const URL_SHORTENER: Question = {
         facts: {
           failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
           keys: { probe: { of: 'cachedKeys', node: 'cache' }, as: 'count' },
-          dbPeak: { probe: { of: 'arriving', node: 'db' }, as: 'rate', peak: true },
         },
-        say: 'While it was down, up to {failPeak} of clicks failed, because every click goes through the cache. It came back empty and has refilled to {keys} links. The database never saw more than {dbPeak} a second. One cache is a weak spot, so real systems run several.',
+        say: 'In this design every click goes through the cache, so while it was down up to {failPeak} of clicks failed. It came back empty and has refilled to {keys} links. Real systems let clicks fall back to the database, which then takes the rush.',
       },
     },
     {
       id: 'click-counts',
       name: 'Counting clicks',
       banner:
-        'We also count every click, so we can show how popular a link is. Those counts arrive in sudden bursts, and right now they go straight into the database. A queue can hold a burst, and a worker can pass the counts on at a pace the database can take.',
+        'We also count every click. Counts come in bursts, and now they go straight into the database. A queue is a waiting line that holds a burst, and a worker (a program that does the queued jobs) passes the counts on.',
       setup: withClicks,
       predict: {
-        ask: 'A burst of clicks arrives while a queue sits in the way. What happens?',
-        choices: [
-          'The database stays calm and the burst waits in the queue',
-          'The database takes the whole burst anyway',
-          'The queue drops most of the clicks',
-        ],
+        ask: 'We add a queue and a worker. What will the database see when a burst arrives?',
+        choices: ['A steady trickle', 'The whole burst at once', 'Nothing at all'],
         answer: 0,
       },
       act: {
@@ -203,7 +197,7 @@ export const URL_SHORTENER: Question = {
       },
       why: 'The burst waited in the queue, {waiting} counts at once, and the worker passed them on at {workerRate} a second. The database stayed {dbBusy} busy and {failing} of clicks failed.',
       whatIf: {
-        label: 'What if the worker stops?',
+        label: 'What if the worker freezes for a bit?',
         node: 'worker',
         fault: 'pause',
         opts: { pauseMs: 10_000 },
@@ -220,22 +214,24 @@ export const URL_SHORTENER: Question = {
             probe: { of: 'waiting', node: 'queue' },
             label: 'counts waiting in the queue',
           },
-          { probe: { of: 'turnedAway', node: 'queue' }, label: 'counts dropped' },
+          {
+            probe: { of: 'turnedAway', node: 'queue' },
+            label: 'counts dropped a second',
+          },
           { probe: { of: 'failing' }, label: 'clicks failing' },
         ],
         facts: {
           waiting: { probe: { of: 'waiting', node: 'queue' }, as: 'count' },
-          dropped: { probe: { of: 'turnedAway', node: 'queue' }, as: 'rate' },
           failing: { probe: { of: 'failing' }, as: 'pct' },
         },
-        say: 'With the worker stopped, {waiting} counts are waiting in the queue and it is dropping {dropped} a second. Clicks still work, with {failing} failing. A queue is a buffer: nothing is lost while it has room.',
+        say: 'While the worker was frozen, the queue held at least {waiting} counts. Clicks kept working, with {failing} failing. The counts drain once the worker is back.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Here is the whole design. Clicks go through a load balancer to several API servers, then a cache, and only the misses reach the database. Click counts wait in a queue. Give it a few seconds to settle, then read the numbers.',
+        'Clicks go through a load balancer and a cache, and only the clicks the cache lacks reach the database. The worker is the slowest part, and the queue evens that out. Give it a few seconds to settle.',
       watch: [
         {
           when: [
@@ -246,19 +242,18 @@ export const URL_SHORTENER: Question = {
         },
       ],
       figs: [
-        { probe: { of: 'goodput' }, label: 'answered a second' },
+        { probe: { of: 'failing' }, label: 'clicks failing' },
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
         { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         { probe: { of: 'p99' }, label: 'slowest 1 in 100' },
       ],
       facts: {
-        goodput: { probe: { of: 'goodput' }, as: 'rate' },
         hit: { probe: { of: 'hits', node: 'cache' }, as: 'pct' },
         dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
         p99: { probe: { of: 'p99' }, as: 'ms' },
       },
-      why: 'You built a URL shortener that answers {goodput} clicks a second. The cache answers {hit} of reads, the database is only {dbBusy} busy, {failing} of clicks fail, and the slowest requests take {p99}.',
+      why: 'Final numbers: the cache answers {hit} of clicks, {failing} of clicks fail, and 99 in 100 clicks finish within {p99}. The database is {dbBusy} busy.',
     },
   ],
 };

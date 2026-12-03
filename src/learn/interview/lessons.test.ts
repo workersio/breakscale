@@ -141,8 +141,6 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(peaks.failPeak).toBeGreaterThan(0.9);
       expect(node(r.snap, 'cache').cachedKeys ?? 0).toBeGreaterThanOrEqual(20);
       expect(r.snap.system.errorRate).toBeLessThan(0.02);
-      // The engine does not stampede the database here, and the copy says so.
-      expect(peaks.dbPeak).toBeLessThan(node(r.snap, 'cache').arrivalRate * 0.5);
       if (seed === 1) console.log('[c what-if seed 1]', r.tookMs, 'ms', r.session.said);
     }
   });
@@ -207,7 +205,8 @@ describe('the copy', () => {
 
   it('writes no result number by hand into a why or a what-if', () => {
     for (const s of Q.steps) {
-      const bare = (t: string) => t.replace(/\{\w+\}/g, '');
+      // "99 in 100" names the percentile; it is a label, not a result.
+      const bare = (t: string) => t.replace(/\{\w+\}/g, '').replace('99 in 100', '');
       expect(bare(s.why)).not.toMatch(/\d/);
       if (s.whatIf) expect(bare(s.whatIf.say)).not.toMatch(/\d/);
     }

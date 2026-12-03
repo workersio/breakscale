@@ -131,7 +131,8 @@ function write(v: number | null, as: 'pct' | 'rate' | 'ms' | 'count'): string {
     case 'pct':
       return formatPct(v);
     case 'rate':
-      return formatRateBare(v);
+      // Whole numbers up to ten thousand: "1k" is vague for a beginner.
+      return v >= 1000 && v < 10_000 ? formatCount(Math.round(v)) : formatRateBare(v);
     case 'ms':
       return formatMs(v);
     case 'count':

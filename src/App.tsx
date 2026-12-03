@@ -2036,14 +2036,25 @@ export default function App() {
     [engine],
   );
 
+  /* A guided question's card is about the design it built. Undo and redo put
+     another design on the canvas, so the card is put away rather than left
+     talking about a design that is gone. */
+  const exitLearnRef = useRef<() => void>(() => {});
+
   const handleUndo = useCallback(() => {
     const entry = history.undo(snapRef.current, applyFault);
-    if (entry) applyEntry(entry, 'Undid');
+    if (entry) {
+      exitLearnRef.current();
+      applyEntry(entry, 'Undid');
+    }
   }, [history, applyEntry, applyFault]);
 
   const handleRedo = useCallback(() => {
     const entry = history.redo(snapRef.current, applyFault);
-    if (entry) applyEntry(entry, 'Redid');
+    if (entry) {
+      exitLearnRef.current();
+      applyEntry(entry, 'Redid');
+    }
   }, [history, applyEntry, applyFault]);
 
   /* ---------------- structural edits ---------------- */
@@ -3425,6 +3436,13 @@ export default function App() {
     snapshot,
     !!challenge || presetId !== null,
   );
+  useEffect(() => {
+    exitLearnRef.current = learn.exit;
+  });
+  /* The example run whose task card a guided question put away: after the
+     question the card would say "you changed the diagram", about a design
+     the lesson built. A different example brings its own card back. */
+  const [taskOffRun, setTaskOffRun] = useState<number | null>(null);
   const [startDone, setStartDone] = useState(startDismissed);
 
   /* ---------------- design files ----------------
@@ -3782,6 +3800,7 @@ export default function App() {
      for the panels that take the same column. */
   const taskShown =
     taskView.kind !== 'none' &&
+    taskOffRun !== exampleRun &&
     !challenge &&
     !tour.open &&
     !breakShown &&
@@ -4312,10 +4331,11 @@ export default function App() {
       setPathOpen(false);
       setExamplesOpen(false);
       tour.end();
+      setTaskOffRun(exampleRun);
       learn.start(id);
       say(`Opened ${q.name}. Undo brings your design back.`);
     },
-    [learn, tour, say],
+    [learn, tour, say, exampleRun],
   );
   useEffect(() => {
     startLearnRef.current = () => startLearn(QUESTIONS[0]!.id);

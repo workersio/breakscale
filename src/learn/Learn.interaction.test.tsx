@@ -183,13 +183,13 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(nodeIds()).not.toContain('lb');
     doStep();
     expect(nodeIds()).toContain('lb');
-    expect(why()).toMatch(/requests a second reach the database/);
+    expect(why()).toMatch(/clicks a second reach the database/);
     press(button('Next: A cache'));
     expect(nodeIds()).toContain('lb');
     expect(nodeIds()).not.toContain('cache');
     doStep();
     expect(why()).toMatch(
-      /^The cache answers \d+(\.\d)?% of reads, so the database only sees/,
+      /^The cache answers \d+(\.\d)?% of clicks, so the database only sees/,
     );
     expect(nodeIds()).toContain('cache');
     press(button('Back'));
@@ -213,7 +213,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(button('Undo').disabled).toBe(false);
     expect(said()).toBe('');
     runUntil(() => said() !== '', 40);
-    expect(said()).toMatch(/^While it was down, up to \d+(\.\d)?% of clicks failed/);
+    expect(said()).toMatch(/while it was down up to \d+(\.\d)?% of clicks failed/);
     expect(said()).not.toMatch(/n\/a/i);
     expect(maybeButton('What if the cache restarts?')).toBeUndefined();
   });
@@ -234,6 +234,28 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(card()?.querySelector('.learn-choice')).not.toBeNull();
   });
 
+  it('resumes on the last step when the student left before finishing', () => {
+    localStorage.setItem(
+      LEARN_KEY,
+      JSON.stringify({
+        steps: { 'url-shortener': 4 },
+        done: [],
+        startDismissed: false,
+      }),
+    );
+    mount();
+    expect(count()).toContain('step 5 of 5');
+  });
+
+  it('puts the card away on Undo, since the design it described is gone', () => {
+    mount();
+    doStep();
+    press(button('Next: More servers'));
+    expect(card()).not.toBeNull();
+    press(button('Undo'));
+    expect(card()).toBeNull();
+  });
+
   it('finishes with the measured summary, and the next questions are not clickable', () => {
     mount();
     for (let i = 0; i < 4; i += 1) {
@@ -242,7 +264,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
     }
     expect(count()).toContain('step 5 of 5');
     runUntil(() => why() !== '', 40);
-    expect(why()).toMatch(/^You built a URL shortener that answers \d/);
+    expect(why()).toMatch(/^Final numbers: the cache answers \d/);
     expect(why()).not.toMatch(/n\/a/i);
     const soon = [...card()!.querySelectorAll('.learn-more-item')];
     expect(soon.map((l) => l.textContent)).toEqual([
@@ -261,7 +283,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
 
   it('puts the card away on Leave and keeps the design', () => {
     mount();
-    press(button('Leave'));
+    press(button('Leave lesson'));
     expect(card()).toBeNull();
     expect(nodeIds()).toContain('db');
   });

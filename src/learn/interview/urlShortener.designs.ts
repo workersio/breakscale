@@ -69,7 +69,7 @@ export const HOT_LINKS = 1.3;
 export function startDesign(): Topology {
   return layoutTopology({
     nodes: [
-      node('client', 'client', 'People clicking links', { rps: 100, timeoutMs: 2000 }),
+      node('client', 'client', 'Visitors', { rps: 100, timeoutMs: 2000 }),
       node('api', 'service', 'API server', API),
       node('db', 'db', 'Database', DB),
     ],

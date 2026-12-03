@@ -209,3 +209,28 @@
     transition: none;
   }
 }
+
+/* A phone's card scrolls, so what moves the student on stays in reach: the
+   head and strip stay at the top, the buttons at the bottom. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .learn-card .card-float-head,
+  .learn-card .learn-strip {
+    position: sticky;
+    top: calc(var(--sp-3) * -1);
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  .learn-card .learn-strip {
+    top: 24px;
+    padding-bottom: var(--sp-1);
+  }
+
+  .learn-card .learn-nav {
+    position: sticky;
+    bottom: calc(var(--sp-4) * -1);
+    z-index: 1;
+    padding-block: var(--sp-2);
+    background: var(--surface);
+  }
+}

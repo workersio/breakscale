@@ -44,7 +44,7 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
     if (!refocus.current) return;
     refocus.current = false;
     cardRef.current?.focus({ preventScroll: true });
-  }, [n]);
+  }, [n, session.phase]);
   useEffect(() => {
     cardRef.current?.focus({ preventScroll: true });
     // Once, when the card first opens.
@@ -94,7 +94,7 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
             </span>
           </p>
           <button type="button" className="btn btn-sm btn-ghost" onClick={learn.exit}>
-            Leave
+            Leave lesson
           </button>
         </header>
 
@@ -131,7 +131,7 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
             disabled={phase !== 'predict' && phase !== 'do'}
           >
             <legend className="learn-ask">{predict.ask}</legend>
-            <div className="learn-choices" role="group" aria-label="Your guess">
+            <div className="learn-choices">
               {predict.choices.map((c, i) => (
                 <button
                   key={c}
@@ -158,12 +158,17 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
               type="button"
               className="btn btn-sm btn-primary"
               disabled={predict !== undefined && session.pick === null}
+              aria-describedby={
+                predict && session.pick === null ? 'learn-guess-hint' : undefined
+              }
               onClick={press(learn.act)}
             >
               {step.act.label}
             </button>
             {predict && session.pick === null ? (
-              <span className="learn-hint">Pick a guess first.</span>
+              <span id="learn-guess-hint" className="learn-hint">
+                Pick a guess first.
+              </span>
             ) : null}
           </div>
         ) : null}
@@ -238,21 +243,29 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
           >
             Back
           </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            onClick={press(learn.again)}
-          >
-            Start this step again
-          </button>
+          {phase !== 'predict' && phase !== 'do' ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={press(learn.again)}
+            >
+              Start this step again
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn-sm btn-primary learn-next"
             disabled={!revealed}
+            aria-describedby={revealed ? undefined : 'learn-next-hint'}
             onClick={press(learn.next)}
           >
             {nextName ? `Next: ${nextName}` : 'Finish'}
           </button>
+          {!revealed ? (
+            <span id="learn-next-hint" className="sr-only">
+              Watch the step finish first.
+            </span>
+          ) : null}
         </div>
       </section>
     </div>

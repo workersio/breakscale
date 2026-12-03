@@ -116,7 +116,7 @@ export function useLearn(
       if (!q) return;
       const saved = reachedStep(id);
       // A finished question starts over; one half done picks up where it was.
-      const from = isFinished(id) || saved >= q.steps.length - 1 ? 0 : saved;
+      const from = isFinished(id) ? 0 : Math.min(saved, q.steps.length - 1);
       if (!hasStarted(id)) trackLearn('learn_start', id);
       sentFinish.current = null;
       open(q, from);
