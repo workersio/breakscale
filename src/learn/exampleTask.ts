@@ -71,6 +71,8 @@ export type Probe =
       readonly of: 'highAdmitted' | 'highShed' | 'lowAdmitted' | 'lowShed';
       readonly node: string;
     }
+  /** Deliveries a second a pub/sub topic makes, summed over its subscribers. */
+  | { readonly of: 'deliveries'; readonly node: string }
   /** Links a key-tracking cache holds right now. */
   | { readonly of: 'cachedKeys'; readonly node: string }
   /** Messages a retry queue delivered downstream, a second. */
@@ -277,6 +279,8 @@ export function probeValue(
       return s.arrivalRate;
     case 'hits':
       return s.hitRate;
+    case 'deliveries':
+      return s.publishAmplification ?? null;
     case 'cachedKeys':
       return s.cachedKeys ?? null;
     case 'delivered':
