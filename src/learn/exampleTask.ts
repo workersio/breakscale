@@ -66,6 +66,8 @@ export type Probe =
   | { readonly of: 'stale'; readonly node: string }
   /** A rate limiter's admissions a second: requests that spent a token. */
   | { readonly of: 'admitted'; readonly node: string }
+  /** Deliveries a second a pub/sub topic makes, summed over its subscribers. */
+  | { readonly of: 'deliveries'; readonly node: string }
   /** Links a key-tracking cache holds right now. */
   | { readonly of: 'cachedKeys'; readonly node: string }
   /** Requests answered well across the whole system, a second. */
@@ -252,6 +254,8 @@ export function probeValue(
       return s.arrivalRate;
     case 'hits':
       return s.hitRate;
+    case 'deliveries':
+      return s.publishAmplification ?? null;
     case 'cachedKeys':
       return s.cachedKeys ?? null;
     case 'admitted':
