@@ -3,6 +3,7 @@ import { Disclosure } from './Disclosure';
 import { ExtLink } from './ExtLink';
 import type { Intro } from './types';
 import type { Learn } from './useLearn';
+import { useSheetHeight } from './useSheetHeight';
 import '../TaskCard.css';
 import './LearnCard.css';
 
@@ -19,10 +20,17 @@ export interface QuestionScreenProps {
   name: string;
   intro: Intro;
   learn: Learn;
+  onSheetResize?: (height: number | null) => void;
 }
 
-export function QuestionScreen({ name, intro, learn }: QuestionScreenProps) {
+export function QuestionScreen({
+  name,
+  intro,
+  learn,
+  onSheetResize,
+}: QuestionScreenProps) {
   const ref = useRef<HTMLElement | null>(null);
+  useSheetHeight(ref, onSheetResize);
   // Focus lands on the card so a screen reader starts at its title.
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
   const first = intro.quoted[0];

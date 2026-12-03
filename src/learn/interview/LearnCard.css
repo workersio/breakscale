@@ -279,9 +279,11 @@
   text-wrap: pretty;
 }
 
+/* The diagram is framed above the card. --learn-sheet-h is the card's measured
+   height (App.tsx); 46vh is the most it can be until that lands. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .app-body.has-task.has-learn .stage-safe {
-    bottom: calc(var(--learn-phone-h) + var(--sp-2));
+    bottom: calc(var(--learn-sheet-h, var(--learn-phone-h)) + var(--sp-2) * 2);
   }
 
   /* The strip says where the student is; the card keeps one step's worth. */

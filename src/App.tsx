@@ -1903,6 +1903,31 @@ export default function App() {
   }, []);
 
   /**
+   * The lesson card's size, kept on the stage like the challenge sheet's.
+   *
+   * A phone's card is a sheet over the foot of the canvas, and the diagram
+   * is framed in what is left above it (see LearnCard.css). The measured
+   * height goes straight onto the stage as --learn-sheet-h, so the fit that
+   * follows already measures the new room. A card that grows or shrinks by
+   * a step's worth frames the diagram again; a few pixels of reflow do not.
+   */
+  const learnSheetRef = useRef<number | null>(null);
+  const handleLearnSheetResize = useCallback((height: number | null) => {
+    const stage = stageSafeRef.current?.parentElement;
+    if (height === null) {
+      stage?.style.removeProperty('--learn-sheet-h');
+      learnSheetRef.current = null;
+      return;
+    }
+    stage?.style.setProperty('--learn-sheet-h', `${height}px`);
+    const was = learnSheetRef.current;
+    learnSheetRef.current = height;
+    if (phoneRef.current && (was === null || Math.abs(was - height) >= 8)) {
+      setFitNonce((n) => n + 1);
+    }
+  }, []);
+
+  /**
    * Move between the reader's workspace and a brief's, or between briefs.
    *
    * The workspace being left is saved now rather than by the debounced
@@ -3858,6 +3883,16 @@ export default function App() {
     // A brief or a story has the reader's attention now, not a task.
     if (!guide.startsWith('task:') && taskFocus) setTaskFocus(false);
   }
+  /* A step that adds parts to the lesson's design frames it again on a
+     phone, where the room above the card is small. */
+  const learnParts = learnShown ? topology.nodes.length : null;
+  const [lastLearnParts, setLastLearnParts] = useState<number | null>(null);
+  if (lastLearnParts !== learnParts) {
+    setLastLearnParts(learnParts);
+    if (phone && learnParts !== null && lastLearnParts !== null) {
+      setFitNonce((n) => n + 1);
+    }
+  }
   /** The part the current step is about, ringed while the card is open. */
   const taskRing =
     taskView.kind === 'live' && !taskView.done
@@ -5596,7 +5631,9 @@ export default function App() {
               />
             ) : null}
             {/* Hidden in a challenge, where finding it is the exercise. */}
-            {!challenge && topology.nodes.length > 0 ? (
+            {/* Hidden under a lesson card on a phone too: the lesson says
+                what is wrong, and the button took room from the diagram. */}
+            {!challenge && !(phone && learnShown) && topology.nodes.length > 0 ? (
               <FindProblem
                 topology={topology}
                 snapshot={snapshot}
@@ -5628,6 +5665,7 @@ export default function App() {
                 topology={topology}
                 snapshot={snapshot}
                 onOpenPicker={() => setLearnPickerOpen(true)}
+                onSheetResize={handleLearnSheetResize}
               />
             ) : null}
             {tourShown ? (

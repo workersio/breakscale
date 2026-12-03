@@ -8,6 +8,7 @@ import { QUESTIONS } from './interview/questions';
 import { CHEERS, cheerFor } from './interview/session';
 import { readFileSync } from 'node:fs';
 import { TOUR_KEY } from './tourSteps';
+import { PHONE_QUERY } from '../phoneQuery';
 
 /**
  * The guided interview question in the whole app, on the running engine,
@@ -165,6 +166,35 @@ describe('the interview question', { timeout: 60_000 }, () => {
       expect(a.getAttribute('href')).toMatch(/^https:\/\//);
     }
     expect(card()!.querySelectorAll('a').length).toBeGreaterThanOrEqual(4);
+  });
+
+  const findButton = () => document.querySelector('.fp-trigger');
+
+  it('keeps "Find the problem" on a desktop while the card is open', () => {
+    mount();
+    expect(card()).not.toBeNull();
+    expect(findButton()).not.toBeNull();
+  });
+
+  it('hides "Find the problem" under the card on a phone, and brings it back after', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: query === PHONE_QUERY,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    mount();
+    expect(card()).not.toBeNull();
+    expect(findButton()).toBeNull();
+    press(button('Leave lesson'));
+    expect(card()).toBeNull();
+    expect(findButton()).not.toBeNull();
   });
 
   it('goes to the first step from "Start building"', () => {

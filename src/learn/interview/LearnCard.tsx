@@ -10,6 +10,7 @@ import { Disclosure } from './Disclosure';
 import { questionAfter } from './questions';
 import { ExtLink } from './ExtLink';
 import { QuestionScreen } from './QuestionScreen';
+import { useSheetHeight } from './useSheetHeight';
 import '../TaskCard.css';
 import './LearnCard.css';
 
@@ -33,6 +34,8 @@ export interface LearnCardProps {
   snapshot: SimSnapshot | null;
   /** Open the list of every question. */
   onOpenPicker: () => void;
+  /** The card's height as it changes, null once it is gone. */
+  onSheetResize?: (height: number | null) => void;
 }
 
 export function LearnCard({
@@ -41,6 +44,7 @@ export function LearnCard({
   topology,
   snapshot,
   onOpenPicker,
+  onSheetResize,
 }: LearnCardProps) {
   const { question, session, step } = state;
   const intro = state.intro ? question.intro : undefined;
@@ -48,6 +52,7 @@ export function LearnCard({
   const n = session.step;
   const lastStep = n === total - 1;
   const cardRef = useRef<HTMLElement | null>(null);
+  useSheetHeight(cardRef, onSheetResize, !!intro);
 
   /* A step opened from the keyboard keeps the keyboard's place: focus goes to
      the card, so a screen reader starts the new step at its title. A press
@@ -96,7 +101,15 @@ export function LearnCard({
     fn();
   };
 
-  if (intro) return <QuestionScreen name={question.name} intro={intro} learn={learn} />;
+  if (intro)
+    return (
+      <QuestionScreen
+        name={question.name}
+        intro={intro}
+        learn={learn}
+        onSheetResize={onSheetResize}
+      />
+    );
 
   return (
     <div className="task learn" data-chrome="learn">
