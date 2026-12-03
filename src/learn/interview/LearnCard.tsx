@@ -57,9 +57,10 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
      into view, so the student does not have to hunt for what just ticked. */
   const liveRef = useRef<HTMLDivElement | null>(null);
   const spoken = session.said ?? session.why;
+  const waiting = session.phase === 'watch' || session.phase === 'ask';
   useEffect(() => {
-    if (spoken) liveRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [spoken]);
+    if (spoken || waiting) liveRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [spoken, waiting]);
 
   const phase = session.phase;
   const watching = phase === 'watch';
@@ -92,9 +93,9 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
         tabIndex={-1}
       >
         <header className="card-float-head">
-          <p className="task-count">
-            {question.name},{' '}
-            <span className="task-count-n">
+          <p className="task-count learn-head-title">
+            <span className="learn-head-name">{question.name},</span>{' '}
+            <span className="task-count-n learn-head-step">
               step {n + 1} of {total}
             </span>
           </p>
@@ -142,6 +143,7 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
                   key={c}
                   type="button"
                   className="btn btn-sm learn-choice"
+                  disabled={phase !== 'predict' && phase !== 'do'}
                   aria-pressed={session.pick === i}
                   data-picked={session.pick === i || undefined}
                   data-answer={revealed && i === predict.answer ? 'right' : undefined}
@@ -191,10 +193,6 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
             ))}
           </ul>
         ) : null}
-        {watching || asking ? (
-          <p className="learn-watching">Watching the engine</p>
-        ) : null}
-
         {/* Always mounted, so a screen reader hears the sentence arrive. */}
         <div
           ref={liveRef}
@@ -202,6 +200,11 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
           aria-live="polite"
           aria-atomic="false"
         >
+          {watching || asking ? (
+            <p className="learn-watching">
+              Watching the engine. The result appears here in a few seconds.
+            </p>
+          ) : null}
           {session.why ? (
             <>
               {right !== null && predict ? (

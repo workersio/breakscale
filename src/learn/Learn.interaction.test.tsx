@@ -192,9 +192,13 @@ describe('the interview question', { timeout: 60_000 }, () => {
     press(go);
     // Watching: the live figures show, the sentence does not.
     expect(card()?.querySelector('.task-figs')).not.toBeNull();
+    expect(card()?.querySelector('.learn-live .learn-watching')).not.toBeNull();
     expect(why()).toBe('');
     expect(button('Next: More servers').disabled).toBe(true);
     runUntil(() => why() !== '', 40);
+    expect(card()?.querySelector('.learn-watching')).toBeNull();
+    expect(button('Neither, it copes fine').disabled).toBe(true);
+    expect(button('The database (the answer)').disabled).toBe(true);
     expect(why()).toMatch(/^The database fills up first\. It is \d/);
     // Every number in it was read from the run, and the guess is judged.
     expect(card()?.querySelector('.learn-verdict')?.textContent).toContain(
@@ -321,7 +325,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
       /^The 3 copies shared the \d+ requests a second the cache missed/,
     );
     expect(said[4]).toMatch(
-      /^At the peak, \d+ clicks a second arrived, and the cache answered/,
+      /^At the peak, [\d,]+ clicks a second arrived, and the cache answered/,
     );
     expect(said[5]).toMatch(
       /^Creators asked for \d+ new links a second\. The limiter let/,
@@ -379,7 +383,9 @@ describe('the interview question', { timeout: 60_000 }, () => {
     press(button('What if there is no limit?'));
     expect(said()).toBe('');
     runUntil(() => said() !== '', 40);
-    expect(said()).toMatch(/^With no limit, \d+ creates a second got past the limiter/);
+    expect(said()).toMatch(
+      /^With no limit, \d+ creates a second reached the write path/,
+    );
     expect(said()).not.toMatch(/n\/a/i);
   });
 

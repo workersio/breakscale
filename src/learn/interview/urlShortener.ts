@@ -56,9 +56,10 @@ export const URL_SHORTENER: Question = {
     how: {
       by: { text: 'Hello Interview', href: HELLO_BITLY.href },
       lines: [
-        'A click gets its answer in under 100 ms (a thousandth of a second each).',
+        'A click gets its answer in under 100 ms (a tenth of a second).',
         'The service is up 99.99% of the time.',
-        'Staying available matters more than strict consistency. Hello Interview writes this as "availability > consistency", where consistency means each short code points to exactly one long address.',
+        'Staying up matters more than every copy of the data agreeing at once. Hello Interview writes this as "availability > consistency". It is fine if a brand new link takes a moment to work everywhere, as long as the service stays up.',
+        'Each short code must point to exactly one long address. Hello Interview lists that as its own requirement.',
       ],
     },
     quoted: [
@@ -325,11 +326,7 @@ export const URL_SHORTENER: Question = {
         'Until now traffic was steady. Real traffic jumps: one link gets shared, nearly every click is for it, and the clicks arrive in short bursts far above normal. We will make that happen and see where the extra clicks land. The burst is short, so the numbers below are taken at its peak.',
       predict: {
         ask: 'A link goes viral. Which part gives out first?',
-        choices: [
-          'The cache',
-          'The database',
-          'It depends on how many clicks the cache answers. Run it and see.',
-        ],
+        choices: ['The cache', 'The database', 'The API servers'],
         answer: 2,
       },
       act: {
@@ -354,7 +351,7 @@ export const URL_SHORTENER: Question = {
         apiPeak: { probe: { of: 'busy', node: 'api' }, as: 'pct', peak: true },
         failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: 'At the peak, {peakLoad} clicks a second arrived, and the cache answered {hit} of them. At their busiest the database side was {dbPeak} busy, the cache {cachePeak} and the first API server {apiPeak}, and at the worst moment {failPeak} of clicks failed.',
+      why: 'At the peak, {peakLoad} clicks a second arrived, and the cache answered {hit} of them. At their busiest the database side was {dbPeak} busy, the cache {cachePeak} and the first API server {apiPeak}. The cache absorbing the hot link is why the load moved to the API servers. At the worst moment {failPeak} of clicks failed.',
       interviewers: {
         ask: 'What breaks first at 10 times the traffic, and how would you scale just that?',
         hint: 'Hello Interview splits reading (opening a link) and writing (creating one) into separate services, so each can grow on its own.',
@@ -425,7 +422,7 @@ export const URL_SHORTENER: Question = {
           linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
           linksDone: { probe: { of: 'served', node: 'links' }, as: 'rate' },
         },
-        say: 'With no limit, {admitted} creates a second got past the limiter. The write path was {linksBusy} busy and could finish only {linksDone} a second, so the rest waited or failed.',
+        say: 'With no limit, {admitted} creates a second reached the write path. The write path was {linksBusy} busy and could finish only {linksDone} a second, so the rest waited or failed.',
       },
     },
     {

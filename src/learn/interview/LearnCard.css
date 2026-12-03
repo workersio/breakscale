@@ -12,7 +12,7 @@
 
 .learn-strip {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--sp-2);
   margin: 0;
@@ -23,6 +23,33 @@
 .learn-strip-item {
   display: flex;
   align-items: center;
+}
+
+/* One line, always: the header's name gives way (with an ellipsis) before the
+   step count or the button do. */
+.learn-head-title {
+  display: flex;
+  min-width: 0;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+.learn-head-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.learn-head-step {
+  flex: none;
+}
+
+.learn-card .card-float-head .btn {
+  flex: none;
+}
+
+.learn-strip-item {
+  flex: none;
 }
 
 /* A thin rule between the marks, so they read as a path. Decorative. */
@@ -166,6 +193,39 @@
   color: var(--ok);
 }
 
+.learn-choice:disabled {
+  cursor: default;
+}
+
+/* Locked after the reveal: the guess and the answer keep their marks. */
+.learn-choice:disabled[data-picked] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.learn-choice:disabled[data-answer='right'] {
+  color: var(--text);
+  border-color: var(--ok-mark);
+}
+
+.learn-watching::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  animation: learn-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes learn-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
 .learn-hint,
 .learn-watching {
   margin: 0;
@@ -246,6 +306,10 @@
   .learn-choice {
     transition: none;
   }
+
+  .learn-watching::before {
+    animation: none;
+  }
 }
 
 /* A phone's card scrolls, so what moves the student on stays in reach: the
@@ -257,6 +321,15 @@
     top: calc(var(--sp-3) * -1);
     z-index: 1;
     background: var(--surface);
+  }
+
+  .learn-strip {
+    gap: var(--sp-1);
+  }
+
+  .learn-strip-item + .learn-strip-item::before {
+    width: 8px;
+    margin-right: var(--sp-1);
   }
 
   .learn-card .learn-strip {

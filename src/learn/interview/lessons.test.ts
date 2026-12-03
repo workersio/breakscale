@@ -203,6 +203,21 @@ describe('every step holds its lesson, at several seeds', () => {
     return worst;
   }
 
+  it('e: the API servers are the part that gives out first, and the guess says so', () => {
+    const viral = Q.steps[4]!;
+    expect(viral.predict!.choices).toEqual([
+      'The cache',
+      'The database',
+      'The API servers',
+    ]);
+    expect(viral.predict!.answer).toBe(2);
+    for (const seed of SEEDS) {
+      const p = drive(4, seed).session.peaks;
+      expect(p.apiPeak).toBeGreaterThan(p.dbPeak!);
+      expect(p.apiPeak).toBeGreaterThan(p.cachePeak!);
+    }
+  });
+
   it('e: a viral link spike is soaked up by the cache, so the database stays calm', () => {
     for (const seed of SEEDS) {
       const r = drive(4, seed);

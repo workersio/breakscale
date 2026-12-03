@@ -125,18 +125,23 @@ function lowerFirst(label: string): string {
     : label.charAt(0).toLowerCase() + label.slice(1);
 }
 
+/** A whole number with thousands separators, 8,131 not 8131. */
+function groupWhole(v: number): string {
+  return Math.round(v).toLocaleString('en-US');
+}
+
 function write(v: number | null, as: 'pct' | 'rate' | 'ms' | 'count'): string {
   if (v === null) return NA;
   switch (as) {
     case 'pct':
       return formatPct(v);
     case 'rate':
-      // Whole numbers up to ten thousand: "1k" is vague for a beginner.
-      return v >= 1000 && v < 10_000 ? formatCount(Math.round(v)) : formatRateBare(v);
+      // Whole numbers with separators from a thousand up: "1k" is vague for a beginner.
+      return v >= 1000 ? groupWhole(v) : formatRateBare(v);
     case 'ms':
       return formatMs(v);
     case 'count':
-      return formatCount(Math.round(v));
+      return v >= 1000 ? groupWhole(v) : formatCount(Math.round(v));
   }
 }
 
