@@ -327,7 +327,7 @@ export const CHAT_APP: Question = {
         turned: { probe: { of: 'refused', node: 'inbox' }, as: 'rate', peak: true },
         failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: 'In a wave, up to {depth} messages waited and the worker hit {busy} busy. At worst {turned} a second were turned away, {failing} failed. The queue turned a spike into a wait.',
+      why: 'In a wave, up to {depth} messages waited and the worker hit {busy} busy. Refusals peaked at {turned} a second, and {failing} failed. The queue turned a spike into a wait.',
       interviewers: {
         ask: 'How does a phone find messages it missed offline?',
         hint: 'Each device remembers the newest message number it has seen, then asks for anything newer. Polling is a backstop.',
@@ -357,7 +357,7 @@ export const CHAT_APP: Question = {
           turned: { probe: { of: 'refused', node: 'inbox' }, as: 'rate', peak: true },
           failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
         },
-        say: 'The backlog peaked at {depth} while workers froze. At worst {turned} a second were turned away and {failing} failed. Then the queue emptied.',
+        say: 'The backlog peaked at {depth} while workers froze. Refusals peaked at {turned} a second and {failing} failed. Then the queue emptied.',
       },
     },
     {
@@ -459,7 +459,7 @@ export const CHAT_APP: Question = {
         hot: { probe: { of: 'hottestShard', node: 'store' }, as: 'pct' },
         cool: { probe: { of: 'coolestShard', node: 'store' }, as: 'pct' },
       },
-      why: 'Final numbers: {open} of {slots} connection slots are held, with {deliveries} deliveries a second. The busiest store is {hot} busy, the quietest {cool}, so the hot chat is left.',
+      why: 'Final numbers: {open} of {slots} connection slots are held, with {deliveries} deliveries a second. The busiest store is {hot} busy, the quietest {cool}, so one hot chat still limits it.',
       wrapUp: {
         cannotShow: [
           {

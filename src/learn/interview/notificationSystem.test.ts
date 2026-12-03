@@ -242,7 +242,7 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(val(w, { of: 'deadLetters', node: 'retryq' })).toBeGreaterThanOrEqual(60);
       expect(w.session.peaks.redeliveryRate).toBeGreaterThan(50);
       expect(w.session.said).toMatch(
-        /^With the provider down, \d+ messages ran out of tries/,
+        /^With the provider down, tries ran out for \d+\./,
       );
       if (seed === 1) {
         console.log('[d seed 1]', r.tookMs, 'ms', r.session.why);

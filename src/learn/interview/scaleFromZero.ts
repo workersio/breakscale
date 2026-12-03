@@ -383,7 +383,7 @@ export const SCALE_FROM_ZERO: Question = {
         waitPeak: { probe: { of: 'waiting', node: 'line' }, as: 'count', peak: true },
         workerBusy: { probe: { of: 'busy', node: 'workers' }, as: 'pct', peak: true },
       },
-      why: 'With no queue, a burst failed most uploads. With one, {failPeak} failed at worst, the line peaked at {waitPeak} jobs, and workers peaked at {workerBusy} busy.',
+      why: 'With no queue, a burst failed most uploads. With one, failures peaked at {failPeak}, the line at {waitPeak} jobs, and workers at {workerBusy} busy.',
       interviewers: {
         ask: 'What if a job arrives twice, or the queue fills?',
         hint: 'Cap the queue and answer "try later" when it is full. Clients retry with growing waits.',

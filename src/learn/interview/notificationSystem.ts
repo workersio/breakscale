@@ -351,7 +351,7 @@ export const NOTIFICATION_SYSTEM: Question = {
         deadLetters: { probe: { of: 'deadLetters', node: 'retryq' }, as: 'count' },
         deadShare: { probe: { of: 'deadShare', node: 'retryq' }, as: 'pct' },
       },
-      why: '{delivered} a second got through, even as up to {redeliveryRate} failed tries a second were sent again. {deadLetters} messages ran out of tries ({deadShare}) and wait on the shelf.',
+      why: '{delivered} a second got through, even as up to {redeliveryRate} failed tries a second were sent again. Out of tries: {deadLetters} ({deadShare}), kept on the shelf.',
       interviewers: {
         ask: 'How do you retry safely?',
         hint: 'Cap the attempts, wait longer each time, add randomness (jitter), retry at one layer, and only repeat safe operations. Stacked retries multiply the load.',
@@ -391,7 +391,7 @@ export const NOTIFICATION_SYSTEM: Question = {
             peak: true,
           },
         },
-        say: 'With the provider down, {deadLetters} messages ran out of tries. Retries cannot beat an outage, adding up to {redeliveryRate} a second of calls to it.',
+        say: 'With the provider down, tries ran out for {deadLetters}. Retries cannot beat an outage, adding up to {redeliveryRate} a second of calls to it.',
       },
     },
     {
