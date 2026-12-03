@@ -91,6 +91,20 @@ function runUntil(done: () => boolean, seconds: number): void {
   }
 }
 
+/** Leave the question's own screen for step one. */
+function begin(): void {
+  press(button('Start building'));
+}
+
+/** Open the question, leave its screen, and finish the first `n` steps. */
+function finishSteps(n: number): void {
+  begin();
+  for (let i = 0; i < n; i += 1) {
+    doStep();
+    press(card()!.querySelector<HTMLButtonElement>('.learn-next')!);
+  }
+}
+
 /** Guess the right answer, press the step's button, and watch until it ticks. */
 function doStep(): void {
   const answer = card()?.querySelectorAll<HTMLButtonElement>('.learn-choice');
@@ -128,15 +142,35 @@ afterEach(() => {
 // Each case mounts the whole App and runs the engine for simulated seconds,
 // which a loaded runner can stretch past the default 5s.
 describe('the interview question', { timeout: 60_000 }, () => {
-  it('opens straight from ?learn= with the first step on the canvas', () => {
+  it('opens straight from ?learn= on the question, with the first design on the canvas', () => {
     mount();
     expect(card()).not.toBeNull();
     expect(count()).toContain('Design a URL shortener');
-    expect(count()).toContain('step 1 of 5');
-    expect(title()).toBe('One server');
+    expect(title()).toBe('The question');
     expect(card()?.closest('[data-chrome]')).not.toBeNull();
     expect(nodeIds().sort()).toEqual(['api', 'client', 'db']);
-    expect(card()?.querySelectorAll('.learn-strip-item')).toHaveLength(5);
+    // The sources' figures are labelled as their assumptions, each with a link.
+    const text = card()?.textContent ?? '';
+    expect(text).toContain('ByteByteGo assumes');
+    expect(text).toContain('Hello Interview assumes');
+    expect(text).toContain('86,400');
+    expect(text).toContain('not measurements');
+    expect(card()?.querySelector('.learn-strip')).toBeNull();
+    for (const a of card()!.querySelectorAll('a')) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(a.getAttribute('href')).toMatch(/^https:\/\//);
+    }
+    expect(card()!.querySelectorAll('a').length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('goes to the first step from "Start building"', () => {
+    mount();
+    begin();
+    expect(count()).toContain('step 1 of 7');
+    expect(title()).toBe('One server');
+    expect(card()?.querySelectorAll('.learn-strip-item')).toHaveLength(7);
+    expect(nodeIds().sort()).toEqual(['api', 'client', 'db']);
   });
 
   it('ignores a question that does not exist', () => {
@@ -147,6 +181,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
 
   it('asks first, does second, and says why only once the engine shows it', () => {
     mount();
+    begin();
     // The button waits for a guess, and the answer is not given away.
     const go = button('Send 1,000 clicks a second');
     expect(go.disabled).toBe(true);
@@ -176,9 +211,10 @@ describe('the interview question', { timeout: 60_000 }, () => {
 
   it('grows the design one step at a time, and Back returns to the one before', () => {
     mount();
+    begin();
     doStep();
     press(button('Next: More servers'));
-    expect(count()).toContain('step 2 of 5');
+    expect(count()).toContain('step 2 of 7');
     // The piece is added by the button, not before it.
     expect(nodeIds()).not.toContain('lb');
     doStep();
@@ -193,7 +229,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
     );
     expect(nodeIds()).toContain('cache');
     press(button('Back'));
-    expect(count()).toContain('step 2 of 5');
+    expect(count()).toContain('step 2 of 7');
     // The step is opened again from its start: the guess is gone.
     expect(why()).toBe('');
     expect(card()?.querySelector('[data-picked]')).toBeNull();
@@ -202,6 +238,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
 
   it('puts a fault on the part through the same path as the inspector, and says what happened', () => {
     mount();
+    begin();
     doStep();
     press(button('Next: More servers'));
     doStep();
@@ -220,6 +257,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
 
   it('remembers the step it reached, and picks up there after a reload', () => {
     mount();
+    begin();
     doStep();
     press(button('Next: More servers'));
     expect(JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}').steps).toEqual({
@@ -227,7 +265,7 @@ describe('the interview question', { timeout: 60_000 }, () => {
     });
     unmount();
     mount();
-    expect(count()).toContain('step 2 of 5');
+    expect(count()).toContain('step 2 of 7');
     expect(title()).toBe('More servers');
     // Opened on that step's own design, with the earlier steps' work in it.
     expect(nodeIds()).not.toContain('lb');
@@ -238,17 +276,18 @@ describe('the interview question', { timeout: 60_000 }, () => {
     localStorage.setItem(
       LEARN_KEY,
       JSON.stringify({
-        steps: { 'url-shortener': 4 },
+        steps: { 'url-shortener': 6 },
         done: [],
         startDismissed: false,
       }),
     );
     mount();
-    expect(count()).toContain('step 5 of 5');
+    expect(count()).toContain('step 7 of 7');
   });
 
   it('puts the card away on Undo, since the design it described is gone', () => {
     mount();
+    begin();
     doStep();
     press(button('Next: More servers'));
     expect(card()).not.toBeNull();
@@ -256,16 +295,66 @@ describe('the interview question', { timeout: 60_000 }, () => {
     expect(card()).toBeNull();
   });
 
-  it('finishes with the measured summary, and the next questions are not clickable', () => {
+  it('shows an "Interviewers often ask" line after the why, and not before', () => {
     mount();
-    for (let i = 0; i < 4; i += 1) {
+    begin();
+    const asking = () =>
+      card()?.querySelector('.learn-interviewers')?.textContent ?? '';
+    expect(asking()).toBe('');
+    doStep();
+    expect(asking()).toMatch(
+      /^Interviewers often ask\.\.\. What is your read to write ratio/,
+    );
+    expect(asking()).toMatch(/Say which you assume and why/);
+  });
+
+  it('walks every step on the running engine and finishes with the wrap-up', () => {
+    mount();
+    begin();
+    const said: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
       doStep();
+      said.push(why());
       press(card()!.querySelector<HTMLButtonElement>('.learn-next')!);
     }
-    expect(count()).toContain('step 5 of 5');
+    expect(said[3]).toMatch(
+      /^The 3 copies shared the \d+ requests a second the cache missed/,
+    );
+    expect(said[4]).toMatch(
+      /^At the peak, \d+ clicks a second arrived, and the cache answered/,
+    );
+    expect(said[5]).toMatch(
+      /^Creators asked for \d+ new links a second\. The limiter let/,
+    );
+    for (const t of said) expect(t).not.toMatch(/n\/a/i);
+    expect(count()).toContain('step 7 of 7');
+    // The click-counting queue step is gone.
+    expect(nodeIds()).not.toContain('queue');
     runUntil(() => why() !== '', 40);
     expect(why()).toMatch(/^Final numbers: the cache answers \d/);
     expect(why()).not.toMatch(/n\/a/i);
+    const heads = [...card()!.querySelectorAll('.learn-more-title')].map(
+      (h) => h.textContent,
+    );
+    expect(heads).toContain("What the simulator can't show here");
+    expect(heads).toContain('Further reading');
+    const cannot = card()!.textContent ?? '';
+    for (const word of [
+      'base62',
+      '301',
+      'SQL versus NoSQL',
+      'Click analytics',
+      'Bloom filters',
+    ]) {
+      expect(cannot).toContain(word);
+    }
+    const links = [...card()!.querySelectorAll('a')];
+    // Six limits and five readings, each with a link out.
+    expect(links.length).toBe(11);
+    for (const a of links) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    }
     const soon = [...card()!.querySelectorAll('.learn-more-item')];
     expect(soon.map((l) => l.textContent)).toEqual([
       'Design a rate limiterComing soon',
@@ -279,6 +368,19 @@ describe('the interview question', { timeout: 60_000 }, () => {
     ]);
     press(button('Finish'));
     expect(card()).toBeNull();
+  });
+
+  it('changes a setting in place for a what-if on the rate limiter', () => {
+    mount();
+    finishSteps(5);
+    expect(title()).toBe('Limit creates');
+    doStep();
+    expect(nodeIds()).toContain('limiter');
+    press(button('What if there is no limit?'));
+    expect(said()).toBe('');
+    runUntil(() => said() !== '', 40);
+    expect(said()).toMatch(/^With no limit, \d+ creates a second got past the limiter/);
+    expect(said()).not.toMatch(/n\/a/i);
   });
 
   it('puts the card away on Leave and keeps the design', () => {

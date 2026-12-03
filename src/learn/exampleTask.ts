@@ -62,6 +62,10 @@ export type Probe =
   | { readonly of: 'arriving'; readonly node: string }
   /** Share of a cache's reads it answered itself, 0..1. */
   | { readonly of: 'hits'; readonly node: string }
+  /** Share of a replica set's reads answered by a copy that was behind, 0..1. */
+  | { readonly of: 'stale'; readonly node: string }
+  /** A rate limiter's admissions a second: requests that spent a token. */
+  | { readonly of: 'admitted'; readonly node: string }
   /** Links a key-tracking cache holds right now. */
   | { readonly of: 'cachedKeys'; readonly node: string }
   /** Requests answered well across the whole system, a second. */
@@ -250,6 +254,12 @@ export function probeValue(
       return s.hitRate;
     case 'cachedKeys':
       return s.cachedKeys ?? null;
+    case 'admitted':
+      return s.admittedRate ?? null;
+    case 'stale':
+      return topology.nodes.some((n) => n.id === probe.node && n.kind === 'replica')
+        ? s.staleReadRate
+        : null;
     case 'shardAverage': {
       const list = s.shardUtilization;
       return list.length > 0 ? sum(list) / list.length : null;

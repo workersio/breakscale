@@ -1,24 +1,84 @@
-import type { Question } from './types';
+import type { Question, Ref } from './types';
 import {
   startDesign,
   withCache,
-  withClickQueue,
-  withClicks,
+  withCreates,
+  withGrowth,
   withMoreServers,
+  withReplicas,
+  VIRAL_CONFIG,
 } from './urlShortener.designs';
 
 /* ------------------------------------------------------------------ *
- * "Design a URL shortener", five steps.
+ * "Design a URL shortener", the question and six steps.
  *
  * Every claim below is checked against the engine in lessons.test.ts, at
  * several seeds. Copy never states a result: each `{name}` hole is a
  * reading taken when the step ticks.
  * ------------------------------------------------------------------ */
 
+const HELLO_BITLY: Ref = {
+  text: 'Hello Interview: Bitly breakdown',
+  href: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/bitly',
+};
+const BYTEBYTEGO: Ref = {
+  text: 'ByteByteGo: Design a URL Shortener',
+  href: 'https://bytebytego.com/courses/system-design-interview/design-a-url-shortener',
+};
+const PRIMER_PASTEBIN: Ref = {
+  text: 'System Design Primer: Pastebin',
+  href: 'https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md',
+};
+const DESIGNGURUS: Ref = {
+  text: 'DesignGurus: URL shortening',
+  href: 'https://www.designgurus.io/blog/url-shortening',
+};
+const STRIPE: Ref = {
+  text: 'Stripe: Scaling your API with rate limiters',
+  href: 'https://stripe.com/blog/rate-limiters',
+};
+const HELLO_PREPARE: Ref = {
+  text: 'Hello Interview: how to prepare',
+  href: 'https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction',
+};
+
 export const URL_SHORTENER: Question = {
   id: 'url-shortener',
   name: 'Design a URL shortener',
   blurb: 'Build it one piece at a time, and watch what each piece fixes.',
+  intro: {
+    title: 'The question',
+    does: [
+      'Turn a long web address into a short link.',
+      'Send anyone who opens a short link to the long address.',
+    ],
+    how: {
+      by: { text: 'Hello Interview', href: HELLO_BITLY.href },
+      lines: [
+        'A click gets its answer in under 100 ms.',
+        'The service is up 99.99% of the time.',
+        'Being up matters more than every copy of the data being fully up to date.',
+      ],
+    },
+    quoted: [
+      {
+        by: 'ByteByteGo assumes',
+        say: '100 million new links a day, which is about 1,160 new links a second, and 10 clicks for every new link, which is about 11,600 clicks a second.',
+        ref: { text: 'ByteByteGo', href: BYTEBYTEGO.href },
+      },
+      {
+        by: 'Hello Interview assumes',
+        say: '100 million daily users with 5 clicks each, which is 500 million clicks a day, or about 5,787 clicks a second.',
+        ref: { text: 'Hello Interview', href: HELLO_BITLY.href },
+      },
+    ],
+    method:
+      'To get a rate, divide what happens in a day by 86,400, the seconds in a day. Clicks far outnumber new links in every source, so we design for clicks first.',
+    framing: {
+      say: 'This path teaches how systems behave when they get busy. Interview practice is a bonus: Hello Interview says entry-level roles usually do not include a system design interview.',
+      ref: HELLO_PREPARE,
+    },
+  },
   start: startDesign,
   steps: [
     {
@@ -56,6 +116,10 @@ export const URL_SHORTENER: Question = {
         failing: { probe: { of: 'failing' }, as: 'pct' },
       },
       why: 'The {first} fills up first. It is {dbBusy} busy and can only finish {dbDone} clicks a second, so {failing} of clicks fail.',
+      interviewers: {
+        ask: 'What is your read to write ratio, and how did you get it?',
+        hint: 'The sources assume anything from 10 reads per new link up to 1,000. Say which you assume and why.',
+      },
     },
     {
       id: 'more-servers',
@@ -95,6 +159,10 @@ export const URL_SHORTENER: Question = {
         dbDone: { probe: { of: 'served', node: 'db' }, as: 'rate' },
       },
       why: 'The servers keep up now, but {dbArr} clicks a second reach the database and it still finishes only {dbDone}. More servers send it more work, not more capacity.',
+      interviewers: {
+        ask: 'Why can you add API servers freely, but not copies of the database?',
+        hint: 'A server that keeps nothing between clicks can be copied: any copy answers any click. A database holds the data, so copies must be kept in step.',
+      },
     },
     {
       id: 'cache',
@@ -130,6 +198,10 @@ export const URL_SHORTENER: Question = {
         cacheArr: { probe: { of: 'arriving', node: 'cache' }, as: 'rate' },
       },
       why: 'The cache answers {hit} of clicks, so the database only sees {dbArr} a second instead of {cacheArr}.',
+      interviewers: {
+        ask: 'What do you do when the cache is full, and when a link is deleted or expires?',
+        hint: 'Hello Interview drops the least recently used link when the cache is full, and keeps a cached link no longer than the link itself lives.',
+      },
       whatIf: {
         label: 'What if the cache restarts?',
         node: 'cache',
@@ -158,102 +230,280 @@ export const URL_SHORTENER: Question = {
       },
     },
     {
-      id: 'click-counts',
-      name: 'Counting clicks',
+      id: 'replicas',
+      name: 'Read copies',
       banner:
-        'We also count every click. Counts come in bursts, and now they go straight into the database. A queue is a waiting line that holds a burst, and a worker (a program that does the queued jobs) passes the counts on.',
-      setup: withClicks,
+        'Traffic has grown, so more clicks miss the cache and the database is the limit again. A read replica is a copy of the database that only answers reads, so several copies can share the misses. The cost: a copy can be a moment behind the original.',
+      setup: withGrowth,
       predict: {
-        ask: 'We add a queue and a worker. What will the database see when a burst arrives?',
-        choices: ['A steady trickle', 'The whole burst at once', 'Nothing at all'],
-        answer: 0,
+        ask: 'What is the cost of read copies?',
+        choices: [
+          'They cost nothing',
+          'A read may return old data',
+          'Writes get slower for everyone',
+        ],
+        answer: 1,
       },
       act: {
-        label: 'Add a queue and a worker',
-        change: { kind: 'build', build: withClickQueue },
+        label: 'Replace the database with a primary and three read copies',
+        change: { kind: 'build', build: withReplicas },
       },
       watch: [
         {
           when: [
-            { probe: { of: 'waiting', node: 'queue' }, atLeast: 100 },
+            { probe: { of: 'busy', node: 'db' }, below: 0.6 },
             { probe: { of: 'failing' }, below: 0.02 },
+            { probe: { of: 'stale', node: 'db' }, atLeast: 0.01 },
           ],
-          holdMs: 800,
+          holdMs: 3000,
         },
       ],
       figs: [
-        {
-          probe: { of: 'waiting', node: 'queue' },
-          label: 'counts waiting in the queue',
-        },
         { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         { probe: { of: 'failing' }, label: 'clicks failing' },
+        {
+          probe: { of: 'stale', node: 'db' },
+          label: 'reads from a copy that was behind',
+        },
       ],
       facts: {
-        waiting: { probe: { of: 'waiting', node: 'queue' }, as: 'count', peak: true },
-        workerRate: { probe: { of: 'served', node: 'worker' }, as: 'rate' },
+        copies: {
+          probe: { of: 'setting', node: 'db', field: 'replicaCount' },
+          as: 'count',
+        },
+        dbArr: { probe: { of: 'arriving', node: 'db' }, as: 'rate' },
         dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
         failing: { probe: { of: 'failing' }, as: 'pct' },
+        lag: {
+          probe: { of: 'setting', node: 'db', field: 'replicationLagMs' },
+          as: 'ms',
+        },
+        stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
       },
-      why: 'The burst waited in the queue, {waiting} counts at once, and the worker passed them on at {workerRate} a second. The database stayed {dbBusy} busy and {failing} of clicks failed.',
+      why: 'The {copies} copies shared the {dbArr} requests a second the cache missed, so the database side is {dbBusy} busy and {failing} of clicks fail. The price: with {lag} of lag, {stale} of reads came from a copy that was behind.',
+      interviewers: {
+        ask: 'Where is the single point of failure now?',
+        hint: 'The System Design Primer keeps one write master and sends reads to copies, because writes are few. Think about what happens to new links if that one master goes down.',
+      },
       whatIf: {
-        label: 'What if the worker freezes for a bit?',
-        node: 'worker',
-        fault: 'pause',
-        opts: { pauseMs: 10_000 },
+        label: 'What if the copies fall further behind?',
+        node: 'db',
+        patch: { replicationLagMs: 2000 },
         watch: [
           {
             when: [
-              { probe: { of: 'fault', node: 'worker', kind: 'pause' }, atLeast: 1 },
-              { probe: { of: 'waiting', node: 'queue' }, atLeast: 450 },
+              {
+                probe: { of: 'setting', node: 'db', field: 'replicationLagMs' },
+                atLeast: 2000,
+              },
+              { probe: { of: 'stale', node: 'db' }, atLeast: 0.4 },
             ],
           },
         ],
         figs: [
           {
-            probe: { of: 'waiting', node: 'queue' },
-            label: 'counts waiting in the queue',
+            probe: { of: 'stale', node: 'db' },
+            label: 'reads from a copy that was behind',
           },
-          {
-            probe: { of: 'turnedAway', node: 'queue' },
-            label: 'counts dropped a second',
-          },
-          { probe: { of: 'failing' }, label: 'clicks failing' },
+          { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
         ],
         facts: {
-          waiting: { probe: { of: 'waiting', node: 'queue' }, as: 'count' },
-          failing: { probe: { of: 'failing' }, as: 'pct' },
+          lag: {
+            probe: { of: 'setting', node: 'db', field: 'replicationLagMs' },
+            as: 'ms',
+          },
+          stale: { probe: { of: 'stale', node: 'db' }, as: 'pct' },
         },
-        say: 'While the worker was frozen, the queue held at least {waiting} counts. Clicks kept working, with {failing} failing. The counts drain once the worker is back.',
+        say: 'With {lag} of lag, {stale} of reads came from a copy that was behind. For a shortener, that shows up as a brand new link not working for a moment.',
+      },
+    },
+    {
+      id: 'viral',
+      name: 'A viral link',
+      banner:
+        'Until now traffic was steady. Real traffic jumps: one link gets shared, nearly every click is for it, and the clicks arrive in short bursts far above normal. We will make that happen and see where the extra clicks land.',
+      predict: {
+        ask: 'A link goes viral. Which part gives out first?',
+        choices: [
+          'The cache',
+          'The database',
+          'It depends on how many clicks the cache answers. Run it and see.',
+        ],
+        answer: 2,
+      },
+      act: {
+        label: 'Make one link go viral',
+        change: { kind: 'config', node: 'client', patch: VIRAL_CONFIG },
+      },
+      watch: [
+        { when: [{ probe: { of: 'arriving', node: 'client' }, atLeast: 5000 }] },
+        { when: [{ probe: { of: 'arriving', node: 'client' }, below: 1000 }] },
+      ],
+      figs: [
+        { probe: { of: 'arriving', node: 'client' }, label: 'clicks arriving' },
+        { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
+        { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
+        { probe: { of: 'failing' }, label: 'clicks failing' },
+      ],
+      facts: {
+        peakLoad: { probe: { of: 'arriving', node: 'client' }, as: 'rate', peak: true },
+        hit: { probe: { of: 'hits', node: 'cache' }, as: 'pct' },
+        cachePeak: { probe: { of: 'busy', node: 'cache' }, as: 'pct', peak: true },
+        dbPeak: { probe: { of: 'busy', node: 'db' }, as: 'pct', peak: true },
+        apiPeak: { probe: { of: 'busy', node: 'api' }, as: 'pct', peak: true },
+        failPeak: { probe: { of: 'failing' }, as: 'pct', peak: true },
+      },
+      why: 'At the peak, {peakLoad} clicks a second arrived, and the cache answered {hit} of them. At their busiest the database side was {dbPeak} busy, the cache {cachePeak} and the first API server {apiPeak}, and at the worst moment {failPeak} of clicks failed.',
+      interviewers: {
+        ask: 'What breaks first at 10 times the traffic, and how would you scale just that?',
+        hint: 'Hello Interview splits reading (opening a link) and writing (creating one) into separate services, so each can grow on its own.',
+      },
+    },
+    {
+      id: 'rate-limit',
+      name: 'Limit creates',
+      banner:
+        'Anyone can ask to create a short link, and a script could ask without end. A rate limiter lets through a steady number of requests a second and turns the rest away at once. Here a second group of visitors creates links, on a write path of its own so we can watch it.',
+      predict: {
+        ask: 'A flood of create requests arrives. What does the limiter do with the extras?',
+        choices: [
+          'Queues them for later',
+          'Turns them away at once',
+          'Slows everything down',
+        ],
+        answer: 1,
+      },
+      act: {
+        label: 'Add link creators behind a rate limiter',
+        change: { kind: 'build', build: withCreates },
+      },
+      watch: [
+        {
+          when: [
+            { probe: { of: 'refused', node: 'limiter' }, atLeast: 100 },
+            { probe: { of: 'busy', node: 'links' }, below: 0.5 },
+          ],
+          holdMs: 3000,
+        },
+      ],
+      figs: [
+        { probe: { of: 'arriving', node: 'limiter' }, label: 'creates asked for' },
+        { probe: { of: 'admitted', node: 'limiter' }, label: 'let through' },
+        { probe: { of: 'refused', node: 'limiter' }, label: 'turned away' },
+        { probe: { of: 'busy', node: 'links' }, label: 'write path busy' },
+      ],
+      facts: {
+        asked: { probe: { of: 'arriving', node: 'limiter' }, as: 'rate' },
+        admitted: { probe: { of: 'admitted', node: 'limiter' }, as: 'rate' },
+        refused: { probe: { of: 'refused', node: 'limiter' }, as: 'rate' },
+        linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
+      },
+      why: 'Creators asked for {asked} new links a second. The limiter let {admitted} through and turned away {refused}, so the write path stayed {linksBusy} busy.',
+      interviewers: {
+        ask: 'Do you limit per IP address, per user or per API key, and where does the limiter run?',
+        hint: "ByteByteGo limits by IP address or other rules; DesignGurus uses the caller's API key.",
+      },
+      whatIf: {
+        label: 'What if there is no limit?',
+        node: 'limiter',
+        patch: { rateLimitRps: 10_000, burst: 10_000 },
+        watch: [
+          {
+            when: [{ probe: { of: 'busy', node: 'links' }, atLeast: 0.9 }],
+            holdMs: 2000,
+          },
+        ],
+        figs: [
+          { probe: { of: 'admitted', node: 'limiter' }, label: 'let through' },
+          { probe: { of: 'busy', node: 'links' }, label: 'write path busy' },
+          { probe: { of: 'served', node: 'links' }, label: 'new links finished' },
+        ],
+        facts: {
+          admitted: { probe: { of: 'admitted', node: 'limiter' }, as: 'rate' },
+          linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
+          linksDone: { probe: { of: 'served', node: 'links' }, as: 'rate' },
+        },
+        say: 'With no limit, {admitted} creates a second got past the limiter. The write path was {linksBusy} busy and could finish only {linksDone} a second, so the rest waited or failed.',
       },
     },
     {
       id: 'what-you-built',
       name: 'What you built',
       banner:
-        'Clicks go through a load balancer and a cache, and only the clicks the cache lacks reach the database. The worker is the slowest part, and the queue evens that out. Give it a few seconds to settle.',
+        'Clicks go through a load balancer and a cache, the misses spread over read copies, and new links pass a rate limiter first. Give it a few seconds to settle.',
       watch: [
         {
           when: [
-            { probe: { of: 'failing' }, below: 0.02 },
-            { probe: { of: 'goodput' }, atLeast: 800 },
+            { probe: { of: 'hits', node: 'cache' }, atLeast: 0.7 },
+            { probe: { of: 'busy', node: 'db' }, below: 0.6 },
+            { probe: { of: 'busy', node: 'links' }, below: 0.5 },
           ],
           holdMs: 3000,
         },
       ],
       figs: [
-        { probe: { of: 'failing' }, label: 'clicks failing' },
         { probe: { of: 'hits', node: 'cache' }, label: 'answered by the cache' },
         { probe: { of: 'busy', node: 'db' }, label: 'database busy' },
-        { probe: { of: 'p99' }, label: 'slowest 1 in 100' },
+        { probe: { of: 'refused', node: 'limiter' }, label: 'creates turned away' },
+        { probe: { of: 'busy', node: 'links' }, label: 'write path busy' },
       ],
       facts: {
         hit: { probe: { of: 'hits', node: 'cache' }, as: 'pct' },
         dbBusy: { probe: { of: 'busy', node: 'db' }, as: 'pct' },
-        failing: { probe: { of: 'failing' }, as: 'pct' },
-        p99: { probe: { of: 'p99' }, as: 'ms' },
+        refused: { probe: { of: 'refused', node: 'limiter' }, as: 'rate' },
+        linksBusy: { probe: { of: 'busy', node: 'links' }, as: 'pct' },
       },
-      why: 'Final numbers: the cache answers {hit} of clicks, {failing} of clicks fail, and 99 in 100 clicks finish within {p99}. The database is {dbBusy} busy.',
+      why: 'Final numbers: the cache answers {hit} of clicks and the database side is {dbBusy} busy. The rate limiter turns away {refused} creates a second, and the write path is {linksBusy} busy.',
+      wrapUp: {
+        cannotShow: [
+          {
+            say: 'How the short code is made (hash the address, count and turn the count into letters and digits, or make keys ahead of time) is not modelled.',
+            ref: HELLO_BITLY,
+          },
+          {
+            say: 'Why codes use base62, the 62 characters 0 to 9, a to z and A to Z that are safe in a web address, is arithmetic, not something the simulator runs.',
+            ref: BYTEBYTEGO,
+          },
+          {
+            say: 'A 301 redirect can be remembered by browsers, so fewer clicks reach you but you cannot count them; a 302 keeps every click passing through you. The simulator has no web status codes.',
+            ref: BYTEBYTEGO,
+          },
+          {
+            say: "SQL versus NoSQL storage is not shown: the sources disagree, partly because they assume different sizes, and the simulator's database has no tables.",
+            ref: HELLO_BITLY,
+          },
+          {
+            say: 'Click analytics is left out because we found no solid source for one right way; the Primer runs batch jobs over server logs.',
+            ref: PRIMER_PASTEBIN,
+          },
+          {
+            say: 'Bloom filters (a compact check that says "definitely not seen" or "maybe seen") and filtering bad links are not modelled.',
+            ref: BYTEBYTEGO,
+          },
+        ],
+        reading: [
+          {
+            ref: HELLO_BITLY,
+            note: 'Free, and clear about the tradeoffs.',
+          },
+          {
+            ref: BYTEBYTEGO,
+            note: 'The full chapter with the estimates, base62, 301 versus 302 and the bloom filter.',
+          },
+          {
+            ref: PRIMER_PASTEBIN,
+            note: 'A Pastebin design, not a shortener, but good for the estimate method and read replicas.',
+          },
+          {
+            ref: DESIGNGURUS,
+            note: 'A course blog. Read it for key generation and partitioning.',
+          },
+          {
+            ref: STRIPE,
+            note: 'General rate limiting from a production API; it does not mention shorteners.',
+          },
+        ],
+      },
     },
   ],
 };

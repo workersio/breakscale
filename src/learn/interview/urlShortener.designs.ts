@@ -55,13 +55,30 @@ const CACHE: Partial<NodeConfig> = {
   queueLimit: 512,
   cacheKeys: 24,
 };
-const CLICKS: Partial<NodeConfig> = {
-  rps: 150,
-  timeoutMs: 2000,
+const GROWN_RPS = 3000;
+const REPLICAS: Partial<NodeConfig> = {
+  capacity: 12,
+  serviceMs: 30,
+  serviceCv: 0.7,
+  queueLimit: 48,
+  readFraction: 0.95,
+  replicaCount: 3,
+  replicationLagMs: 200,
+};
+export const VIRAL_CONFIG: Partial<NodeConfig> = {
   traffic: 'spike',
   trafficPeriodS: 6,
+  keySkew: 2,
 };
-const WORKER: Partial<NodeConfig> = { capacity: 4, serviceMs: 30, serviceCv: 0.5 };
+const CREATOR: Partial<NodeConfig> = { rps: 600, timeoutMs: 2000 };
+const LIMITER: Partial<NodeConfig> = { rateLimitRps: 30, burst: 30 };
+const LINKS: Partial<NodeConfig> = {
+  capacity: 8,
+  serviceMs: 30,
+  serviceCv: 0.7,
+  queueLimit: 48,
+  readFraction: 0,
+};
 /** How unevenly links are clicked: the hottest takes about a quarter of all clicks. */
 export const HOT_LINKS = 1.3;
 
@@ -142,28 +159,42 @@ export function withCache(t: Topology): Topology {
   return configOf(next, 'client', { keySkew: HOT_LINKS });
 }
 
-/** Click counts arrive in bursts and go straight into the database. */
-export function withClicks(t: Topology): Topology {
-  return withNodes(
-    t,
-    [node('clicks', 'client', 'Click counts', CLICKS)],
-    [edge('clicks', 'db')],
-  );
+/** Traffic has grown: the same design, with more clicks a second. */
+export function withGrowth(t: Topology): Topology {
+  return configOf(t, 'client', { rps: GROWN_RPS });
 }
 
-/** A queue and a worker between the click counts and the database. */
-export function withClickQueue(t: Topology): Topology {
+/** The database becomes a primary plus read copies; the cache's misses spread over the copies. */
+export function withReplicas(t: Topology): Topology {
+  return {
+    ...t,
+    nodes: t.nodes.map((n) =>
+      n.id === 'db'
+        ? {
+            ...n,
+            kind: 'replica' as const,
+            label: 'Database and copies',
+            config: { ...defaultConfig('replica'), ...REPLICAS },
+          }
+        : n,
+    ),
+  };
+}
+
+/** A second client making new links, through a rate limiter, into its own write path. */
+export function withCreates(t: Topology): Topology {
   return withNodes(
     t,
     [
-      node('queue', 'queue', 'Click queue', {
-        serviceMs: 1,
-        serviceCv: 0.2,
-        queueLimit: 5000,
-      }),
-      node('worker', 'worker', 'Click worker', WORKER),
+      node('creator', 'client', 'Link creators', CREATOR),
+      node('limiter', 'ratelimiter', 'Rate limiter', LIMITER),
+      node('create-api', 'service', 'Create API', API),
+      node('links', 'db', 'Link writes', LINKS),
     ],
-    [edge('clicks', 'queue'), edge('queue', 'worker'), edge('worker', 'db')],
-    ['clicks->db'],
+    [
+      edge('creator', 'limiter'),
+      edge('limiter', 'create-api'),
+      edge('create-api', 'links'),
+    ],
   );
 }

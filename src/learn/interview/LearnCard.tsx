@@ -6,6 +6,8 @@ import { figViews } from '../exampleTask';
 import type { Learn, LearnState } from './useLearn';
 import { pickedRight } from './session';
 import { UPCOMING } from './questions';
+import { ExtLink } from './ExtLink';
+import { QuestionScreen } from './QuestionScreen';
 import '../TaskCard.css';
 import './LearnCard.css';
 
@@ -31,6 +33,7 @@ export interface LearnCardProps {
 
 export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) {
   const { question, session, step } = state;
+  const intro = state.intro ? question.intro : undefined;
   const total = question.steps.length;
   const n = session.step;
   const lastStep = n === total - 1;
@@ -76,6 +79,8 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
     refocus.current = e.detail === 0;
     fn();
   };
+
+  if (intro) return <QuestionScreen name={question.name} intro={intro} learn={learn} />;
 
   return (
     <div className="task learn" data-chrome="learn">
@@ -212,12 +217,47 @@ export function LearnCard({ state, learn, topology, snapshot }: LearnCardProps) 
           {session.said ? <p className="learn-why learn-said">{session.said}</p> : null}
         </div>
 
+        {step.interviewers && revealed && phase !== 'ask' ? (
+          <p className="learn-interviewers">
+            <span className="learn-more-title">Interviewers often ask... </span>
+            {step.interviewers.ask}{' '}
+            <span className="learn-hintline">{step.interviewers.hint}</span>
+          </p>
+        ) : null}
+
         {step.whatIf && phase === 'why' ? (
           <div className="card-float-actions">
             <button type="button" className="btn btn-sm" onClick={learn.whatIf}>
               {step.whatIf.label}
             </button>
           </div>
+        ) : null}
+
+        {lastStep && phase === 'why' && step.wrapUp ? (
+          <>
+            <div className="learn-block">
+              <h3 className="learn-more-title">
+                What the simulator can&apos;t show here
+              </h3>
+              <ul className="learn-list">
+                {step.wrapUp.cannotShow.map((c) => (
+                  <li key={c.say}>
+                    {c.say} (<ExtLink to={c.ref} />)
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="learn-block">
+              <h3 className="learn-more-title">Further reading</h3>
+              <ul className="learn-list">
+                {step.wrapUp.reading.map((r) => (
+                  <li key={r.ref.href}>
+                    <ExtLink to={r.ref} />. {r.note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </>
         ) : null}
 
         {lastStep && phase === 'why' ? (

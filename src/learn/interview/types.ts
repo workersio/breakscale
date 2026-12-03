@@ -55,14 +55,58 @@ export interface WhatIf {
   /** The button: "What if the cache restarts?" */
   readonly label: string;
   readonly node: string;
-  readonly fault: NodeFault;
+  /** A fault put on the part, as the inspector's buttons do. */
+  readonly fault?: NodeFault;
   readonly opts?: FailureOpts;
+  /** Or a setting changed in place, so the run carries on. One of the two is given. */
+  readonly patch?: Partial<NodeConfig>;
   /** Stages to watch, in order; the last one ticking ends the what-if. */
   readonly watch: readonly Stage[];
   readonly figs?: readonly Fig[];
   readonly facts: Facts;
   /** One sentence, with `{name}` holes. */
   readonly say: string;
+}
+
+/** A link out, always opened in a new tab. */
+export interface Ref {
+  /** The words the link carries. */
+  readonly text: string;
+  readonly href: string;
+}
+
+/** A line interviewers often ask, with a short answer hint, shown after a step's why. */
+export interface Interviewer {
+  readonly ask: string;
+  readonly hint: string;
+}
+
+/** What the last step says about the limits of the simulator and where to read on. */
+export interface WrapUp {
+  /** One plain sentence each, with a link to where it is taught. */
+  readonly cannotShow: readonly { readonly say: string; readonly ref: Ref }[];
+  readonly reading: readonly { readonly ref: Ref; readonly note: string }[];
+}
+
+/** A figure quoted from a named source, never measured here. */
+export interface Quoted {
+  /** "ByteByteGo assumes" */
+  readonly by: string;
+  readonly say: string;
+  readonly ref: Ref;
+}
+
+/** The screen before the first step: what the system must do, and rough sizes. */
+export interface Intro {
+  readonly title: string;
+  readonly does: readonly string[];
+  /** How well it must do it, as one named source states it. */
+  readonly how: { readonly by: Ref; readonly lines: readonly string[] };
+  readonly quoted: readonly Quoted[];
+  /** One line on how to get from per day to per second, and which side to design for. */
+  readonly method: string;
+  /** What this path is for, as Hello Interview frames it. */
+  readonly framing: { readonly say: string; readonly ref: Ref };
 }
 
 export interface LearnStep {
@@ -82,6 +126,10 @@ export interface LearnStep {
   /** One sentence, with `{name}` holes, said once the step has ticked. */
   readonly why: string;
   readonly whatIf?: WhatIf;
+  /** "Interviewers often ask...", shown once the step has said its why. */
+  readonly interviewers?: Interviewer;
+  /** Only the last step: the limits of the simulator, and further reading. */
+  readonly wrapUp?: WrapUp;
 }
 
 export interface Question {
@@ -90,6 +138,8 @@ export interface Question {
   readonly name: string;
   /** One line under the name. */
   readonly blurb: string;
+  /** The screen before the first step. */
+  readonly intro?: Intro;
   /** The design before the first step. */
   readonly start: () => Topology;
   readonly steps: readonly LearnStep[];

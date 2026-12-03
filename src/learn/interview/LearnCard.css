@@ -68,6 +68,43 @@
   color: var(--text);
 }
 
+.learn-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.learn-list {
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text-dim);
+}
+
+.learn-list li + li {
+  margin-top: var(--sp-1);
+}
+
+.learn-note,
+.learn-interviewers {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+.learn-hintline {
+  color: var(--text-dim);
+}
+
+.learn-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .learn-live:empty {
   display: none;
 }

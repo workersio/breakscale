@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Engine } from '../../sim/engine';
 import type { SimSnapshot, Topology } from '../../sim/types';
 import { findBottleneck } from '../bottleneck';
+import { probeValue } from '../exampleTask';
 import {
   acted,
   advanceSession,
@@ -74,7 +75,10 @@ function drive(
   if (!opts.whatIf) return done;
 
   const w = step.whatIf!;
-  engine.recordFailure(w.node, w.fault, w.opts);
+  if (w.patch) {
+    engine.updateNodeConfig(w.node, w.patch);
+    topology = applyChange(topology, { kind: 'config', node: w.node, patch: w.patch });
+  } else engine.recordFailure(w.node, w.fault!, w.opts);
   s = asked(s);
   waited = 0;
   while (s.phase === 'ask' && waited < 60_000) {
@@ -145,45 +149,121 @@ describe('every step holds its lesson, at several seeds', () => {
     }
   });
 
-  it('d: a queue absorbs the burst and the database stays calm', () => {
+  it('d: at the grown load the single database is stuck again, before the copies', () => {
+    for (const seed of SEEDS) {
+      const t = designAt(Q, 3);
+      const e = new Engine(t, seed);
+      runFor(e, THINK_MS + 8000);
+      const s = e.snapshot();
+      expect(node(s, 'db').utilization).toBeGreaterThan(0.9);
+      expect(s.system.errorRate).toBeGreaterThan(0.02);
+    }
+  });
+
+  it('d: copies share the misses, at the price of some stale reads', () => {
     for (const seed of SEEDS) {
       const r = drive(3, seed);
-      expect(node(r.snap, 'queue').queued).toBeGreaterThanOrEqual(100);
+      const db = node(r.snap, 'db');
+      expect(r.topology.nodes.find((n) => n.id === 'db')?.kind).toBe('replica');
+      expect(db.utilization).toBeLessThan(0.6);
       expect(r.snap.system.errorRate).toBeLessThan(0.02);
-      expect(node(r.snap, 'queue').shedRate).toBe(0);
+      expect(db.staleReadRate).toBeGreaterThan(0.01);
+      expect(db.staleReadRate).toBeLessThan(0.5);
+      expect(r.session.why).toMatch(/^The 3 copies shared the \d/);
+      expect(r.session.why).toMatch(/of reads came from a copy that was behind\./);
       if (seed === 1) console.log('[d seed 1]', r.tookMs, 'ms', r.session.why);
     }
   });
 
-  it('d: without the queue the same burst knocks the database over', () => {
+  it('d what-if: more lag means more stale reads', () => {
     for (const seed of SEEDS) {
-      const t = designAt(Q, 3);
-      const e = new Engine(t, seed);
-      let worst = 0;
-      for (let ms = 0; ms < 20_000; ms += 100) {
-        runFor(e, 100);
-        worst = Math.max(worst, e.snapshot().system.errorRate);
-      }
-      expect(worst).toBeGreaterThan(0.05);
-    }
-  });
-
-  it('d what-if: a stopped worker leaves counts waiting, and none are dropped', () => {
-    for (const seed of SEEDS) {
+      const before = drive(3, seed);
       const r = drive(3, seed, { whatIf: true });
-      expect(node(r.snap, 'queue').queued).toBeGreaterThanOrEqual(450);
-      expect(node(r.snap, 'queue').shedRate).toBe(0);
-      expect(r.snap.system.errorRate).toBeLessThan(0.05);
+      expect(node(r.snap, 'db').staleReadRate).toBeGreaterThanOrEqual(0.4);
+      expect(node(r.snap, 'db').staleReadRate).toBeGreaterThan(
+        node(before.snap, 'db').staleReadRate,
+      );
+      expect(r.session.said).toMatch(/^With 2(\.0)?s of lag, \d/);
       if (seed === 1) console.log('[d what-if seed 1]', r.tookMs, 'ms', r.session.said);
     }
   });
 
-  it('e: the finished design runs clean', () => {
+  /** The highest busy reading of a part over a stretch of a run. */
+  function peakBusy(t: Topology, seed: number, id: string, ms: number): number {
+    const e = new Engine(t, seed);
+    runFor(e, THINK_MS);
+    let worst = 0;
+    for (let at = 0; at < ms; at += 100) {
+      runFor(e, 100);
+      worst = Math.max(
+        worst,
+        probeValue({ of: 'busy', node: id }, t, e.snapshot()) ?? 0,
+      );
+    }
+    return worst;
+  }
+
+  it('e: a viral link spike is soaked up by the cache, so the database stays calm', () => {
     for (const seed of SEEDS) {
       const r = drive(4, seed);
-      expect(r.snap.system.errorRate).toBeLessThan(0.02);
-      expect(r.snap.system.goodputRps).toBeGreaterThan(800);
+      const p = r.session.peaks;
+      expect(p.peakLoad).toBeGreaterThan(5000);
+      expect(node(r.snap, 'cache').hitRate).toBeGreaterThan(0.9);
+      expect(p.dbPeak).toBeLessThan(0.4);
+      // The load landed on the API servers, which is where clicks failed.
+      expect(p.apiPeak).toBeGreaterThan(p.dbPeak!);
+      expect(p.failPeak).toBeGreaterThan(0.05);
       if (seed === 1) console.log('[e seed 1]', r.tookMs, 'ms', r.session.why);
+    }
+  });
+
+  it('e: it depends on the hit rate: the same spike with an even spread hits the database', () => {
+    for (const seed of SEEDS) {
+      const viral = drive(4, seed);
+      const spread = applyChange(viral.topology, {
+        kind: 'config',
+        node: 'client',
+        patch: { keySkew: 1.3 },
+      });
+      const spreadPeak = peakBusy(spread, seed, 'db', 14_000);
+      expect(spreadPeak).toBeGreaterThan(viral.session.peaks.dbPeak! * 1.3);
+    }
+  });
+
+  it('f: the limiter lets a steady few through and turns the rest away at once', () => {
+    for (const seed of SEEDS) {
+      const r = drive(5, seed);
+      const lim = node(r.snap, 'limiter');
+      expect(lim.admittedRate ?? 0).toBeLessThan(45);
+      expect(lim.admittedRate ?? 0).toBeGreaterThan(15);
+      expect(lim.throttledRate ?? 0).toBeGreaterThan(400);
+      expect(node(r.snap, 'links').utilization).toBeLessThan(0.5);
+      expect(r.session.why).toMatch(
+        /^Creators asked for \d+ new links a second\. The limiter let/,
+      );
+      if (seed === 1) console.log('[f seed 1]', r.tookMs, 'ms', r.session.why);
+    }
+  });
+
+  it('f what-if: with no limit the write path is stuck and finishes few of them', () => {
+    for (const seed of SEEDS) {
+      const r = drive(5, seed, { whatIf: true });
+      expect(node(r.snap, 'limiter').throttledRate ?? 0).toBe(0);
+      expect(node(r.snap, 'limiter').admittedRate ?? 0).toBeGreaterThan(300);
+      expect(node(r.snap, 'links').utilization).toBeGreaterThanOrEqual(0.9);
+      expect(node(r.snap, 'links').throughput).toBeLessThan(150);
+      if (seed === 1) console.log('[f what-if seed 1]', r.tookMs, 'ms', r.session.said);
+    }
+  });
+
+  it('g: the finished design settles', () => {
+    for (const seed of SEEDS) {
+      const r = drive(6, seed);
+      expect(node(r.snap, 'cache').hitRate).toBeGreaterThanOrEqual(0.7);
+      expect(node(r.snap, 'db').utilization).toBeLessThan(0.6);
+      expect(node(r.snap, 'links').utilization).toBeLessThan(0.5);
+      expect(r.session.why).toMatch(/^Final numbers: the cache answers \d/);
+      if (seed === 1) console.log('[g seed 1]', r.tookMs, 'ms', r.session.why);
     }
   });
 });
@@ -197,6 +277,19 @@ describe('the copy', () => {
     ...(s.predict?.choices ?? []),
     s.act?.label ?? '',
     s.whatIf?.label ?? '',
+    s.interviewers?.ask ?? '',
+    s.interviewers?.hint ?? '',
+    ...(s.wrapUp?.cannotShow.map((c) => c.say) ?? []),
+    ...(s.wrapUp?.reading.map((r) => r.note) ?? []),
+    ...(Q.intro
+      ? [
+          ...Q.intro.does,
+          ...Q.intro.how.lines,
+          ...Q.intro.quoted.map((q) => q.say),
+          Q.intro.method,
+          Q.intro.framing.say,
+        ]
+      : []),
   ]);
 
   it('has no em dash', () => {
@@ -209,6 +302,40 @@ describe('the copy', () => {
       const bare = (t: string) => t.replace(/\{\w+\}/g, '').replace('99 in 100', '');
       expect(bare(s.why)).not.toMatch(/\d/);
       if (s.whatIf) expect(bare(s.whatIf.say)).not.toMatch(/\d/);
+    }
+  });
+
+  it('puts digits only in the question screen, as labelled quotes with links', () => {
+    expect(Q.intro).toBeDefined();
+    for (const q of Q.intro!.quoted) {
+      expect(q.by).toMatch(/ assumes$/);
+      expect(q.ref.href).toMatch(/^https:\/\//);
+    }
+    // Nowhere else is a result number written by hand: banners, guesses and
+    // labels name no measured figure.
+    for (const s of Q.steps) {
+      expect(s.banner).not.toMatch(/\d/);
+      expect(s.whatIf?.label ?? '').not.toMatch(/\d/);
+    }
+  });
+
+  it('links only to https pages, six limits and five readings in the wrap-up', () => {
+    const w = Q.steps[Q.steps.length - 1]!.wrapUp!;
+    expect(w.cannotShow).toHaveLength(6);
+    expect(w.reading).toHaveLength(5);
+    for (const h of [
+      ...w.cannotShow.map((c) => c.ref.href),
+      ...w.reading.map((r) => r.ref.href),
+      Q.intro!.how.by.href,
+      Q.intro!.framing.ref.href,
+    ])
+      expect(h).toMatch(/^https:\/\//);
+  });
+
+  it('gives every step but the wrap-up an interviewer line', () => {
+    for (const s of Q.steps.slice(0, -1)) {
+      expect(s.interviewers?.ask.length ?? 0).toBeGreaterThan(10);
+      expect(s.interviewers?.hint.length ?? 0).toBeGreaterThan(10);
     }
   });
 

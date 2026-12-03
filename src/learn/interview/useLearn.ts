@@ -33,6 +33,8 @@ export interface LearnHost {
 
 export interface LearnState {
   readonly question: Question;
+  /** The question's own screen is showing, before step one. */
+  readonly intro: boolean;
   readonly session: Session;
   readonly step: LearnStep;
 }
@@ -47,6 +49,8 @@ export interface Learn {
   readonly choose: (i: number) => void;
   readonly act: () => void;
   readonly whatIf: () => void;
+  /** Leave the question's screen for the first step. */
+  readonly begin: () => void;
   readonly next: () => void;
   readonly back: () => void;
   /** Open this step again from its start. */
@@ -56,6 +60,7 @@ export interface Learn {
 interface Run {
   readonly id: string;
   readonly session: Session;
+  readonly intro: boolean;
 }
 
 /**
@@ -105,9 +110,9 @@ export function useLearn(
     trackLearn('learn_finish', qid);
   }, [reachedEnd, qid]);
 
-  const open = useCallback((q: Question, i: number) => {
+  const open = useCallback((q: Question, i: number, intro = false) => {
     hostRef.current.install(designAt(q, i));
-    setRun({ id: q.id, session: enter(q, i) });
+    setRun({ id: q.id, session: enter(q, i), intro });
   }, []);
 
   const start = useCallback(
@@ -119,7 +124,8 @@ export function useLearn(
       const from = isFinished(id) ? 0 : Math.min(saved, q.steps.length - 1);
       if (!hasStarted(id)) trackLearn('learn_start', id);
       sentFinish.current = null;
-      open(q, from);
+      // A question with a screen of its own opens on it when it starts from the top.
+      open(q, from, from === 0 && q.intro !== undefined);
     },
     [open],
   );
@@ -142,9 +148,14 @@ export function useLearn(
   const whatIf = useCallback(() => {
     if (!run || !step?.whatIf || run.session.phase !== 'why') return;
     const w = step.whatIf;
-    hostRef.current.inject(w.node, w.fault, w.opts);
+    if (w.patch) hostRef.current.config(w.node, w.patch);
+    else if (w.fault) hostRef.current.inject(w.node, w.fault, w.opts);
     setRun({ ...run, session: asked(run.session) });
   }, [run, step]);
+
+  const begin = useCallback(() => {
+    setRun((r) => (r && r.intro ? { ...r, intro: false } : r));
+  }, []);
 
   const go = useCallback(
     (i: number) => {
@@ -165,12 +176,16 @@ export function useLearn(
   }, [run, go]);
 
   return {
-    active: run && question && step ? { question, session: run.session, step } : null,
+    active:
+      run && question && step
+        ? { question, intro: run.intro, session: run.session, step }
+        : null,
     start,
     exit,
     choose: pick,
     act,
     whatIf,
+    begin,
     next,
     back,
     again,
