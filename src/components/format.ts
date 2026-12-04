@@ -113,7 +113,7 @@ export function formatMs(ms: number | null | undefined): string {
   if (v === 0) return '0ms';
   if (v < 0.1) return '<0.1ms';
   if (v < 10) return `${trim(v.toFixed(1))}ms`;
-  if (v < 1000) return `${Math.round(v)}ms`;
+  if (Math.round(v) < 1000) return `${Math.round(v)}ms`;
   if (v < 10_000) return `${trim((v / 1000).toFixed(1))}s`;
   return `${group(Math.round(v / 1000))}s`;
 }
@@ -144,7 +144,7 @@ export function formatRateBare(rps: number | null | undefined): string {
   if (v === 0) return '0';
   if (v < 0.1) return '<0.1';
   if (v < 10) return trim(v.toFixed(1));
-  if (v < 1000) return `${Math.round(v)}`;
+  if (Math.round(v) < 1000) return `${Math.round(v)}`;
   if (v < 10_000) return `${trim((v / 1000).toFixed(1))}k`;
   return `${Math.round(v / 1000)}k`;
 }
@@ -165,7 +165,7 @@ export function formatCount(n: number | null | undefined): string {
   // Exact up to 6 digits with separators — a request total is a fact, and
   // compacting `128,400` to `128k` throws away precision the student can see
   // changing. Only past a million does the exact digit stop being readable.
-  if (v < 1_000_000) return group(Math.round(v));
+  if (Math.round(v) < 1_000_000) return group(Math.round(v));
   return `${trim((v / 1_000_000).toFixed(1))}M`;
 }
 
@@ -226,9 +226,9 @@ export function formatCompact(n: number | null | undefined): string {
   // `0.04` rounds to `0.0` at one decimal, so it degrades to a bound instead.
   if (a < 0.05) return `${sign}<0.1`;
   if (a < 1) return `${sign}${trim(a.toFixed(1))}`;
-  if (a < 1000) return `${sign}${Math.round(a)}`;
+  if (Math.round(a) < 1000) return `${sign}${Math.round(a)}`;
   if (a < 10_000) return `${sign}${trim((a / 1000).toFixed(1))}k`;
-  if (a < 1_000_000) return `${sign}${Math.round(a / 1000)}k`;
+  if (Math.round(a / 1000) < 1000) return `${sign}${Math.round(a / 1000)}k`;
   return `${sign}${trim((a / 1_000_000).toFixed(1))}M`;
 }
 
