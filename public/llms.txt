@@ -30,10 +30,10 @@ system fail in the specific way that example is about.
 - 33 components: load balancers, caches, databases, queues, workers, CDNs,
   rate limiters, circuit breakers, read replicas, sharded stores, autoscalers,
   stream brokers, WebSocket gateways, serverless functions, bulkheads and more.
-- 23 worked examples, each isolating one failure mode, including reconstructions
+- 24 worked examples, each isolating one failure mode, including reconstructions
   of Netflix, Spotify, Discord, Uber, Twitter/X, Stripe and WhatsApp.
 - Chaos controls: crash a component, slow it, force errors, or cut a link.
-- A 100-term glossary explaining every metric and what it means in practice.
+- A 120-term glossary explaining every metric and what it means in practice.
   Readable as plain HTML at https://breakscale.vercel.app/glossary
 
 ## Links

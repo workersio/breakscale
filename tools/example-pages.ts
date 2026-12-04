@@ -1,7 +1,7 @@
 /**
  * Render one documentation page per bundled example.
  *
- * WHY THIS EXISTS. There are 23 worked examples, each a topology with a
+ * WHY THIS EXISTS. There are 24 worked examples, each a topology with a
  * lesson attached and notes written on the canvas explaining what to watch.
  * All of it lives inside the JS bundle, where no crawler and no AI assistant
  * reads it, and where nobody who has not already opened the app can find it.
