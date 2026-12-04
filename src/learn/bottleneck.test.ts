@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Engine } from '../sim/engine';
 import { PRESETS } from '../sim/presets';
 import type { FailureKind, FailureOpts, SimSnapshot, Topology } from '../sim/types';
-import { formatCount } from '../components/format';
+import { formatCount, formatRateBare } from '../components/format';
 import { findBottleneck, type Verdict } from './bottleneck';
 
 /**
@@ -136,6 +136,37 @@ describe('findBottleneck', () => {
     expect(run.verdict.text).toMatch(
       /^Nothing is full\. Rate Limiter is turning away \d+ a second on purpose/,
     );
+  });
+
+  it('names the part behind an open breaker, not the breaker', () => {
+    // At three times its load Payments API cannot keep up, so the breaker
+    // keeps tripping, and while it is open Payments API is left idle. A
+    // press in that window read "Nothing is full" while nearly every
+    // request failed. Every press has to point at Payments API.
+    const t = scaled(preset('circuit-breaker'), 3);
+    const payments = idOf(t, 'Payments API');
+    const breaker = idOf(t, 'Circuit Breaker');
+    const engine = new Engine(t, 1);
+    const elsewhere: string[] = [];
+    let open = 0;
+    for (let s = 1; s <= 40; s += 1) {
+      for (let i = 0; i < 10; i += 1) engine.advance(100);
+      if (s < 5) continue;
+      const snapshot = engine.snapshot();
+      const v = findBottleneck(t, snapshot);
+      if (v.kind !== 'problem' || v.nodeId !== payments) {
+        elsewhere.push(`${s}s ${v.kind}: ${v.text}`);
+      }
+      if (!v.text.includes('has stopped calling it')) continue;
+      open += 1;
+      // The rate in the sentence is the breaker's own number.
+      const rejected = snapshot.nodes[breaker]?.rejectedRate;
+      expect(v.text).toBe(
+        `Payments API: it failed too many of the calls sent to it, so Circuit Breaker has stopped calling it for now. Circuit Breaker fails ${formatRateBare(rejected)} requests a second straight away, to give it room to recover.`,
+      );
+    }
+    expect(elsewhere).toEqual([]);
+    expect(open).toBeGreaterThan(10);
   });
 
   it('names an injected fault first, with what it caused', () => {
