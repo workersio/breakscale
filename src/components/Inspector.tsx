@@ -1420,8 +1420,8 @@ const KIND_FIELD_OVERRIDES: Partial<
     queueLimit: {
       term: 'retention',
       label: 'Retention',
-      unit: 'messages kept, per partition',
-      hint: 'How far back the log keeps messages. A consumer group that falls further behind than this skips ahead, and the skipped messages are lost to it.',
+      unit: 'messages kept, across all partitions',
+      hint: 'How far back the log keeps messages, counted across all its partitions together. A consumer group that falls further behind than this skips ahead, and the skipped messages are lost to it.',
     },
   },
   autoscaler: {
