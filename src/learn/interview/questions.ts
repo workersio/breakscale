@@ -1,4 +1,6 @@
 import { CHAT_APP } from './chatApp';
+import { HOTEL_RESERVATION } from './hotelReservation';
+import { MESSAGE_QUEUE } from './messageQueue';
 import { NEWS_FEED } from './newsFeed';
 import { NOTIFICATION_SYSTEM } from './notificationSystem';
 import { PAYMENT_SYSTEM } from './paymentSystem';
@@ -21,6 +23,8 @@ export const QUESTIONS: readonly Question[] = [
   CHAT_APP,
   VIDEO_STREAMING,
   PAYMENT_SYSTEM,
+  MESSAGE_QUEUE,
+  HOTEL_RESERVATION,
 ];
 
 export function questionById(id: string | null | undefined): Question | undefined {

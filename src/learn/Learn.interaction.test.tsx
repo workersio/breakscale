@@ -439,7 +439,9 @@ describe('the way in', { timeout: 30_000 }, () => {
     );
     expect(document.querySelector('.tour-card')).toBeNull();
     expect(maybeButton('Start: Scale from zero to millions of users')).toBeDefined();
-    expect(document.querySelector('.start-here')?.textContent).toContain('8 questions');
+    expect(document.querySelector('.start-here')?.textContent).toContain(
+      `${QUESTIONS.length} questions`,
+    );
   });
 
   it('starts the question, and the tour never shows after it', () => {
@@ -506,9 +508,9 @@ describe('the way in', { timeout: 30_000 }, () => {
       .getElementById('learn-picker-title')!
       .closest('[role="dialog"]')!;
     expect(dialog.textContent).toContain('basics to harder ideas');
-    expect(dialog.textContent).toContain('1 of 8 done');
+    expect(dialog.textContent).toContain(`1 of ${QUESTIONS.length} done`);
     const rows = [...dialog.querySelectorAll('.lp-step')];
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(QUESTIONS.length);
     expect(rows.map((r) => r.querySelector('.lp-step-title')?.textContent)).toEqual(
       QUESTIONS.map((q) => q.name),
     );
@@ -526,7 +528,7 @@ describe('the way in', { timeout: 30_000 }, () => {
 
   it('opens the list from "See all 8 questions" on the welcome card', () => {
     mount();
-    press(button('See all 8 questions'));
+    press(button(`See all ${QUESTIONS.length} questions`));
     expect(document.getElementById('learn-picker-title')).not.toBeNull();
     press(button('Start question 5, Design a news feed'));
     expect(count()).toContain('Design a news feed');
