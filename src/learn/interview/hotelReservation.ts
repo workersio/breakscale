@@ -147,7 +147,7 @@ export const HOTEL_RESERVATION: Question = {
           { probe: { of: 'failing' }, label: 'guests failing' },
         ],
         facts: { failing: { probe: { of: 'failing' }, as: 'pct' } },
-        say: '{failing} still failed. More servers do not shorten a line at the database.',
+        say: '{failing} still failed. Servers were not the limit, the line at the database is.',
       },
     },
     {

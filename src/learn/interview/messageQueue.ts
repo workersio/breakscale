@@ -128,7 +128,7 @@ export const MESSAGE_QUEUE: Question = {
         now: { probe: { of: 'waiting', node: 'queue' }, as: 'count' },
         refused: { probe: { of: 'refused', node: 'queue' }, as: 'rate', peak: true },
       },
-      why: 'The line peaked at {depth} of {limit} jobs, then drained to {now}. Senders were answered at once, and {refused} a second were turned away at worst.',
+      why: 'The line peaked at {depth} of {limit} jobs, then drained to {now}. Senders were answered at once. Turned away at worst: {refused} a second.',
       interviewers: {
         ask: 'What happens when the queue is full?',
         hint: 'Pick one on purpose. Refuse new work so senders back off and retry later, or drop the oldest work.',
@@ -318,7 +318,7 @@ export const MESSAGE_QUEUE: Question = {
         },
         lag: { probe: { of: 'behindGroup', node: 'broker', group: 0 }, as: 'count' },
       },
-      why: '{instances} readers on {partitions} lanes finished {rate} a second at most, against {rateBefore} before. Lag kept growing and is now {lag}.',
+      why: '{instances} readers on {partitions} lanes finished {rate} a second at most, against {rateBefore} before. Lag kept growing and ended at {lag}.',
       interviewers: {
         ask: 'How many consumers should I run?',
         hint: 'No more than partitions. A partition is the unit of parallel work in a group, and spare readers sit idle.',

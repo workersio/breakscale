@@ -197,7 +197,7 @@ describe('every message queue step holds its lesson, at seeds 1 to 5', () => {
       expect(Number(m![1])).toBeLessThan(Number(m![2]));
       expect(Number(m![2])).toBe(QUEUE_LIMIT);
       expect(Number(m![3])).toBeLessThan(5);
-      expect(r.session.why).toMatch(/0 a second were turned away at worst\.$/);
+      expect(r.session.why).toMatch(/Turned away at worst: 0 a second\.$/);
       if (seed === 1) console.log('[1 seed 1]', r.session.why);
     }
   });
@@ -283,7 +283,7 @@ describe('every message queue step holds its lesson, at seeds 1 to 5', () => {
 
       const r = drive(2, seed);
       const m =
-        /^(\d+) readers on (\d+) lanes finished (\d+) a second at most, against (\d+) before\. Lag kept growing and is now (\d+)\./.exec(
+        /^(\d+) readers on (\d+) lanes finished (\d+) a second at most, against (\d+) before\. Lag kept growing and ended at (\d+)\./.exec(
           r.session.why ?? '',
         );
       expect(m, r.session.why ?? '').not.toBeNull();
