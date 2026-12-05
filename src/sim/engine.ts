@@ -171,6 +171,13 @@ interface Ev extends Timed {
   req: Req | null;
   /** Monotonic guard so a stale timer for a recycled request is ignored. */
   token: number;
+  /**
+   * EV_RETRY only: the edge to send the failed call down again, and which
+   * try that is. Kept on the event, not the request, because a request that
+   * called several parts can have a retry waiting for each of them.
+   */
+  edgeId: string;
+  attempt: number;
 }
 
 /* ------------------------------------------------------------------ *
@@ -282,10 +289,8 @@ interface Req {
    * every request but those messages, and on them too when no tally ran.
    */
   queuedIn: Tally | null;
-  /** Node that must be re-called on retry (the downstream target). */
+  /** The edge this call was sent down, so a retry of it goes the same way. */
   retryTarget: string;
-  /** Attempt number for a scheduled retry. */
-  retryAttempt: number;
   /** Own service time already spent at this node, part of parent latency accounting. */
   ownMs: number;
   /** Free-list link. */
@@ -784,6 +789,9 @@ interface ParkedEv {
   time: number;
   req: Req | null;
   token: number;
+  /** EV_RETRY only: the call to send again, as on the event. */
+  edgeId: string;
+  attempt: number;
   /** EV_PAUSE_ANSWER only: the call's caller, and what the call said. */
   parent: Req | null;
   parentToken: number;
@@ -1565,7 +1573,7 @@ export class Engine implements BehaviourCtx {
       if (p.kind === EV_PAUSE_ANSWER && p.req !== null) {
         this.pausedAnswers.set(p.req, p);
       }
-      this.push(this.now, p.kind, nodeId, p.req, p.token);
+      this.push(this.now, p.kind, nodeId, p.req, p.token, p.edgeId, p.attempt);
     }
   }
 
@@ -1601,7 +1609,9 @@ export class Engine implements BehaviourCtx {
     // A stale event stays stale; there is nothing to keep.
     if (ev.req !== null && ev.req.token !== ev.token) return true;
     if (ev.kind === EV_PAUSE_ADMIT) pause.waiting++;
-    pause.parked.push(parkedEv(ev.kind, ev.time, ev.req, ev.token));
+    pause.parked.push(
+      parkedEv(ev.kind, ev.time, ev.req, ev.token, ev.edgeId, ev.attempt),
+    );
     return true;
   }
 
@@ -2214,14 +2224,13 @@ export class Engine implements BehaviourCtx {
   /**
    * Book how one crossing ended against the edge it crossed.
    *
-   * `viaEdge`, not `retryTarget`: a node that retries its own downstream
-   * rewrites its request's retryTarget to that downstream edge, so by the
-   * time its answer travels back the field names the wrong wire. Only the
-   * stubs for a cut or lossy link leave viaEdge empty, and theirs is the one
-   * case where the cut or the loss happened on this edge. A cut or a loss
-   * reported up from further down is, on this edge, a failure. So is a
-   * refusal from further down: a child whose own call failed was let in by
-   * this edge's target, which turns calls away only before calling onward.
+   * By `viaEdge`, the wire the call crossed. Only the stubs for a cut or
+   * lossy link leave it empty and name their edge in `retryTarget` instead,
+   * and theirs is the one case where the cut or the loss happened on this
+   * edge. A cut or a loss reported up from further down is, on this edge, a
+   * failure. So is a refusal from further down: a child whose own call
+   * failed was let in by this edge's target, which turns calls away only
+   * before calling onward.
    */
   private countOutcome(child: Req, ok: boolean, reason: FailureReason): void {
     const stub = child.viaEdge === '';
@@ -2871,7 +2880,9 @@ export class Engine implements BehaviourCtx {
         this.pumpWorker(state);
         break;
       case EV_RETRY:
-        if (ev.req && ev.req.token === ev.token) this.onRetry(state, ev.req);
+        if (ev.req && ev.req.token === ev.token) {
+          this.onRetry(state, ev.req, ev.edgeId, ev.attempt);
+        }
         break;
       case EV_LINK_ARRIVE:
         // The request finished crossing an edge with a latencyMs and is only
@@ -4458,7 +4469,12 @@ export class Engine implements BehaviourCtx {
   }
 
   /** A backoff delay elapsed: re-issue the failed downstream call. */
-  private onRetry(state: NodeState, parent: Req): void {
+  private onRetry(
+    state: NodeState,
+    parent: Req,
+    edgeId: string,
+    attempt: number,
+  ): void {
     if (parent.resolved) return;
     // The thread waiting out this backoff died with its node (see
     // reclaimParked). Nobody is left to make the call; the join fails it.
@@ -4466,12 +4482,12 @@ export class Engine implements BehaviourCtx {
       this.childResolved(parent, false, parent.lostReason, 0);
       return;
     }
-    const edge = state.out.find((e) => e.id === parent.retryTarget);
+    const edge = state.out.find((e) => e.id === edgeId);
     if (!edge) {
       this.childResolved(parent, false, 'no-route', 0);
       return;
     }
-    this.sendChild(state, parent, edge, parent.retryAttempt);
+    this.sendChild(state, parent, edge, attempt);
   }
 
   private childResolvedFrom(
@@ -4520,12 +4536,18 @@ export class Engine implements BehaviourCtx {
           // instead of a progression the student can watch develop.
           const backoff = RETRY_BASE_BACKOFF_MS * pow(2, attempt - 1);
           const delay = backoff * (0.5 + this.rng.next());
-          parent.retryTarget = edge.id;
-          parent.retryAttempt = attempt;
           const log = this.opLog;
           if (log !== null)
             log.retry(this.now, parent.rid, parentState.id, edge.to, attempt);
-          this.push(this.now + delay, EV_RETRY, parentState.id, parent, parent.token);
+          this.push(
+            this.now + delay,
+            EV_RETRY,
+            parentState.id,
+            parent,
+            parent.token,
+            edge.id,
+            attempt,
+          );
           return;
         }
       }
@@ -5285,6 +5307,8 @@ export class Engine implements BehaviourCtx {
     nodeId: string,
     req: Req | null,
     token: number,
+    edgeId = '',
+    attempt = 0,
   ): void {
     const ev = this.freeEv.pop();
     if (ev) {
@@ -5294,10 +5318,21 @@ export class Engine implements BehaviourCtx {
       ev.nodeId = nodeId;
       ev.req = req;
       ev.token = token;
+      ev.edgeId = edgeId;
+      ev.attempt = attempt;
       this.heap.push(ev);
       return;
     }
-    this.heap.push({ time, seq: this.seq++, kind, nodeId, req, token });
+    this.heap.push({
+      time,
+      seq: this.seq++,
+      kind,
+      nodeId,
+      req,
+      token,
+      edgeId,
+      attempt,
+    });
   }
 
   private releaseEv(ev: Ev): void {
@@ -5337,7 +5372,6 @@ export class Engine implements BehaviourCtx {
       pooled.ackedIn = null;
       pooled.queuedIn = null;
       pooled.retryTarget = '';
-      pooled.retryAttempt = 0;
       pooled.ownMs = 0;
       pooled.resolved = false;
       pooled.replyLost = false;
@@ -5383,7 +5417,6 @@ export class Engine implements BehaviourCtx {
       ackedIn: null,
       queuedIn: null,
       retryTarget: '',
-      retryAttempt: 0,
       ownMs: 0,
       next: null,
       resolved: false,
@@ -5657,12 +5690,16 @@ function parkedEv(
   time: number,
   req: Req | null,
   token: number,
+  edgeId = '',
+  attempt = 0,
 ): ParkedEv {
   return {
     kind,
     time,
     req,
     token,
+    edgeId,
+    attempt,
     parent: null,
     parentToken: 0,
     ok: false,
