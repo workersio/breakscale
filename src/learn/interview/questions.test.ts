@@ -17,6 +17,8 @@ const ORDER = [
   'chat-app',
   'video-streaming',
   'payment-system',
+  'message-queue',
+  'hotel-reservation',
 ];
 
 const textOf = (q: Question): string[] => [
@@ -48,7 +50,7 @@ const textOf = (q: Question): string[] => [
 ];
 
 describe('the course', () => {
-  it('lists the eight questions in course order, ids unique', () => {
+  it('lists every question in course order, ids unique', () => {
     expect(QUESTIONS.map((q) => q.id)).toEqual(ORDER);
     expect(new Set(QUESTIONS.map((q) => q.name)).size).toBe(QUESTIONS.length);
   });
@@ -58,7 +60,8 @@ describe('the course', () => {
     expect(questionById('nope')).toBeUndefined();
     expect(questionAfter('scale-from-zero')?.id).toBe('url-shortener');
     expect(questionAfter('news-feed')?.id).toBe('chat-app');
-    expect(questionAfter('payment-system')).toBeUndefined();
+    expect(questionAfter('payment-system')?.id).toBe('message-queue');
+    expect(questionAfter('hotel-reservation')).toBeUndefined();
   });
 });
 

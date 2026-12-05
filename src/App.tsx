@@ -4053,7 +4053,12 @@ export default function App() {
   const learnMarks = useMemo(
     () =>
       learnShown && learn.active && snapshot
-        ? doubleChargeMarks(learn.active.step, topology, snapshot)
+        ? doubleChargeMarks(
+            learn.active.step,
+            topology,
+            snapshot,
+            learn.active.question.twiceLabel,
+          )
         : undefined,
     [learnShown, learn.active, topology, snapshot],
   );

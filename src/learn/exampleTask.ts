@@ -48,6 +48,8 @@ export type Probe =
   | { readonly of: 'refused'; readonly node: string }
   /** Messages a stream's readers are behind, summed over groups. */
   | { readonly of: 'behind'; readonly node: string }
+  /** Messages one reader group of a stream is behind, by the order of its edges from the stream (0 is the first). */
+  | { readonly of: 'behindGroup'; readonly node: string; readonly group: number }
   /** Messages a stream removed by retention, a second. */
   | { readonly of: 'expired'; readonly node: string }
   /** Total slots, `capacity * instances`, as set. */
@@ -300,6 +302,8 @@ export function probeValue(
       );
     case 'behind':
       return s.consumerLagByGroup ? sum(s.consumerLagByGroup) : (s.consumerLag ?? null);
+    case 'behindGroup':
+      return s.consumerLagByGroup?.[probe.group] ?? null;
     case 'expired':
       return s.retentionDropRate ?? 0;
     case 'running':
