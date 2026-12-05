@@ -38,11 +38,12 @@ export function doubleChargeMarks(
   step: LearnStep,
   topology: Topology,
   snapshot: SimSnapshot,
+  label = 'Charged twice',
 ): ReadonlyMap<string, string> | undefined {
   if (!measuresDoubleCharges(step)) return undefined;
   const provider = topology.nodes.find((n) => (n.config.chargeable ?? 0) > 0);
   if (!provider) return undefined;
   const n = probeValue(DOUBLE_CHARGES, topology, snapshot);
   if (n === null || n < 1) return undefined;
-  return new Map([[provider.id, `Charged twice: ${Math.round(n)}`]]);
+  return new Map([[provider.id, `${label}: ${Math.round(n)}`]]);
 }

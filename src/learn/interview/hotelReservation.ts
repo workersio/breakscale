@@ -48,6 +48,7 @@ const PRIMER: Ref = {
 export const HOTEL_RESERVATION: Question = {
   id: 'hotel-reservation',
   name: 'Design a hotel reservation system',
+  twiceLabel: 'Booked twice',
   blurb:
     'Booking a room is a write that must happen once. Watch the line, the repeat and the lost confirmation.',
   intro: {

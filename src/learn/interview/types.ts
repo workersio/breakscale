@@ -165,4 +165,9 @@ export interface Question {
   /** The design before the first step. */
   readonly start: () => Topology;
   readonly steps: readonly LearnStep[];
+  /**
+   * The canvas badge for work done twice, in this question's words: "Booked
+   * twice" for a room. "Charged twice" when absent.
+   */
+  readonly twiceLabel?: string;
 }
