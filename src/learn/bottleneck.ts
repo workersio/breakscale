@@ -27,6 +27,9 @@ import { formatFactor } from '../components/faultWiring';
  *    the answer.
  *  - A limiter or shedder refusing work is doing its job, so it is never
  *    called the problem.
+ *  - A circuit failing calls fast is protecting the part behind it, which
+ *    failed first. That part is the answer, the same way the part a caller
+ *    gave up on is.
  *  - A fault the student injected is named first, because it is the cause
  *    they set up.
  */
@@ -67,6 +70,12 @@ const NEVER_FULL: ReadonlySet<NodeKind> = new Set([
   'pubsub',
   ...GATES,
 ]);
+
+/**
+ * Gates with a circuit. Every request they refuse is one failed fast because
+ * the part behind them failed too often: `rejectedRate` counts nothing else.
+ */
+const CIRCUITS: ReadonlySet<NodeKind> = new Set(['breaker', 'sidecar']);
 
 /** Kinds that hold work for someone else to read, so their depth is not their own load. */
 const BUFFERS: ReadonlySet<NodeKind> = new Set(['queue', 'streambroker', 'retryqueue']);
@@ -290,7 +299,22 @@ export function findBottleneck(topology: Topology, snapshot: SimSnapshot): Verdi
     };
   }
 
-  // 4. Nothing is struggling. A gate refusing work is doing its job.
+  // 4. A circuit failing calls fast. While it is open the part behind it is
+  // left alone and looks idle, so without this a press between two trips
+  // read "nothing is full" while nearly every request failed.
+  const circuit = readings
+    .filter((r) => CIRCUITS.has(r.node.kind) && (r.s.rejectedRate ?? 0) >= MIN_RATE)
+    .sort((a, b) => (b.s.rejectedRate ?? 0) - (a.s.rejectedRate ?? 0))[0];
+  const behind = circuit ? protectedBy(circuit, topology, byId) : undefined;
+  if (circuit && behind) {
+    return {
+      kind: 'problem',
+      nodeId: behind.node.id,
+      text: `${behind.node.label}: it failed too many of the calls sent to it, so ${circuit.node.label} has stopped calling it for now. ${circuit.node.label} fails ${rate(circuit.s.rejectedRate ?? 0)} requests a second straight away, to give it room to recover.`,
+    };
+  }
+
+  // 5. Nothing is struggling. A gate refusing work is doing its job.
   const gate = readings
     .map((r) => ({ r, n: gateRefusals(r) }))
     .filter((g) => g.n >= MIN_RATE)
@@ -517,6 +541,21 @@ function gateRefusals(r: Reading): number {
     (s.rejectedRate ?? 0) +
     (s.bulkheadRejectedRate ?? 0)
   );
+}
+
+/**
+ * The part a circuit is protecting: what it calls. With more than one, the
+ * one failing the largest share of its work, since that is what trips it.
+ */
+function protectedBy(
+  circuit: Reading,
+  topology: Topology,
+  byId: ReadonlyMap<string, Reading>,
+): Reading | undefined {
+  return callees(topology, circuit.node.id)
+    .map((id) => byId.get(id))
+    .filter((r): r is Reading => r !== undefined)
+    .sort((a, b) => b.s.errorRate - a.s.errorRate)[0];
 }
 
 function rate(n: number): string {
