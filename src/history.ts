@@ -512,7 +512,12 @@ export function syncEngine(engine: EngineLike, from: Topology, to: Topology): vo
       const prev = from.nodes[i]!;
       const next = to.nodes[i]!;
       if (!configEqual(prev.config, next.config)) {
-        engine.updateNodeConfig(next.id, { ...next.config });
+        // Explicit undefined clears optional keys via Object.assign in the engine.
+        const patch: Record<string, unknown> = { ...next.config };
+        for (const key of Object.keys(prev.config)) {
+          if (!(key in next.config)) patch[key] = undefined;
+        }
+        engine.updateNodeConfig(next.id, patch);
       }
     }
     return;
