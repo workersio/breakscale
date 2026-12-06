@@ -192,6 +192,46 @@ describe('a cache that tracks keys', () => {
     expect(c1.cachedKeys).toBe(0);
   });
 
+  it('invalidates writes through intermediate hops behind a keyed cache', () => {
+    const chained = design({ keys: 64, twoCaches: true });
+    chained.nodes.find((n) => n.id === 'db')!.config.readFraction = 0;
+    const twoCaches = runFor(chained, 10).snapshot().nodes;
+    expect(twoCaches.c1!.hitRate).toBe(0);
+    expect(twoCaches.c1!.cachedKeys).toBe(0);
+    expect(twoCaches.c2!.hitRate).toBe(0);
+    expect(twoCaches.c2!.cachedKeys).toBe(0);
+
+    const viaLb: Topology = {
+      nodes: [
+        (() => {
+          const c = node('client', 'client');
+          c.config.rps = 200;
+          return c;
+        })(),
+        (() => {
+          const cdn = node('cdn', 'cdn');
+          cdn.config.hitRate = 0.8;
+          cdn.config.cacheKeys = 64;
+          return cdn;
+        })(),
+        node('lb', 'lb'),
+        (() => {
+          const db = node('db', 'db');
+          db.config.readFraction = 0;
+          return db;
+        })(),
+      ],
+      edges: [
+        { id: 'e0', from: 'client', to: 'cdn', weight: 1 },
+        { id: 'e1', from: 'cdn', to: 'lb', weight: 1 },
+        { id: 'e2', from: 'lb', to: 'db', weight: 1 },
+      ],
+    };
+    const cdnStats = runFor(viaLb, 10).snapshot().nodes.cdn!;
+    expect(cdnStats.hitRate).toBe(0);
+    expect(cdnStats.cachedKeys).toBe(0);
+  });
+
   it('works the same on a CDN', () => {
     const t = design({ keys: 16 });
     const cdn = node('cdn', 'c1');
