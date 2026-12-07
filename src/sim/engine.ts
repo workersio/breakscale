@@ -3255,7 +3255,9 @@ export class Engine implements BehaviourCtx {
     if (firstLive < 0) return null;
 
     if (uniform) {
-      // Least-loaded: fewest queued+busy relative to capacity, ties by index.
+      // Least-loaded: fewest queued+busy relative to the slots of every live
+      // instance, ties by index. Dividing by one instance's capacity made a
+      // server running four copies look as full as one running a single copy.
       let best: SimEdge | null = null;
       let bestLoad = Infinity;
       for (let i = 0; i < out.length; i++) {
@@ -3268,8 +3270,7 @@ export class Engine implements BehaviourCtx {
           load = own(this, target);
         } else {
           const depth = target.busy + (target.waiting.length - target.waitHead);
-          const cap = target.config.capacity > 0 ? target.config.capacity : 1;
-          load = depth / cap;
+          load = depth / this.effectiveCapacity(target);
         }
         if (load < bestLoad) {
           bestLoad = load;
