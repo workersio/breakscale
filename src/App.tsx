@@ -187,6 +187,8 @@ import type { FaultApplier, HistoryEntry, HistorySnapshot } from './history';
 import { ShareLinkTooLargeError, decodeTopology, hasShareHash } from './share';
 import { ID_PARAM, ShareStoreError, fetchStored, hasStoredLink } from './share/store';
 import { challengeLink, exampleParam, routedHref } from './urlRoute';
+import { handInHref, readHandIn, restoreHandIn, withoutHandIn } from './handIn';
+import type { HandInOpened } from './handIn';
 import {
   buildLink,
   designTopology,
@@ -773,6 +775,22 @@ function dropShareLink(): void {
   }
 }
 
+/**
+ * What a hand-in link says when it cannot open as one. It still opens as a
+ * design; what it cannot have is a verdict, since the brief it would be
+ * judged against is not the one it was made for.
+ */
+function handInRefused(opened: Exclude<HandInOpened, { ok: true }>): string {
+  switch (opened.reason) {
+    case 'unknown':
+      return 'Opened a design handed in for a challenge this version of Breakscale does not have. It opens as a plain design, without a check.';
+    case 'changed':
+      return `Opened a design handed in for an earlier version of ${opened.challenge.name}. The challenge has changed since, so it opens as a plain design, without a check.`;
+    case 'unreadable':
+      return `Opened a design handed in for ${opened.challenge.name}, but the link does not say which part is which, so it opens as a plain design, without a check.`;
+  }
+}
+
 /** Every traffic source on the canvas. Presets routinely have several. */
 function findClients(t: Topology): SimNode[] {
   return t.nodes.filter((n) => n.kind === 'client');
@@ -1017,12 +1035,46 @@ export default function App() {
   const [sharePending, setSharePending] = useState(shareHashPresent);
 
   /**
+   * The brief whose canvas holds a design someone handed in, opened from a
+   * hand-in link and not changed since, or null.
+   *
+   * It is held the way a share link is: nothing is written while it is, so
+   * the reader's own attempt at that brief, and their record of passing it,
+   * stay as they were. Their first change makes the design theirs, and from
+   * then it is saved as their attempt like any other. The refs are for the
+   * handlers that run inside the same tick as the link opening, and the
+   * design is the very object the link opened: held means the canvas is
+   * still that object, which a history entry with no change in it, like
+   * the one leaving the brief makes, does not undo.
+   */
+  const [handIn, setHandIn] = useState<string | null>(null);
+  const handInRef = useRef<string | null>(null);
+  const handInDesignRef = useRef<Topology | null>(null);
+  /** Let go of a hand-in: the canvas is the reader's, and the link goes. */
+  const endHandIn = useCallback(() => {
+    if (handInRef.current === null) return;
+    handInRef.current = null;
+    handInDesignRef.current = null;
+    setHandIn(null);
+    dropShareLink();
+    try {
+      const href = window.location.href;
+      const next = withoutHandIn(href);
+      if (next !== href) window.history.replaceState(window.history.state, '', next);
+    } catch {
+      // A locked-down location: the link stays, and a reload opens it again.
+    }
+  }, []);
+
+  /**
    * The share dialog, and which opening of it this is. The dialog keeps
    * the links it built; a new key on each opening forgets them, so a link
    * built for an earlier version of the design is never offered again.
    */
   const [shareOpen, setShareOpen] = useState(false);
   const [shareSession, setShareSession] = useState(0);
+  /** The dialog was opened to hand in the brief on the canvas. */
+  const [shareHandIn, setShareHandIn] = useState(false);
   /**
    * A break's replay, set when the break-it panel opens the dialog, so the
    * dialog's run link is that break and not the run on screen. Null otherwise.
@@ -1721,6 +1773,13 @@ export default function App() {
     // design with someone else's before they had touched anything. A URL
     // preset (?preset=...) holds the write on the same policy.
     if ((sharePending || urlPreset) && challengeId === null) return;
+    // A handed-in design on the brief's canvas is someone else's until the
+    // reader changes it, so it does not replace their attempt. A change
+    // makes it theirs, and it is saved from here like any attempt.
+    if (handIn !== null && handIn === challengeId) {
+      if (topology === handInDesignRef.current) return;
+      endHandIn();
+    }
     // Debounced: dragging a node or a slider must not write on every frame.
     // Between a change and the write, the work genuinely is not saved yet,
     // and the indicator says so rather than reassuring early.
@@ -1734,7 +1793,17 @@ export default function App() {
       setSaveState('saved');
     }, 400);
     return () => window.clearTimeout(id);
-  }, [topology, rps, presetId, sharePending, challengeId, urlPreset, updateStore]);
+  }, [
+    topology,
+    rps,
+    presetId,
+    sharePending,
+    challengeId,
+    urlPreset,
+    handIn,
+    endHandIn,
+    updateStore,
+  ]);
 
   /* ---------------- undo / redo ---------------- */
 
@@ -1940,13 +2009,19 @@ export default function App() {
    * route ends it: Leave, opening something else, or an undo past the start.
    */
   const switchWorkspace = useCallback(
-    (to: string | null) => {
+    (to: string | null, opts: { keepLink?: boolean } = {}) => {
       const from = challengeLiveRef.current;
       if (from === to) return;
       const out = snapRef.current;
       const leaving = from ? challengeById(from) : undefined;
+      // A handed-in design nobody has changed is not the reader's attempt.
+      const held =
+        from !== null &&
+        handInRef.current === from &&
+        topoLiveRef.current === handInDesignRef.current;
+      if (held) endHandIn();
       if (leaving) {
-        updateStore((s) => withAttempt(s, leaving, topoLiveRef.current));
+        if (!held) updateStore((s) => withAttempt(s, leaving, topoLiveRef.current));
       } else if (!sharePendingRef.current) {
         saveSession({
           topology: topoLiveRef.current,
@@ -1963,7 +2038,8 @@ export default function App() {
           stamp: storedSessionRaw(),
         };
         // The canvas is no longer the link's, and boot puts a link first.
-        dropShareLink();
+        // A hand-in is still the link's: a reload opens it again.
+        if (!opts.keepLink) dropShareLink();
       }
       if (to === null) {
         // Set after any commit the caller made first, which clears it.
@@ -1977,7 +2053,7 @@ export default function App() {
       challengeLiveRef.current = to;
       setChallengeId(to);
     },
-    [updateStore],
+    [updateStore, endHandIn],
   );
 
   /**
@@ -3330,6 +3406,8 @@ export default function App() {
   const handleVerdict = useCallback(
     (verdict: Verdict, brief: Challenge) => {
       if (verdict.status !== 'passed') return;
+      // A handed-in design passing is not the reader passing.
+      if (handInRef.current === brief.id) return;
       updateStore((s) =>
         withPass(s, brief, attemptFor(s, brief)?.hintsShown ?? 0, new Date()),
       );
@@ -3379,6 +3457,9 @@ export default function App() {
         ...(faults.length > 0 ? { faults } : {}),
         seed: run.seed,
       };
+      // Watching one of the check's runs is not a change to the design, so a
+      // handed-in design is still held while its run plays.
+      if (handInDesignRef.current === t) handInDesignRef.current = watch;
       history.commit('watch run', snapRef.current, true);
       installDesign(watch, false);
       setRunning(true);
@@ -3641,9 +3722,32 @@ export default function App() {
     void opening.then((result) => {
       if (cancelled) return;
       if (result.status === 'ok') {
-        // Opens in the reader's own workspace, never in a brief's. Boot
-        // already chose that whenever a link is on the URL; this is the same
-        // rule where the link lands, so nothing can open one into a brief.
+        // A hand-in opens as the brief it attempts, with the design on the
+        // brief's canvas, held so that nothing of the reader's is written
+        // over. The check then runs on it here, as it would for any design
+        // on a brief's canvas: nothing about the verdict came with the link.
+        const link = readHandIn(window.location.search);
+        const handed = link ? restoreHandIn(link, result.topology) : null;
+        if (handed?.ok) {
+          handInRef.current = handed.challenge.id;
+          handInDesignRef.current = handed.topology;
+          setHandIn(handed.challenge.id);
+          switchWorkspace(handed.challenge.id, { keepLink: true });
+          setRps(clientRps(handed.topology));
+          setPresetId(handed.challenge.presetId);
+          installDesign(handed.topology, true);
+          toastSeq.current += 1;
+          setToast({
+            text: `Opened a design handed in for ${handed.challenge.name}. The check runs here, on this machine.`,
+            id: toastSeq.current,
+          });
+          return;
+        }
+        // Everything else opens in the reader's own workspace, never in a
+        // brief's. Boot already chose that whenever a link is on the URL;
+        // this is the same rule where the link lands. A hand-in that does
+        // not fit its brief is still a design, so it opens as one, without a
+        // verdict that would be about some other brief.
         switchWorkspace(null);
         setRps(clientRps(result.topology));
         setPresetId(null);
@@ -3652,9 +3756,11 @@ export default function App() {
         // A replay opens like any shared design, at t=0 with the clock
         // running, and its faults land at the moments they were recorded.
         setToast({
-          text: hasReplay(result.topology)
-            ? 'Opened a replay. It plays from the start, and each fault lands at the same moment it did in the original run.'
-            : 'Opened a shared design',
+          text: handed
+            ? handInRefused(handed)
+            : hasReplay(result.topology)
+              ? 'Opened a replay. It plays from the start, and each fault lands at the same moment it did in the original run.'
+              : 'Opened a shared design',
           id: toastSeq.current,
         });
         return;
@@ -3778,6 +3884,18 @@ export default function App() {
    */
   const handleOpenShare = useCallback(() => {
     setShareRun(null);
+    setShareHandIn(false);
+    setShareSession((n) => n + 1);
+    setShareOpen(true);
+  }, []);
+
+  /**
+   * The same dialog with the one link a passed brief hands in. Opened from
+   * the brief's panel, so the upload still waits for the click inside it.
+   */
+  const handleOpenHandIn = useCallback(() => {
+    setShareRun(null);
+    setShareHandIn(true);
     setShareSession((n) => n + 1);
     setShareOpen(true);
   }, []);
@@ -3800,8 +3918,14 @@ export default function App() {
       const shared = replay
         ? (shareRun ?? replayTopology(topology, engine))
         : designTopology(topology);
+      // A hand-in is the design link with the brief and its ids on it. They
+      // go on before the link is built, so the length check counts them.
+      const base =
+        kind === 'handin' && challenge
+          ? handInHref(window.location.href, challenge, shared)
+          : window.location.href;
       try {
-        return { ok: true, url: await buildLink(shared, window.location.href) };
+        return { ok: true, url: await buildLink(shared, base) };
       } catch (e) {
         // A design that does not fit is told about, never trimmed to fit.
         // The file export carries any size.
@@ -3816,7 +3940,7 @@ export default function App() {
         };
       }
     },
-    [engine, topology, shareRun],
+    [engine, topology, shareRun, challenge],
   );
 
   /* ---------------- can you break it? ---------------- */
@@ -5744,6 +5868,8 @@ export default function App() {
                 }
                 onLeave={handleLeaveChallenge}
                 onCopyLink={handleCopyChallengeLink}
+                onHandIn={handIn === challenge.id ? undefined : handleOpenHandIn}
+                handedIn={handIn === challenge.id}
                 focusSignal={panelFocus}
                 nameOf={nameOf}
                 besideInspector={inspectorVisible && !phone}
@@ -6059,6 +6185,7 @@ export default function App() {
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         replayable={shareRun !== null || hasReplay(topology)}
+        handIn={shareHandIn && challenge ? challenge.name : null}
         onBuild={handleBuildLink}
         onExport={() => {
           setShareOpen(false);
