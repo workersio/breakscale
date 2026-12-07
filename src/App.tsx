@@ -142,6 +142,7 @@ import { NEW_NOTE_TEXT } from './components/annotationLayout';
 import type { AnnotationTool } from './components/Palette';
 import { TooltipLayer, setGlossaryNavigate } from './components/Tooltip';
 import { FindProblem } from './learn/FindProblem';
+import { readersOf } from './learn/bottleneck';
 import { currentFinding, spotlightOf, type Finding } from './learn/finding';
 import { WhatHappened } from './learn/WhatHappened';
 import { LearningPath } from './learn/LearningPath';
@@ -4849,6 +4850,15 @@ export default function App() {
     return { others, stopped: selectedLoopStops };
   }, [selectedLoopIds, selectedNode, selectedLoopStops, topology]);
 
+  // Each reader group of a stream, named by the part it delivers to.
+  const selectedReaders = useMemo<readonly string[] | undefined>(
+    () =>
+      selectedNode?.kind === 'streambroker'
+        ? readersOf(topology, selectedNode.id).map((n) => n.label)
+        : undefined,
+    [selectedNode, topology],
+  );
+
   /* ---------------- fault controls ----------------
    *
    * Every action goes through the engine's record* calls, so it lands in the
@@ -5913,6 +5923,7 @@ export default function App() {
             onDuplicate={handleDuplicate}
             onCopy={handleCopySelection}
             loop={selectedLoop}
+            readers={selectedReaders}
           />
           <PanelResizer
             edge="right"
