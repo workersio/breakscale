@@ -1152,6 +1152,20 @@ export interface NodeStats {
    * outgoing edges; groups are independent, which is the point.
    */
   consumerLagByGroup?: number[];
+  /**
+   * Stream broker only: per consumer group, in the order of
+   * consumerLagByGroup, the share of partitions with a delivery out at that
+   * group's consumer, 0..1, smoothed the way utilisation is. A group takes
+   * one message per partition at a time, so at 1 it is going as fast as the
+   * partitions let it: more consumers will not help, more partitions will.
+   */
+  partitionsBusyByGroup?: number[];
+  /**
+   * Stream broker only: deliveries finished per second for each consumer
+   * group, smoothed over the same window. Divided by partitionsBusyByGroup
+   * it is the most that group can take with every partition busy.
+   */
+  deliveryRateByGroup?: number[];
   /** Stream broker only: messages delivered to consumers per second, all groups. */
   deliveryRate?: number;
   /**
