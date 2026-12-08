@@ -66,13 +66,26 @@ function isWaiting(b: BulkheadState, req: ReqLike): number {
   return b.waiters.findIndex((waiter) => waiter.req === req);
 }
 
+/** Hand the pool slot to the next waiter that is still there to take it. */
 function admitWaiter(ctx: BehaviourCtx, state: NodeStateLike, b: BulkheadState): void {
-  const waiter = b.waiters.shift();
-  if (!waiter) return;
-  b.inFlight++;
-  b.lastAcquireLatencyMs = ctx.now - waiter.enteredAt;
-  ctx.countCustom(state, 'admitted', 1);
-  ctx.resumeAdmission(state, waiter.req);
+  for (;;) {
+    const waiter = b.waiters.shift();
+    if (!waiter) return;
+    // A waiter that resolved while it queued (its caller gave up) has nothing
+    // left to run, so it takes no slot.
+    if (!ctx.holdPool(state, waiter.req)) continue;
+    b.inFlight++;
+    b.lastAcquireLatencyMs = ctx.now - waiter.enteredAt;
+    ctx.countCustom(state, 'admitted', 1);
+    ctx.resumeAdmission(state, waiter.req);
+    return;
+  }
+}
+
+/** Give one pool slot back and let the next waiter in. */
+function freeSlot(ctx: BehaviourCtx, state: NodeStateLike, b: BulkheadState): void {
+  if (b.inFlight > 0) b.inFlight--;
+  if (b.inFlight < cfgBulkheadMax(state)) admitWaiter(ctx, state, b);
 }
 
 /**
@@ -148,28 +161,30 @@ const bulkhead: ComponentBehaviour = {
       ctx.reject(state, req, 'bulkhead-full');
       return 'handled';
     }
+    if (!ctx.holdPool(state, req)) return 'handled';
     b.inFlight++;
     ctx.countCustom(state, 'admitted', 1);
     return 'passthru';
   },
 
   route: () => 'one',
-  pickEdge: (ctx, state, _req, out) => {
-    const edge = ctx.pickWeightedOrLeastLoaded(out);
-    if (edge === null) {
-      // Every edge is cut: no downstream call will be made, so no
-      // onDownstreamResult will ever release the slot this request was
-      // granted at admission. Hand it back here or the pool leaks shut.
-      const b = state.ext as BulkheadState | null;
-      if (b && b.inFlight > 0) b.inFlight--;
-    }
-    return edge;
+  // Every edge cut: no downstream call is made, the request fails, and
+  // onPoolRelease hands back the slot it was granted at admission.
+  pickEdge: (ctx, _state, _req, out) => ctx.pickWeightedOrLeastLoaded(out),
+
+  // The downstream call answered: the slot is free before the answer travels
+  // on. `req` is that call, and its parent is the call that holds the slot.
+  onDownstreamResult: (ctx, state, req, _ok, _reason) => {
+    if (req.parent === null || !ctx.releasePool(req.parent)) return;
+    freeSlot(ctx, state, state.ext as BulkheadState);
   },
 
-  onDownstreamResult: (ctx, state, _req, _ok, _reason) => {
-    const b = state.ext as BulkheadState;
-    if (b.inFlight > 0) b.inFlight--;
-    if (b.inFlight < cfgBulkheadMax(state)) admitWaiter(ctx, state, b);
+  // The call ended without its downstream answering: it failed at the door of
+  // the downstream, here on its own error roll, at the hop ceiling, or under a
+  // crash. The slot comes back all the same.
+  onPoolRelease: (ctx, state) => {
+    const b = state.ext as BulkheadState | null;
+    if (b !== null) freeSlot(ctx, state, b);
   },
 
   onDiscard: (ctx, state) => {

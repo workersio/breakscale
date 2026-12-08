@@ -348,6 +348,11 @@ interface Req {
    */
   idemAt: NodeState | null;
   /**
+   * The node whose pool slot this call holds while it runs (a bulkhead), so
+   * however the call ends the slot comes back. Null on every other call.
+   */
+  poolAt: NodeState | null;
+  /**
    * On a write-behind cache's buffered copy, its number in the operation
    * log, so the log hears whether it landed. -1 on every other call.
    */
@@ -4318,6 +4323,14 @@ export class Engine implements BehaviourCtx {
     const held = req.heldAt;
     if (held !== null) this.releaseHeld(held, req);
 
+    // A pool slot (a bulkhead's) goes back the same way: whatever ended the
+    // call, a crash, the node's own error roll or the hop ceiling included.
+    const pool = req.poolAt;
+    if (pool !== null) {
+      req.poolAt = null;
+      pool.behaviour.onPoolRelease?.(this, pool, req);
+    }
+
     // A call holding an idempotency key settles it: a success is remembered
     // and answers any repeat, a failure lets the next try do the work.
     const idem = req.idemAt;
@@ -4769,6 +4782,21 @@ export class Engine implements BehaviourCtx {
     state.errors.add(this.now, 1);
     state.totalFailed++;
     this.resolve(req as Req, false, reason, 0);
+  }
+
+  holdPool(stateLike: NodeStateLike, reqLike: ReqLike): boolean {
+    const req = reqLike as Req;
+    // A call already resolved will never run resolve() again to give it back.
+    if (req.resolved) return false;
+    req.poolAt = stateLike as NodeState;
+    return true;
+  }
+
+  releasePool(reqLike: ReqLike): boolean {
+    const req = reqLike as Req;
+    if (req.poolAt === null) return false;
+    req.poolAt = null;
+    return true;
   }
 
   resumeAdmission(stateLike: NodeStateLike, reqLike: ReqLike): void {
@@ -5396,6 +5424,7 @@ export class Engine implements BehaviourCtx {
       pooled.path = 0;
       pooled.pickedOne = false;
       pooled.idemAt = null;
+      pooled.poolAt = null;
       pooled.opBuf = -1;
       pooled.opFlush = -1;
       pooled.extraServiceMs = 0;
@@ -5442,6 +5471,7 @@ export class Engine implements BehaviourCtx {
       path: 0,
       pickedOne: false,
       idemAt: null,
+      poolAt: null,
       opBuf: -1,
       opFlush: -1,
       extraServiceMs: 0,

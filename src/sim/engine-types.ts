@@ -65,6 +65,8 @@ export interface ReqLike {
   readonly isWrite: boolean;
   /** True on a read a replica set's primary is serving. See `markFromPrimary`. */
   readonly fromPrimary: boolean;
+  /** The call that issued this one, or null on a root or a detached message. */
+  readonly parent: ReqLike | null;
 }
 
 /**
@@ -139,6 +141,17 @@ export interface BehaviourCtx {
    * it through a zero-service dispatcher without counting a second arrival.
    */
   resumeAdmission(state: NodeStateLike, req: ReqLike): void;
+
+  /**
+   * Take a pool slot for `req` on this node: it is given back through
+   * `onPoolRelease` when the call resolves, however it ends, unless
+   * `releasePool` gave it back first. False, and nothing taken, when the call
+   * has already resolved.
+   */
+  holdPool(state: NodeStateLike, req: ReqLike): boolean;
+
+  /** Give back `req`'s pool slot early. False when it holds none. */
+  releasePool(req: ReqLike): boolean;
 
   /** Schedule a behaviour-owned wakeup for a held request. */
   wakeAfter(state: NodeStateLike, req: ReqLike, delayMs: number): void;
