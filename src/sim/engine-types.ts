@@ -65,6 +65,8 @@ export interface ReqLike {
   readonly isWrite: boolean;
   /** True on a read a replica set's primary is serving. See `markFromPrimary`. */
   readonly fromPrimary: boolean;
+  /** The call that issued this one, or null on a root or a detached message. */
+  readonly parent: ReqLike | null;
 }
 
 /**
@@ -139,6 +141,17 @@ export interface BehaviourCtx {
    * it through a zero-service dispatcher without counting a second arrival.
    */
   resumeAdmission(state: NodeStateLike, req: ReqLike): void;
+
+  /**
+   * Take a pool slot for `req` on this node: it is given back through
+   * `onPoolRelease` when the call resolves, however it ends, unless
+   * `releasePool` gave it back first. False, and nothing taken, when the call
+   * has already resolved.
+   */
+  holdPool(state: NodeStateLike, req: ReqLike): boolean;
+
+  /** Give back `req`'s pool slot early. False when it holds none. */
+  releasePool(req: ReqLike): boolean;
 
   /** Schedule a behaviour-owned wakeup for a held request. */
   wakeAfter(state: NodeStateLike, req: ReqLike, delayMs: number): void;
@@ -300,12 +313,26 @@ export interface BehaviourCtx {
    * `from` is the request the message is sent on behalf of (a publish, an
    * encode job). The message keeps its hop count and loop budget, so a loop
    * through this node stops as a call loop does. Leave it out for a message
-   * that starts new work of its own, as a broker's or a cron job's does.
+   * that starts new work of its own, as a cron job's does. A broker, which
+   * delivers long after the publish returned, passes the `hop` and the
+   * `budget` it kept from the publish (see `holdLoopBudget`) instead.
    */
   emitDetached(
     state: NodeStateLike,
     edge: SimEdge,
     key: number,
     from?: ReqLike,
+    hop?: number,
+    budget?: unknown,
   ): boolean;
+
+  /**
+   * Keep `req`'s loop budget alive past `req` itself, for a buffer that
+   * delivers later. Null when the request has none (it is on no loop). Hand
+   * the result back to `releaseLoopBudget` once the buffer lets go of it.
+   */
+  holdLoopBudget(req: ReqLike): unknown;
+
+  /** Let go of a budget got from `holdLoopBudget`. Accepts null. */
+  releaseLoopBudget(budget: unknown): void;
 }

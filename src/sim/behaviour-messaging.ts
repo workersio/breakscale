@@ -127,6 +127,14 @@ interface BrokerExt {
   partitions: number;
   /** Ring buffer of message keys per partition. */
   rings: Int32Array[];
+  /**
+   * The hop depth each retained message was published at, ring for ring. A
+   * delivery carries it on, so a loop back into the broker keeps climbing
+   * toward the hop ceiling instead of starting over.
+   */
+  hops: Uint8Array[];
+  /** The loop budget each retained message was published under, or null. */
+  budgets: unknown[][];
   /** Messages ever appended per partition (the head sequence). */
   head: Float64Array;
   /** Retention per partition, in messages (the ring size). */
@@ -190,7 +198,13 @@ function ensureBroker(state: NodeStateLike, ext: BrokerExt): BrokerExt {
     ext.partitions = partitions;
     ext.retention = retention;
     ext.rings = [];
-    for (let p = 0; p < partitions; p++) ext.rings.push(new Int32Array(retention));
+    ext.hops = [];
+    ext.budgets = [];
+    for (let p = 0; p < partitions; p++) {
+      ext.rings.push(new Int32Array(retention));
+      ext.hops.push(new Uint8Array(retention));
+      ext.budgets.push(new Array<unknown>(retention).fill(null));
+    }
     ext.head = new Float64Array(partitions);
     ext.groups = [];
     ext.groupSig = ' stale'; // force group rebuild below
@@ -200,7 +214,11 @@ function ensureBroker(state: NodeStateLike, ext: BrokerExt): BrokerExt {
     // Retention slider moved: resize the rings. Contents restart empty and
     // cursors snap to head, for the same repartition honesty as above.
     ext.retention = retention;
-    for (let p = 0; p < partitions; p++) ext.rings[p] = new Int32Array(retention);
+    for (let p = 0; p < partitions; p++) {
+      ext.rings[p] = new Int32Array(retention);
+      ext.hops[p] = new Uint8Array(retention);
+      ext.budgets[p] = new Array<unknown>(retention).fill(null);
+    }
     for (const g of ext.groups) {
       g.next.set(ext.head);
       g.inflight.fill(0);
@@ -271,7 +289,10 @@ function pumpGroup(
         g.next[p] = oldest;
       }
       if (g.next[p] >= ext.head[p]) continue;
-      const key = ext.rings[p][g.next[p] % ext.retention];
+      const at = g.next[p] % ext.retention;
+      const key = ext.rings[p][at];
+      const hop = ext.hops[p][at];
+      const budget = ext.budgets[p][at];
       // Mark the partition in flight BEFORE emitting: an instant-ack
       // consumer resolves the delivery synchronously inside emitDetached,
       // and onDownstreamResult must find the flag set to correlate it
@@ -281,7 +302,7 @@ function pumpGroup(
       // A cut edge or missing target refuses the emit: the message stays
       // where it is and the group's lag keeps growing, which is exactly what
       // a partitioned broker link looks like from the outside.
-      if (!ctx.emitDetached(state, edge, key)) {
+      if (!ctx.emitDetached(state, edge, key, undefined, hop, budget)) {
         g.inflight[p] = 0;
         g.next[p] -= 1;
         g.pumping = false;
@@ -327,10 +348,18 @@ const streambroker: ComponentBehaviour = {
     const partitions = brokerPartitions(state);
     const retention = brokerRetention(state, partitions);
     const rings: Int32Array[] = [];
-    for (let p = 0; p < partitions; p++) rings.push(new Int32Array(retention));
+    const hops: Uint8Array[] = [];
+    const budgets: unknown[][] = [];
+    for (let p = 0; p < partitions; p++) {
+      rings.push(new Int32Array(retention));
+      hops.push(new Uint8Array(retention));
+      budgets.push(new Array<unknown>(retention).fill(null));
+    }
     return {
       partitions,
       rings,
+      hops,
+      budgets,
       head: new Float64Array(partitions),
       retention,
       groups: [],
@@ -346,7 +375,13 @@ const streambroker: ComponentBehaviour = {
   onServiceComplete(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike) {
     const ext = ensureBroker(state, brokerExt(state));
     const p = ((req.key % ext.partitions) + ext.partitions) % ext.partitions;
-    ext.rings[p][ext.head[p] % ext.retention] = req.key;
+    const slot = ext.head[p] % ext.retention;
+    ext.rings[p][slot] = req.key;
+    // The delivery is a later lap of this publish, so it keeps the publish's
+    // hops and loop budget. Whatever the slot held before ages out here.
+    ext.hops[p][slot] = Math.min(req.hop, 255);
+    ctx.releaseLoopBudget(ext.budgets[p][slot]);
+    ext.budgets[p][slot] = ctx.holdLoopBudget(req);
     ext.head[p] += 1;
     ctx.countCustom(state, 'published', 1);
     pumpAllGroups(ctx, state, ext);

@@ -23,13 +23,13 @@ import {
   EO_REFUSED,
   EO_RETRY,
 } from './edgeOutcomes';
-import { DEFAULT_TRAFFIC_PERIOD_S } from './types';
 import {
   burstBatch,
   effectiveBurstSize,
   effectiveHerdSize,
   effectiveHerdSpreadMs,
   nextHerdMs,
+  effectiveTrafficPeriodS,
   trafficPeriodMs,
 } from './workload';
 import type {
@@ -83,6 +83,8 @@ export const MAX_HOP_DEPTH = 32;
  * request makes is 8. A part on no loop is never charged.
  */
 export const MAX_LOOP_CALLS = 256;
+/** Largest 'slow' multiplier a node takes. The inspector offers up to 20. */
+export const MAX_SLOW_FACTOR = 1000;
 /**
  * Instance-count ceiling, matching the inspector's own slider.
  *
@@ -345,6 +347,11 @@ interface Req {
    * answer can settle the key. Null on every other call.
    */
   idemAt: NodeState | null;
+  /**
+   * The node whose pool slot this call holds while it runs (a bulkhead), so
+   * however the call ends the slot comes back. Null on every other call.
+   */
+  poolAt: NodeState | null;
   /**
    * On a write-behind cache's buffered copy, its number in the operation
    * log, so the log hears whether it landed. -1 on every other call.
@@ -1466,7 +1473,12 @@ export class Engine implements BehaviourCtx {
       kind,
       sinceMs: this.now,
       // A fault may not make a node faster, so a factor below 1 is clamped.
-      factor: opts.factor !== undefined && opts.factor > 1 ? opts.factor : 1,
+      // Nor may it be so slow that a service time overflows to Infinity and a
+      // slot never frees, so a factor past MAX_SLOW_FACTOR is held there.
+      factor:
+        opts.factor !== undefined && opts.factor > 1
+          ? Math.min(opts.factor, MAX_SLOW_FACTOR)
+          : 1,
       rate: opts.rate !== undefined ? clamp01(opts.rate) : 1,
       edgeIds: opts.edgeIds ? opts.edgeIds.slice() : [],
       downMs:
@@ -3000,9 +3012,9 @@ export class Engine implements BehaviourCtx {
    */
   private rampGapMs(state: NodeState, work: number): number {
     const base = state.config.rps;
-    const periodS = state.config.trafficPeriodS ?? DEFAULT_TRAFFIC_PERIOD_S;
+    const periodS = effectiveTrafficPeriodS(state.config);
     const s0 = (this.now - state.rampFromMs) / 1000;
-    if (s0 >= periodS) return (work / base) * 1000;
+    if (!(periodS > 0) || s0 >= periodS) return (work / base) * 1000;
     // The rate is base * s / periodS, so the requests sent between s0 and s1
     // are base * (s1^2 - s0^2) / (2 * periodS).
     const toTop = (base * (periodS * periodS - s0 * s0)) / (2 * periodS);
@@ -4311,6 +4323,14 @@ export class Engine implements BehaviourCtx {
     const held = req.heldAt;
     if (held !== null) this.releaseHeld(held, req);
 
+    // A pool slot (a bulkhead's) goes back the same way: whatever ended the
+    // call, a crash, the node's own error roll or the hop ceiling included.
+    const pool = req.poolAt;
+    if (pool !== null) {
+      req.poolAt = null;
+      pool.behaviour.onPoolRelease?.(this, pool, req);
+    }
+
     // A call holding an idempotency key settles it: a success is remembered
     // and answers any repeat, a failure lets the next try do the work.
     const idem = req.idemAt;
@@ -4684,7 +4704,7 @@ export class Engine implements BehaviourCtx {
     const pattern = state.config.traffic;
     if (!pattern || pattern === 'steady' || !(base > 0)) return base;
 
-    const periodS = state.config.trafficPeriodS ?? DEFAULT_TRAFFIC_PERIOD_S;
+    const periodS = effectiveTrafficPeriodS(state.config);
     if (!(periodS > 0)) return base;
 
     const t = (this.now / 1000) % periodS;
@@ -4767,6 +4787,21 @@ export class Engine implements BehaviourCtx {
     state.errors.add(this.now, 1);
     state.totalFailed++;
     this.resolve(req as Req, false, reason, 0);
+  }
+
+  holdPool(stateLike: NodeStateLike, reqLike: ReqLike): boolean {
+    const req = reqLike as Req;
+    // A call already resolved will never run resolve() again to give it back.
+    if (req.resolved) return false;
+    req.poolAt = stateLike as NodeState;
+    return true;
+  }
+
+  releasePool(reqLike: ReqLike): boolean {
+    const req = reqLike as Req;
+    if (req.poolAt === null) return false;
+    req.poolAt = null;
+    return true;
   }
 
   resumeAdmission(stateLike: NodeStateLike, reqLike: ReqLike): void {
@@ -5005,6 +5040,8 @@ export class Engine implements BehaviourCtx {
     edge: SimEdge,
     key: number,
     fromLike?: ReqLike,
+    carriedHop = 0,
+    carriedBudget: unknown = null,
   ): boolean {
     const state = stateLike as NodeState;
     const from = fromLike as Req | undefined;
@@ -5023,7 +5060,12 @@ export class Engine implements BehaviourCtx {
       msg.hop = from.hop;
       this.shareBudget(from, msg);
     } else {
-      msg.hop = 0;
+      msg.hop = carriedHop;
+      const budget = carriedBudget as LoopBudget | null;
+      if (budget !== null) {
+        budget.refs++;
+        msg.budget = budget;
+      }
     }
     msg.detached = true;
     msg.key = ((Math.floor(key) % KEYSPACE) + KEYSPACE) % KEYSPACE;
@@ -5387,6 +5429,7 @@ export class Engine implements BehaviourCtx {
       pooled.path = 0;
       pooled.pickedOne = false;
       pooled.idemAt = null;
+      pooled.poolAt = null;
       pooled.opBuf = -1;
       pooled.opFlush = -1;
       pooled.extraServiceMs = 0;
@@ -5433,6 +5476,7 @@ export class Engine implements BehaviourCtx {
       path: 0,
       pickedOne: false,
       idemAt: null,
+      poolAt: null,
       opBuf: -1,
       opFlush: -1,
       extraServiceMs: 0,
@@ -5478,6 +5522,22 @@ export class Engine implements BehaviourCtx {
       if (state.loopStops > 0) out[state.id] = state.loopStops;
     }
     return out;
+  }
+
+  holdLoopBudget(reqLike: ReqLike): unknown {
+    const budget = (reqLike as Req).budget;
+    if (budget === null) return null;
+    budget.refs++;
+    return budget;
+  }
+
+  releaseLoopBudget(held: unknown): void {
+    const budget = held as LoopBudget | null;
+    if (budget === null || budget === undefined) return;
+    if (--budget.refs === 0) {
+      budget.next = this.freeBudget;
+      this.freeBudget = budget;
+    }
   }
 
   /** Share `from`'s loop budget with `to`, which holds none yet. */

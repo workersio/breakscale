@@ -282,6 +282,12 @@ export interface ComponentBehaviour {
    * that tracks keys empties here, so it comes back cold.
    */
   onMemoryLost?(state: NodeStateLike): void;
+  /**
+   * A call that took a pool slot with `ctx.holdPool` resolved without giving
+   * it back through `ctx.releasePool`: it failed here, or its node went down
+   * under it. Hand the slot back.
+   */
+  onPoolRelease?(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike): void;
   /** A behaviour-owned timer for a request it held during admission. */
   onWake?(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike): void;
   /**
