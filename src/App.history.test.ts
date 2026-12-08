@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Topology } from './sim/types';
 import { Engine } from './sim/engine';
+import { checkAtMostOnce } from './sim/oplog';
 import { makeNode } from './sim/presets';
 import { makeNote } from './sim/annotations';
 import { HISTORY_LIMIT, SessionHistory, syncEngine } from './history';
@@ -444,5 +445,37 @@ describe('syncEngine', () => {
 
     expect(setTopo).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('clears removed optional config keys when syncing backwards', () => {
+    const t0 = makeTopology();
+    const svc = t0.nodes[1]!;
+    svc.config.serviceMs = 20;
+    svc.config.chargeable = 1;
+    delete svc.config.idempotencyKeys;
+
+    const withKeys = structuredClone(t0);
+    withKeys.nodes[1]!.config.idempotencyKeys = 1;
+
+    const engine = new Engine(structuredClone(withKeys), 1);
+    engine.duplicateEdge(t0.edges[0]!.id, 1);
+    engine.startOpLog();
+    while (engine.now < 2000) engine.advance(100);
+    const duringKeys = engine.readOpLog()!;
+    expect(checkAtMostOnce(duringKeys, 0, 2000).count).toBe(0);
+
+    const update = vi.spyOn(engine, 'updateNodeConfig');
+    syncEngine(engine, withKeys, t0);
+
+    expect(update).toHaveBeenCalledWith(
+      svc.id,
+      expect.objectContaining({ idempotencyKeys: undefined }),
+    );
+
+    // Wait past duplicate replays from before the undo, then confirm new
+    // duplicated deliveries charge twice again.
+    while (engine.now < 4000) engine.advance(100);
+    const afterUndo = engine.readOpLog()!;
+    expect(checkAtMostOnce(afterUndo, 2200, 4000).count).toBeGreaterThan(0);
   });
 });
