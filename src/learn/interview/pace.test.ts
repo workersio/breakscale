@@ -109,16 +109,24 @@ function waits(q: Question, seed: number, think: number, read: number): Wait[] {
   return out;
 }
 
-describe('every step ticks within a few seconds of simulated time', () => {
-  for (const q of QUESTIONS) {
-    it(`${q.id}: within ${MAX_WAIT_MS} ms at seeds 1 to 5`, () => {
-      const all = SEEDS.flatMap((seed) =>
-        THINKS.flatMap((think) => READS.flatMap((read) => waits(q, seed, think, read))),
-      );
-      const slow = all.filter((w) => w.ms > MAX_WAIT_MS);
-      expect(
-        slow.map((w) => `step ${w.step + 1} ${w.part} seed ${w.seed}: ${w.ms} ms`),
-      ).toEqual([]);
-    });
-  }
-});
+// Each case runs a whole question at five seeds and several reading speeds,
+// which a slow runner (Windows CI) can stretch past the 30s default.
+describe(
+  'every step ticks within a few seconds of simulated time',
+  { timeout: 120_000 },
+  () => {
+    for (const q of QUESTIONS) {
+      it(`${q.id}: within ${MAX_WAIT_MS} ms at seeds 1 to 5`, () => {
+        const all = SEEDS.flatMap((seed) =>
+          THINKS.flatMap((think) =>
+            READS.flatMap((read) => waits(q, seed, think, read)),
+          ),
+        );
+        const slow = all.filter((w) => w.ms > MAX_WAIT_MS);
+        expect(
+          slow.map((w) => `step ${w.step + 1} ${w.part} seed ${w.seed}: ${w.ms} ms`),
+        ).toEqual([]);
+      });
+    }
+  },
+);
