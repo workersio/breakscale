@@ -5000,6 +5000,8 @@ export class Engine implements BehaviourCtx {
     edge: SimEdge,
     key: number,
     fromLike?: ReqLike,
+    carriedHop = 0,
+    carriedBudget: unknown = null,
   ): boolean {
     const state = stateLike as NodeState;
     const from = fromLike as Req | undefined;
@@ -5018,7 +5020,12 @@ export class Engine implements BehaviourCtx {
       msg.hop = from.hop;
       this.shareBudget(from, msg);
     } else {
-      msg.hop = 0;
+      msg.hop = carriedHop;
+      const budget = carriedBudget as LoopBudget | null;
+      if (budget !== null) {
+        budget.refs++;
+        msg.budget = budget;
+      }
     }
     msg.detached = true;
     msg.key = ((Math.floor(key) % KEYSPACE) + KEYSPACE) % KEYSPACE;
@@ -5473,6 +5480,22 @@ export class Engine implements BehaviourCtx {
       if (state.loopStops > 0) out[state.id] = state.loopStops;
     }
     return out;
+  }
+
+  holdLoopBudget(reqLike: ReqLike): unknown {
+    const budget = (reqLike as Req).budget;
+    if (budget === null) return null;
+    budget.refs++;
+    return budget;
+  }
+
+  releaseLoopBudget(held: unknown): void {
+    const budget = held as LoopBudget | null;
+    if (budget === null || budget === undefined) return;
+    if (--budget.refs === 0) {
+      budget.next = this.freeBudget;
+      this.freeBudget = budget;
+    }
   }
 
   /** Share `from`'s loop budget with `to`, which holds none yet. */

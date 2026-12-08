@@ -300,12 +300,26 @@ export interface BehaviourCtx {
    * `from` is the request the message is sent on behalf of (a publish, an
    * encode job). The message keeps its hop count and loop budget, so a loop
    * through this node stops as a call loop does. Leave it out for a message
-   * that starts new work of its own, as a broker's or a cron job's does.
+   * that starts new work of its own, as a cron job's does. A broker, which
+   * delivers long after the publish returned, passes the `hop` and the
+   * `budget` it kept from the publish (see `holdLoopBudget`) instead.
    */
   emitDetached(
     state: NodeStateLike,
     edge: SimEdge,
     key: number,
     from?: ReqLike,
+    hop?: number,
+    budget?: unknown,
   ): boolean;
+
+  /**
+   * Keep `req`'s loop budget alive past `req` itself, for a buffer that
+   * delivers later. Null when the request has none (it is on no loop). Hand
+   * the result back to `releaseLoopBudget` once the buffer lets go of it.
+   */
+  holdLoopBudget(req: ReqLike): unknown;
+
+  /** Let go of a budget got from `holdLoopBudget`. Accepts null. */
+  releaseLoopBudget(budget: unknown): void;
 }
