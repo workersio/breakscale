@@ -23,13 +23,13 @@ import {
   EO_REFUSED,
   EO_RETRY,
 } from './edgeOutcomes';
-import { DEFAULT_TRAFFIC_PERIOD_S } from './types';
 import {
   burstBatch,
   effectiveBurstSize,
   effectiveHerdSize,
   effectiveHerdSpreadMs,
   nextHerdMs,
+  effectiveTrafficPeriodS,
   trafficPeriodMs,
 } from './workload';
 import type {
@@ -83,6 +83,8 @@ export const MAX_HOP_DEPTH = 32;
  * request makes is 8. A part on no loop is never charged.
  */
 export const MAX_LOOP_CALLS = 256;
+/** Largest 'slow' multiplier a node takes. The inspector offers up to 20. */
+export const MAX_SLOW_FACTOR = 1000;
 /**
  * Instance-count ceiling, matching the inspector's own slider.
  *
@@ -1466,7 +1468,12 @@ export class Engine implements BehaviourCtx {
       kind,
       sinceMs: this.now,
       // A fault may not make a node faster, so a factor below 1 is clamped.
-      factor: opts.factor !== undefined && opts.factor > 1 ? opts.factor : 1,
+      // Nor may it be so slow that a service time overflows to Infinity and a
+      // slot never frees, so a factor past MAX_SLOW_FACTOR is held there.
+      factor:
+        opts.factor !== undefined && opts.factor > 1
+          ? Math.min(opts.factor, MAX_SLOW_FACTOR)
+          : 1,
       rate: opts.rate !== undefined ? clamp01(opts.rate) : 1,
       edgeIds: opts.edgeIds ? opts.edgeIds.slice() : [],
       downMs:
@@ -3000,9 +3007,9 @@ export class Engine implements BehaviourCtx {
    */
   private rampGapMs(state: NodeState, work: number): number {
     const base = state.config.rps;
-    const periodS = state.config.trafficPeriodS ?? DEFAULT_TRAFFIC_PERIOD_S;
+    const periodS = effectiveTrafficPeriodS(state.config);
     const s0 = (this.now - state.rampFromMs) / 1000;
-    if (s0 >= periodS) return (work / base) * 1000;
+    if (!(periodS > 0) || s0 >= periodS) return (work / base) * 1000;
     // The rate is base * s / periodS, so the requests sent between s0 and s1
     // are base * (s1^2 - s0^2) / (2 * periodS).
     const toTop = (base * (periodS * periodS - s0 * s0)) / (2 * periodS);
@@ -4679,7 +4686,7 @@ export class Engine implements BehaviourCtx {
     const pattern = state.config.traffic;
     if (!pattern || pattern === 'steady' || !(base > 0)) return base;
 
-    const periodS = state.config.trafficPeriodS ?? DEFAULT_TRAFFIC_PERIOD_S;
+    const periodS = effectiveTrafficPeriodS(state.config);
     if (!(periodS > 0)) return base;
 
     const t = (this.now / 1000) % periodS;

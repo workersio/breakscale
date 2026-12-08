@@ -49,10 +49,32 @@ export function effectiveHerdSpreadMs(config: NodeConfig): number {
   return clamp(config.herdSpreadMs, 0, MAX_HERD_SPREAD_MS, 0);
 }
 
+/** Shortest cycle a client runs with, in seconds. The inspector's floor is 5. */
+export const MIN_TRAFFIC_PERIOD_S = 1;
+/** Longest cycle a client runs with, in seconds: one day. The inspector stops at an hour. */
+export const MAX_TRAFFIC_PERIOD_S = 86_400;
+
+/**
+ * One cycle of the client's pattern in seconds, held to 1 s .. one day, or 0
+ * when the period is unusable (not a number, not above 0, or too big for ms). A file, a link
+ * or a script can hand the engine any number: a cycle of 1e-20 s would fire a
+ * herd every step, and one of 1e308 s overflows the ramp's period squared into
+ * a NaN percentile. Every reader of the period goes through here.
+ */
+export function effectiveTrafficPeriodS(config: NodeConfig): number {
+  const s = config.trafficPeriodS ?? DEFAULT_TRAFFIC_PERIOD_S;
+  // A period too big to be written in ms stays unusable, as it always was.
+  if (!(s > 0) || !Number.isFinite(s * 1000)) return 0;
+  return s < MIN_TRAFFIC_PERIOD_S
+    ? MIN_TRAFFIC_PERIOD_S
+    : s > MAX_TRAFFIC_PERIOD_S
+      ? MAX_TRAFFIC_PERIOD_S
+      : s;
+}
+
 /** One cycle of the client's pattern in ms, or 0 when the period is unusable. */
 export function trafficPeriodMs(config: NodeConfig): number {
-  const ms = (config.trafficPeriodS ?? DEFAULT_TRAFFIC_PERIOD_S) * 1000;
-  return ms > 0 && Number.isFinite(ms) ? ms : 0;
+  return effectiveTrafficPeriodS(config) * 1000;
 }
 
 /**
