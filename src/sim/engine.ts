@@ -4499,6 +4499,11 @@ export class Engine implements BehaviourCtx {
   ): void {
     if (parent.resolved) return; // Parent already gave up: discard the result.
 
+    // A downstream store may classify a request as a write only when it executes;
+    // propagate that back up so upstream caches behind intermediaries invalidate
+    // instead of filling.
+    if (child.isWrite) parent.isWrite = true;
+
     if (this.edgeOutcomes !== null) this.countOutcome(child, ok, reason);
 
     // Report the outcome to the caller's behaviour, for kinds that watch their
