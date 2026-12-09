@@ -113,12 +113,20 @@ describe('the checker agrees with trying every order', () => {
   it('on 20,000 seeded random histories of 2 to 7 operations', () => {
     let linearizable = 0;
     let disagreements = 0;
+    let witnessErrors = 0;
     let first = '';
     const N = 20000;
     for (let seed = 1; seed <= N; seed++) {
       const ops = history(seed);
-      const fast = checkRegister(ops).linearizable;
+      const result = checkRegister(ops);
+      const fast = result.linearizable;
       const slow = bruteForce(ops);
+      // A witness names a read that began after what it missed answered.
+      for (const found of result.witnesses) {
+        if (found.missed !== null && !(endOf(found.missed) < found.read.start)) {
+          witnessErrors++;
+        }
+      }
       if (slow) linearizable++;
       if (fast !== slow) {
         disagreements++;
@@ -130,6 +138,7 @@ describe('the checker agrees with trying every order', () => {
     expect(linearizable).toBeLessThan(N * 0.85);
     expect(first).toBe('');
     expect(disagreements).toBe(0);
+    expect(witnessErrors).toBe(0);
   });
 });
 

@@ -166,46 +166,41 @@ export function checkRegister(ops: readonly RegOp[]): RegResult {
 }
 
 /**
- * For two groups that cannot be ordered, a read that began after something
- * of the other group had already answered. A confirmed write is the better
- * thing to have missed; failing that, a read that had already returned.
+ * For two groups that cannot be ordered, the older value's read that began
+ * after something of the newer value had already answered: a confirmed
+ * write if there is one, else a read that had already returned it. Newer
+ * is the write invoked later. Such a read always exists: the older write
+ * cannot start after anything of the newer value finished, so what pins
+ * the older group's latest invoke is one of its reads.
  */
 function witnessOf(a: Cluster, b: Cluster): RegWitness {
-  let fallback: RegWitness | null = null;
-  for (const [from, to] of [
-    [a, b],
-    [b, a],
-  ] as const) {
-    let read: RegOp | null = null;
-    for (const op of to.ops) {
-      if (!op.write && (read === null || op.start > read.start)) read = op;
-    }
-    if (read === null || to.write === null) continue;
-    let missed: RegOp | null = null;
-    const w = from.write;
-    if (w !== null && w !== INITIAL && endOf(w) < read.start && w.fate === 'ok') {
+  const [older, newer] =
+    (a.write?.start ?? 0) <= (b.write?.start ?? 0) ? [a, b] : [b, a];
+  let read: RegOp | null = null;
+  for (const op of older.ops) {
+    if (!op.write && (read === null || op.start > read.start)) read = op;
+  }
+  let missed: RegOp | null = null;
+  const w = newer.write;
+  if (read !== null) {
+    if (w !== null && w.fate === 'ok' && w.end < read.start) {
       missed = w;
     } else {
-      for (const op of from.ops) {
+      for (const op of newer.ops) {
         if (
           op !== w &&
-          endOf(op) < read.start &&
+          op.end < read.start &&
           (missed === null || op.end < missed.end)
-        )
+        ) {
           missed = op;
+        }
       }
     }
-    if (missed === null) continue;
-    const found: RegWitness = {
-      read,
-      saw: to.write === INITIAL ? null : to.write,
-      missed,
-    };
-    if (missed.write) return found;
-    fallback ??= found;
   }
-  if (fallback !== null) return fallback;
-  // Two groups with no read to blame: name the one that cannot be placed.
+  if (read !== null && missed !== null) {
+    return { read, saw: older.write === INITIAL ? null : older.write, missed };
+  }
+  // Not reached by a history the engine can write; name some read anyway.
   const lone = [...a.ops, ...b.ops].find((o) => !o.write) ?? a.ops[0];
   return { read: lone, saw: null, missed: null };
 }
