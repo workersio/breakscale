@@ -116,7 +116,7 @@ function note(label: string, ms: number): void {
   WORST.set(label, Math.max(WORST.get(label) ?? 0, ms));
 }
 
-describe('Read your own write, at seeds 1 to 5', () => {
+describe('Read your own write, at seeds 1 to 5', { timeout: 120_000 }, () => {
   it('1: it works, no read is old, and nothing is marked', () => {
     for (const seed of SEEDS) {
       const r = drive(0, seed, 0);

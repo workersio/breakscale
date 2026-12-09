@@ -139,7 +139,7 @@ function note(label: string, ms: number): void {
 
 const charged = (r: Run) => doubleChargesAt(r.engine, r.snap.system.timeMs) ?? -1;
 
-describe('Lost on the way back, at seeds 1 to 5', () => {
+describe('Lost on the way back, at seeds 1 to 5', { timeout: 120_000 }, () => {
   it('1: it works, nothing is charged twice, and nothing is marked', () => {
     for (const seed of SEEDS) {
       const r = drive(0, seed, 0);

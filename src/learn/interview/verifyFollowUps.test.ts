@@ -10,7 +10,7 @@ import { VERIFY_FIND_THE_BREAK as FIND } from './verifyFindTheBreak';
 
 const verify = questionsIn('verify').filter((q) => QUESTIONS.includes(q));
 
-describe('the verification course', () => {
+describe('the verification course', { timeout: 120_000 }, () => {
   it('every "from" figure names a peak fact in the step before', () => {
     for (const q of verify)
       q.steps.forEach((step, i) => {

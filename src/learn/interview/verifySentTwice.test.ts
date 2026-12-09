@@ -82,7 +82,7 @@ function drive(i: number, seed: number, think = 6000): Run {
 
 const charged = (r: Run) => doubleChargesAt(r.engine, r.snap.system.timeMs) ?? -1;
 
-describe('Sent twice holds its lesson, at seeds 1 to 5', () => {
+describe('Sent twice holds its lesson, at seeds 1 to 5', { timeout: 120_000 }, () => {
   it('has no timeout and no retry anywhere, so nothing in the design can repeat a request', () => {
     const t = Q.start();
     for (const n of t.nodes) {

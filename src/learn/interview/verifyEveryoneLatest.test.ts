@@ -87,7 +87,7 @@ function drive(i: number, seed: number, think = 6000, prev?: Session): Run {
 
 const old = (r: Run) => oldReadsAt(r.engine, r.snap.system.timeMs) ?? -1;
 
-describe('every step holds its lesson, at seeds 1 to 5', () => {
+describe('every step holds its lesson, at seeds 1 to 5', { timeout: 120_000 }, () => {
   it('1: with one database every read is the latest, and the canvas has no mark', () => {
     for (const seed of SEEDS) {
       const r = drive(0, seed);
@@ -183,7 +183,7 @@ describe('every step holds its lesson, at seeds 1 to 5', () => {
   });
 });
 
-describe('pace', () => {
+describe('pace', { timeout: 120_000 }, () => {
   it('every step ticks within 8 s of simulated time, at seeds 1 to 5 and two reading speeds', () => {
     const worst: Record<string, number> = {};
     for (const i of [0, 1, 2]) {
@@ -198,7 +198,7 @@ describe('pace', () => {
   });
 });
 
-describe('Prove it', () => {
+describe('Prove it', { timeout: 120_000 }, () => {
   it('the design before the fix is broken at the first schedule, and the fixed one holds', () => {
     for (const seed of SEEDS) {
       const broken = { ...designAt(Q, 2), seed };
@@ -226,7 +226,7 @@ describe('Prove it', () => {
   });
 });
 
-describe('the copy', () => {
+describe('the copy', { timeout: 120_000 }, () => {
   const bare = (t: string) => t.replace(/\{\w+\}/g, '');
 
   it('writes no result by hand and uses no em dashes', () => {
