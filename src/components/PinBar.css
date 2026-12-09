@@ -3,6 +3,15 @@
    says belongs beside the charts it compares. */
 
 .mx-pin {
+  /* Pinned: the charts scroll beneath it when the strip is shorter than
+     they are. The negative top margin and matching padding reach over the
+     strip's own padding, so nothing shows above the band. */
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin-top: calc(var(--sp-4) * -1);
+  padding: var(--sp-4) 0 var(--sp-2);
+  background: var(--surface);
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;

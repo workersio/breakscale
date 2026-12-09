@@ -520,6 +520,11 @@
   --bar-clear: 80px;
 
   --rail-w: 224px;
+  /* What every right-hand panel (inspector, Break it, the brief) reads: one
+     side padding for its text edge and one top offset, so their contents
+     line up and none starts a row above its neighbour. */
+  --rail-pad: var(--sp-4);
+  --rail-top: var(--bar-clear);
   --ins-w: 320px;
   /* The strip's height is a FIXED clamp, not content-sized. As an overlay
      its height is part of the shell's geometry contract (the sentinel, the
@@ -537,7 +542,7 @@
      When only the strip's own box took that cap, the ledger, the zoom
      cluster and the toggle still cleared the uncapped height and floated
      a band of empty canvas above the strip. */
-  --strip-shown: var(--strip-h);
+  --strip-shown: min(var(--strip-h), 45dvh);
 }
 
 /* --------------------------------------------------------------------------
@@ -596,7 +601,7 @@
 
 .app-slot-right {
   position: absolute;
-  top: var(--bar-clear);
+  top: var(--rail-top);
   bottom: var(--sp-3);
   right: var(--sp-3);
   width: var(--ins-w);
@@ -742,6 +747,47 @@
 .app-body.has-metrics .cv-ledger,
 .app-body.has-metrics .cv-zoom {
   bottom: calc(var(--strip-shown) + var(--sp-3) * 2);
+}
+
+/* The gesture hint is the middle of the top row: the library toggle on its
+   left, the inspector toggle on its right, all 32px tall with an 8px gap. It
+   centres in the canvas those two leave free rather than in the window, so
+   an open inspector or brief moves it over instead of putting the toggle on
+   top of its text. What does not fit wraps out of its 32px box and clips
+   (see .cv-hint-idle in Canvas.css), so it shortens rather than collides. */
+@media (min-width: 721px) and (min-height: 501px),
+  (min-width: 721px) and (pointer: fine),
+  (min-width: 721px) and (pointer: none) {
+  .app-body {
+    --hint-l: calc(var(--sp-3) + 32px + var(--sp-2));
+    --hint-r: calc(var(--sp-3) + 32px + var(--sp-2));
+  }
+
+  .app-body.has-library {
+    --hint-l: calc(var(--rail-w) + var(--sp-3) * 2 + 32px + var(--sp-2));
+  }
+
+  .app-body.has-inspector {
+    --hint-r: calc(var(--ins-w) + var(--sp-3) * 2 + 32px + var(--sp-2));
+  }
+
+  .app-body.has-challenge:not(.has-inspector) {
+    --hint-r: calc(var(--chal-w) + var(--sp-3) * 2 + 32px + var(--sp-2));
+  }
+
+  .app-body.has-challenge.has-inspector {
+    --hint-r: calc(var(--ins-w) + var(--chal-w) + var(--sp-3) * 3 + 32px + var(--sp-2));
+  }
+
+  .cv-hint,
+  .cv-hint-idle {
+    left: var(--hint-l);
+    right: var(--hint-r);
+    width: max-content;
+    max-width: calc(100% - var(--hint-l) - var(--hint-r));
+    margin-inline: auto;
+    transform: none;
+  }
 }
 
 /* The traffic key sits one row above the ledger and follows it. Not on a

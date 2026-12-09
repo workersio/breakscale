@@ -1125,10 +1125,14 @@
   top: var(--bar-clear, 84px);
   left: 50%;
   transform: translateX(-50%);
-  padding: var(--sp-1) var(--sp-3);
+  /* The same 32px, radius and surface as the toggles it shares a row with. */
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--sp-3);
   background: var(--surface);
   border: var(--bw) solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-btn);
   color: var(--text-dim);
   font-size: var(--fs-sm);
   pointer-events: none;
@@ -1206,6 +1210,15 @@
   gap: var(--sp-4);
   min-height: 32px;
   align-items: center;
+  /* Short of room, whole phrases wrap out of the box rather than the line
+     running under a toggle: the extra row sits a full row down and the box
+     clips it. */
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  row-gap: 32px;
+  height: 32px;
+  overflow: hidden;
   color: var(--text-faint);
   font-size: var(--fs-sm);
   white-space: nowrap;

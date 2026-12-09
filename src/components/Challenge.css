@@ -20,7 +20,7 @@
 
 .chal {
   position: absolute;
-  top: var(--bar-clear);
+  top: var(--rail-top);
   /* Right, not left. The components rail lives on the left and is open by
      default, and solving a brief means reaching for it: a panel that covers
      the parts you need to change is a panel in the way. The right is empty
@@ -39,7 +39,7 @@
   max-height: calc(100% - var(--bar-clear) - var(--sp-3));
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--sp-4);
+  padding: var(--rail-pad);
   border: var(--bw) solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -386,6 +386,16 @@
 
 .chal-more {
   align-self: flex-start;
+}
+
+/* A ghost button's own padding and border push its text in from the panel's
+   text edge. The ones that start a line pull back by exactly that, so the
+   label lines up with the brief above it, the way .card-float-head does. */
+.chal-more,
+.chal-details-toggle,
+.chal-actions > .btn-ghost:first-child,
+.chal-foot > .btn-ghost:first-child {
+  margin-left: calc((var(--sp-2) + var(--bw)) * -1);
 }
 
 /* Everything a student does not need to act on, folded by default. */
