@@ -38,7 +38,8 @@ export const VERIFY_CHARGED_TWICE: Question = {
     {
       id: 'break',
       name: 'Break it',
-      banner: 'Payments gets slower. The Checkout API waits 300 ms, then tries again.',
+      banner:
+        'Payments gets slower. The Checkout API waits a moment, then tries again.',
       predict: {
         ask: 'Payments slows down. Does anyone pay twice?',
         choices: [
@@ -61,7 +62,7 @@ export const VERIFY_CHARGED_TWICE: Question = {
         n: { probe: { of: 'doubleCharges' }, as: 'count' },
         failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
-      why: '{n} customers were charged twice, and only {failing} of orders failed.',
+      why: '{n} customers were charged twice, and at worst {failing} of orders failed.',
       interviewers: {
         ask: 'A payment call times out. Is it safe to retry?',
         hint: 'A timeout does not say the work did not happen. Only the part doing the work can spot a repeat.',

@@ -9,12 +9,13 @@ import { LOST_FIXTURE, PROVE_FIXTURE } from './verifyFixtures';
 const added: Question[] = [PROVE_FIXTURE, LOST_FIXTURE];
 
 describe('courses', () => {
-  const design = [...QUESTIONS];
+  const original = [...QUESTIONS];
+  const design = questionsIn('design');
   beforeEach(() => {
-    (QUESTIONS as Question[]).push(...added);
+    (QUESTIONS as Question[]).splice(0, QUESTIONS.length, ...design, ...added);
   });
   afterEach(() => {
-    (QUESTIONS as Question[]).length = design.length;
+    (QUESTIONS as Question[]).splice(0, QUESTIONS.length, ...original);
   });
 
   it('puts a question with no course in design', () => {

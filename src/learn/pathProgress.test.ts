@@ -3,6 +3,7 @@ import { PRESETS } from '../sim/presets';
 import { CHALLENGES } from '../sim/challenges';
 import { INCIDENTS } from '../sim/incidents';
 import { LEARNING_PATH } from '../content/learningPath';
+import { LEARN_KEY } from './interview/progress';
 import {
   PATH_KEY,
   PathProgress,
@@ -114,12 +115,30 @@ describe('where the student stands', () => {
 
   it('is finished when every step is done', () => {
     const all = new Set(PRESETS.map((p) => p.id));
+    // A lesson counts once its last step is finished.
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    localStorage.setItem(
+      LEARN_KEY,
+      JSON.stringify({
+        steps: {},
+        done: LEARNING_PATH.flatMap((t) => t.steps)
+          .filter((s) => s.kind === 'lesson')
+          .map((s) => s.id),
+        startDismissed: true,
+      }),
+    );
     expect(nextStep(all, () => 'passed')).toBeNull();
     const passedIds = new Set([
       ...CHALLENGES.map((c) => c.id),
       ...INCIDENTS.map((i) => i.brief.id),
     ]);
     expect(nextStep(all, (id) => (passedIds.has(id) ? 'passed' : null))).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
 

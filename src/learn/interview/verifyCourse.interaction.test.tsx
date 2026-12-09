@@ -7,7 +7,7 @@ import { LEARNING_PATH, les } from '../../content/learningPath';
 import type { PathStep } from '../../content/learningPath';
 import { TOUR_KEY } from '../tourSteps';
 import { LEARN_KEY } from './progress';
-import { QUESTIONS, questionsIn } from './questions';
+import { QUESTIONS, courseOf, questionsIn } from './questions';
 import { designAt } from './session';
 import { namesOf, proveLine, runProve } from './prove';
 import type { Question } from './types';
@@ -37,7 +37,10 @@ class FakePointerEvent extends MouseEvent {
 
 let container: HTMLDivElement;
 let root: Root;
-const designCount = QUESTIONS.length;
+/* The real verify lessons are set aside while these tests run, so the picker
+   holds the design course and the two fixtures only. */
+const original: readonly Question[] = [...QUESTIONS];
+const designCount = original.filter((q) => courseOf(q) === 'design').length;
 
 function mount(): void {
   container = document.createElement('div');
@@ -105,7 +108,12 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = function (this: Element) {
     scrolled.push(this);
   };
-  (QUESTIONS as Question[]).push(...registered);
+  (QUESTIONS as Question[]).splice(
+    0,
+    QUESTIONS.length,
+    ...questionsIn('design'),
+    ...registered,
+  );
   localStorage.clear();
   localStorage.setItem(TOUR_KEY, '1');
   window.history.replaceState(null, '', '/');
@@ -117,7 +125,7 @@ afterEach(() => {
     container.remove();
   }
   document.body.innerHTML = '';
-  (QUESTIONS as Question[]).length = designCount;
+  (QUESTIONS as Question[]).splice(0, QUESTIONS.length, ...original);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();

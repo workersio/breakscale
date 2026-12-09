@@ -8,6 +8,14 @@ import { RATE_LIMITER } from './rateLimiter';
 import { SCALE_FROM_ZERO } from './scaleFromZero';
 import type { Course, Question } from './types';
 import { URL_SHORTENER } from './urlShortener';
+import { VERIFY_CHARGED_TWICE } from './verifyChargedTwice';
+import { VERIFY_EVERYONE_LATEST } from './verifyEveryoneLatest';
+import { VERIFY_FIND_THE_BREAK } from './verifyFindTheBreak';
+import { VERIFY_LOST_ON_THE_WAY_BACK } from './verifyLostOnTheWayBack';
+import { VERIFY_PAUSE } from './verifyPause';
+import { VERIFY_READ_YOUR_WRITE } from './verifyReadYourWrite';
+import { VERIFY_SAVED_THEN_GONE } from './verifySavedThenGone';
+import { VERIFY_SENT_TWICE } from './verifySentTwice';
 import { VIDEO_STREAMING } from './videoStreaming';
 
 /**
@@ -25,6 +33,14 @@ export const QUESTIONS: readonly Question[] = [
   PAYMENT_SYSTEM,
   MESSAGE_QUEUE,
   HOTEL_RESERVATION,
+  VERIFY_CHARGED_TWICE,
+  VERIFY_LOST_ON_THE_WAY_BACK,
+  VERIFY_SENT_TWICE,
+  VERIFY_PAUSE,
+  VERIFY_SAVED_THEN_GONE,
+  VERIFY_READ_YOUR_WRITE,
+  VERIFY_EVERYONE_LATEST,
+  VERIFY_FIND_THE_BREAK,
 ];
 
 /** What the picker says about each course. */

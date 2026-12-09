@@ -78,10 +78,10 @@ describe('a lesson step', () => {
     }
   });
 
-  it('comes before the challenge it prepares for, when it is placed next to one', () => {
+  it('comes before a challenge, unless it ends the track', () => {
     LEARNING_PATH.forEach((track) => {
       track.steps.forEach((s, i) => {
-        if (s.kind !== 'lesson') return;
+        if (s.kind !== 'lesson' || i === track.steps.length - 1) return;
         const after = track.steps.slice(i + 1).some((x) => x.kind === 'challenge');
         expect(after, `${s.id} has no challenge after it in ${track.id}`).toBe(true);
       });

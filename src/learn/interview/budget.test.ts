@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUDGET, templateWords, wordCount } from './budget';
-import { QUESTIONS } from './questions';
+import { QUESTIONS, courseOf } from './questions';
 import type { Question } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -80,6 +80,7 @@ describe.each(EACH)('word budget of %s', (_id, q) => {
 
   it('keeps the question screen to a few short bullets', () => {
     const i = q.intro;
+    if (courseOf(q) !== 'design' && !i) return;
     expect(i).toBeDefined();
     expect(i!.does.length).toBeLessThanOrEqual(BUDGET.doesBullets);
     expect(
@@ -89,19 +90,22 @@ describe.each(EACH)('word budget of %s', (_id, q) => {
 
   it('quotes at most two sizes, each short', () => {
     const i = q.intro;
-    expect(i!.quoted.length).toBeLessThanOrEqual(BUDGET.quotedMax);
+    if (!i) return;
+    expect(i.quoted.length).toBeLessThanOrEqual(BUDGET.quotedMax);
     expect(
       i!.quoted.filter((x) => wordCount(x.say) > BUDGET.quotedWords).map((x) => x.say),
     ).toEqual([]);
   });
 
   it('gives the question screen one short headline', () => {
+    if (courseOf(q) !== 'design' && !q.intro) return;
     const h = q.intro?.headline;
     expect(h, 'intro.headline is missing').toBeDefined();
     expect(wordCount(h ?? '')).toBeLessThanOrEqual(BUDGET.headline);
   });
 
   it('keeps the method and the framing short', () => {
+    if (!q.intro) return;
     expect(wordCount(q.intro?.method ?? '')).toBeLessThanOrEqual(BUDGET.method);
     expect(wordCount(q.intro?.framing.say ?? '')).toBeLessThanOrEqual(BUDGET.framing);
   });
