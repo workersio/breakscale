@@ -35,6 +35,7 @@ import type { NodeStats, SimEdge } from './types';
 import type { BehaviourCtx, NodeStateLike, ReqLike } from './engine-types';
 import type { AdmitAction, ComponentBehaviour } from './behaviour';
 import { clamp01 } from './behaviour';
+import { exp } from './fdlibm';
 
 /**
  * Partitions the broker will keep, capped at the inspector's own maximum.
@@ -94,6 +95,13 @@ function clampInt(
  *    data".
  */
 
+/**
+ * Time constant of a group's smoothed readouts, in ms: the one the engine
+ * smooths utilisation with, so "partitions busy" moves at the pace "busy"
+ * does on every other part.
+ */
+const GROUP_SMOOTH_MS = 500;
+
 /** Per-partition retention floor, so a many-partition log still holds something. */
 const MIN_RETENTION_PER_PARTITION = 16;
 /** Hard cap on total retained messages, whatever the slider says. */
@@ -112,6 +120,18 @@ interface BrokerGroup {
   done: number;
   /** Messages skipped because they aged out of retention. */
   skipped: number;
+  /** Partitions with a delivery out right now: the count of `inflight` set. */
+  busy: number;
+  /**
+   * Share of partitions with a delivery out, 0..1, and deliveries finished
+   * per second, both smoothed over GROUP_SMOOTH_MS and brought up to date by
+   * settleGroup() whenever `busy` changes. Readouts only: nothing in the run
+   * reads them, so a seeded run plays the same with or without them.
+   */
+  busyAvg: number;
+  doneAvg: number;
+  /** When busyAvg and doneAvg were last brought up to date. */
+  smoothedAt: number;
   /**
    * True while pumpGroup() is draining this group. An instant-ack consumer
    * (a queue, a retry queue, a write-behind cache) resolves a delivery
@@ -173,8 +193,30 @@ function makeBrokerGroup(
     inflight: new Uint8Array(partitions),
     done: 0,
     skipped: 0,
+    busy: 0,
+    busyAvg: 0,
+    doneAvg: 0,
+    // Zero is safe for a group made mid-run: both averages start at zero,
+    // and decaying zero towards zero changes nothing.
+    smoothedAt: 0,
     pumping: false,
   };
+}
+
+/**
+ * Bring a group's smoothed readouts up to `now`. Called before `busy`
+ * changes, so the count it reads is the one that held since the last call.
+ * The decay is exact for a count that only changes at those calls, so the
+ * result does not depend on how often anything reads it.
+ */
+function settleGroup(g: BrokerGroup, partitions: number, now: number): void {
+  const dt = now - g.smoothedAt;
+  if (dt <= 0) return;
+  g.smoothedAt = now;
+  const keep = exp(-dt / GROUP_SMOOTH_MS);
+  const share = g.busy / partitions;
+  g.busyAvg = share + (g.busyAvg - share) * keep;
+  g.doneAvg *= keep;
 }
 
 function brokerExt(state: NodeStateLike): BrokerExt {
@@ -191,7 +233,7 @@ function brokerExt(state: NodeStateLike): BrokerExt {
  * rewired edge set rebuilds only the groups; a NEW group starts at the
  * current head, which is exactly a new Kafka group starting at 'latest'.
  */
-function ensureBroker(state: NodeStateLike, ext: BrokerExt): BrokerExt {
+function ensureBroker(state: NodeStateLike, ext: BrokerExt, now: number): BrokerExt {
   const partitions = brokerPartitions(state);
   if (partitions !== ext.partitions) {
     const retention = brokerRetention(state, partitions);
@@ -220,8 +262,10 @@ function ensureBroker(state: NodeStateLike, ext: BrokerExt): BrokerExt {
       ext.budgets[p] = new Array<unknown>(retention).fill(null);
     }
     for (const g of ext.groups) {
+      settleGroup(g, partitions, now);
       g.next.set(ext.head);
       g.inflight.fill(0);
+      g.busy = 0;
     }
   }
 
@@ -297,13 +341,16 @@ function pumpGroup(
       // consumer resolves the delivery synchronously inside emitDetached,
       // and onDownstreamResult must find the flag set to correlate it
       // (it clears the flag, and this loop's next pass re-fills the slot).
+      settleGroup(g, ext.partitions, ctx.now);
       g.inflight[p] = 1;
+      g.busy += 1;
       g.next[p] += 1;
       // A cut edge or missing target refuses the emit: the message stays
       // where it is and the group's lag keeps growing, which is exactly what
       // a partitioned broker link looks like from the outside.
       if (!ctx.emitDetached(state, edge, key, undefined, hop, budget)) {
         g.inflight[p] = 0;
+        g.busy -= 1;
         g.next[p] -= 1;
         g.pumping = false;
         return;
@@ -373,7 +420,7 @@ const streambroker: ComponentBehaviour = {
   onAdmit: () => 'passthru',
 
   onServiceComplete(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike) {
-    const ext = ensureBroker(state, brokerExt(state));
+    const ext = ensureBroker(state, brokerExt(state), ctx.now);
     const p = ((req.key % ext.partitions) + ext.partitions) % ext.partitions;
     const slot = ext.head[p] % ext.retention;
     ext.rings[p][slot] = req.key;
@@ -396,7 +443,7 @@ const streambroker: ComponentBehaviour = {
     req: ReqLike,
     ok: boolean,
   ) {
-    const ext = ensureBroker(state, brokerExt(state));
+    const ext = ensureBroker(state, brokerExt(state), ctx.now);
     // Correlate the finished delivery back to its group (by the consumer it
     // landed on) and partition (by the key it carried). At most one delivery
     // per (group, partition) is ever in flight, so the pair identifies it.
@@ -404,8 +451,12 @@ const streambroker: ComponentBehaviour = {
     for (let i = 0; i < ext.groups.length; i++) {
       const g = ext.groups[i];
       if (g.targetId !== req.nodeId || g.inflight[p] === 0) continue;
+      settleGroup(g, ext.partitions, ctx.now);
       g.inflight[p] = 0;
+      g.busy -= 1;
       g.done += 1;
+      // One finished delivery, as a rate per second smoothed over the window.
+      g.doneAvg += 1000 / GROUP_SMOOTH_MS;
       ctx.countCustom(state, 'delivered', 1);
       if (!ok) ctx.countCustom(state, 'deliveryFailed', 1);
       const edge = state.out[i];
@@ -420,7 +471,7 @@ const streambroker: ComponentBehaviour = {
    * in the keyspace the slow consumer is drowning.
    */
   reportInstances(ctx: BehaviourCtx, state: NodeStateLike): void {
-    const ext = ensureBroker(state, brokerExt(state));
+    const ext = ensureBroker(state, brokerExt(state), ctx.now);
     const out = ext.report;
     out.length = ext.partitions;
     for (let p = 0; p < ext.partitions; p++) {
@@ -435,18 +486,25 @@ const streambroker: ComponentBehaviour = {
   },
 
   decorateStats(ctx: BehaviourCtx, state: NodeStateLike, stats: NodeStats): void {
-    const ext = ensureBroker(state, brokerExt(state));
+    const ext = ensureBroker(state, brokerExt(state), ctx.now);
     let maxLag = 0;
     let inflight = 0;
     const byGroup: number[] = [];
+    const busyByGroup: number[] = [];
+    const doneByGroup: number[] = [];
     for (const g of ext.groups) {
       const lag = groupLag(ext, g);
       byGroup.push(lag);
       if (lag > maxLag) maxLag = lag;
       for (let p = 0; p < ext.partitions; p++) inflight += g.inflight[p];
+      settleGroup(g, ext.partitions, ctx.now);
+      busyByGroup.push(clamp01(g.busyAvg));
+      doneByGroup.push(g.doneAvg);
     }
     stats.consumerLag = maxLag;
     stats.consumerLagByGroup = byGroup;
+    stats.partitionsBusyByGroup = busyByGroup;
+    stats.deliveryRateByGroup = doneByGroup;
     stats.deliveryRate = ctx.counterRate(state, 'delivered');
     stats.retentionDropRate = ctx.counterRate(state, 'retentionDrop');
     // The generic meters, told the truth for this kind: the backlog is the

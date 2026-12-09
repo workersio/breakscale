@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Engine } from '../sim/engine';
 import { PRESETS } from '../sim/presets';
-import type { FailureKind, FailureOpts, SimSnapshot, Topology } from '../sim/types';
+import type {
+  FailureKind,
+  FailureOpts,
+  NodeConfig,
+  SimSnapshot,
+  Topology,
+} from '../sim/types';
 import { formatCount, formatRateBare } from '../components/format';
-import { findBottleneck, type Verdict } from './bottleneck';
+import { FULL, findBottleneck, type Verdict } from './bottleneck';
 
 /**
  * Every case drives the real engine, seed 1, so the sentence is checked
@@ -128,6 +134,51 @@ describe('findBottleneck', () => {
     expect(run.verdict.text).toMatch(
       /API Server is giving up on it, \d+ timeouts a second\./,
     );
+  });
+
+  /** Event-Driven at 120 a second, with Audit Log given room so it is not named first. */
+  function eventsAt120(indexer: Partial<NodeConfig>, partitions = 4): Topology {
+    const t = preset('event-driven');
+    return {
+      ...t,
+      nodes: t.nodes.map((n) => {
+        if (n.id === 'client') return { ...n, config: { ...n.config, rps: 120 } };
+        if (n.id === 'audit') return { ...n, config: { ...n.config, capacity: 8 } };
+        if (n.id === 'indexer') return { ...n, config: { ...n.config, ...indexer } };
+        if (n.id === 'broker') return { ...n, config: { ...n.config, partitions } };
+        return n;
+      }),
+    };
+  }
+
+  it('names the stream when its partitions hold a reader back, before anything expires', () => {
+    for (const instances of [3, 12]) {
+      const run = runFor(eventsAt120({ instances }), 30);
+      expect(problemAt(run)).toBe('broker');
+      expect(run.snapshot.nodes['broker']?.retentionDropRate ?? 0).toBe(0);
+      expect(run.verdict.text).toMatch(
+        /^Event Stream: all 4 partitions are busy delivering to Search Indexer, which is [\d,]+ messages behind\. Each partition hands Search Indexer one message at a time, so more instances of it will not help\. More partitions will\.$/,
+      );
+    }
+    // With twice the partitions the same readers keep up.
+    expect(runFor(eventsAt120({ instances: 3 }, 8), 30).verdict.text).not.toContain(
+      'partitions are busy',
+    );
+  });
+
+  it('names the reader, not the stream, when the reader is the one that is full', () => {
+    const run = runFor(eventsAt120({ instances: 1, capacity: 2 }, 16), 30);
+    expect(problemAt(run)).toBe('indexer');
+  });
+
+  it('leaves a stream alone while it drains a burst it can outpace', () => {
+    // Twitter's celebrity tweet lands at 20s and fills all 8 partitions; by
+    // 23s the fanout group delivers faster than tweets arrive and is catching up.
+    const run = runFor(preset('twitter'), 23);
+    const s = run.snapshot.nodes['firehose'];
+    expect(s?.partitionsBusyByGroup?.[0]).toBeGreaterThan(FULL);
+    expect(s?.consumerLagByGroup?.[0]).toBeGreaterThan(50);
+    expect(run.verdict.kind).not.toBe('problem');
   });
 
   it('says a rate limiter refusing work is doing its job', () => {

@@ -103,6 +103,11 @@ describe('fault schedule: no faults', () => {
    * database got faster and its API's own work 2ms shorter, so a slot held
    * across the database call still turns over in about 25ms. All five are
    * the x86-64 hashes, the bytes Linux and Windows CI produce.
+   *
+   * event-driven was re-recorded again when its stream began publishing
+   * partitionsBusyByGroup and deliveryRateByGroup. Those are readouts only:
+   * with the two fields left out, its snapshots still hash to the value
+   * before them, 88a07c5a2eefdc7ee7de4ef759fd9fd56575a1dcac94ec3fcc445d79bd51d875.
    */
   const GOLDEN: Record<string, string> = {
     'single-server': '9491f136831920eeee5f4f461174c811b3d5972d4aa5088c2318079bed1f6277',
@@ -110,7 +115,7 @@ describe('fault schedule: no faults', () => {
       '4f855031bfce6b6cb6830abd15c00302b0018f5f30751e376eac5605834217d4',
     'autoscaling-service':
       '278c25c15e0dcd3ff0af8be2a3aa4747759bbc3265f3e4590af74a0d615210c6',
-    'event-driven': '88a07c5a2eefdc7ee7de4ef759fd9fd56575a1dcac94ec3fcc445d79bd51d875',
+    'event-driven': '2b755943e3da1982af86c4d8c16f9694e973c1a8f621d9313af6e232a9311e62',
     'multi-region': 'cbfeda1fec110f5cc12c00f2417ddc356f9d7e0aaffc1951d65c61e20d19601c',
   };
 

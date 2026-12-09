@@ -30,6 +30,9 @@ import { formatFactor } from '../components/faultWiring';
  *  - A circuit failing calls fast is protecting the part behind it, which
  *    failed first. That part is the answer, the same way the part a caller
  *    gave up on is.
+ *  - A stream reader with slots free, falling behind with every partition
+ *    busy, is held back by the partitions. The stream is the answer, since
+ *    more of the reader cannot help.
  *  - A fault the student injected is named first, because it is the cause
  *    they set up.
  */
@@ -195,6 +198,19 @@ function callees(topology: Topology, id: string): string[] {
   return out;
 }
 
+/**
+ * The parts a stream's reader groups deliver to, in group order. The broker
+ * keeps one group per request edge, in the order the topology lists them,
+ * and skips an edge whose end is missing, as the engine does.
+ */
+export function readersOf(topology: Topology, streamId: string): SimNode[] {
+  const byId = new Map(topology.nodes.map((n) => [n.id, n]));
+  if (!byId.has(streamId)) return [];
+  return callees(topology, streamId)
+    .map((id) => byId.get(id))
+    .filter((n): n is SimNode => n !== undefined);
+}
+
 function callers(topology: Topology, id: string): string[] {
   return topology.edges.filter((e) => !e.control && e.to === id).map((e) => e.from);
 }
@@ -262,6 +278,11 @@ export function findBottleneck(topology: Topology, snapshot: SimSnapshot): Verdi
       text: struggleText(root, topology, byId),
     };
   }
+
+  // A stream group held back by its partitions, named before anything expires.
+  const lane = laneBound(readings, topology, byId);
+  if (lane)
+    return { kind: 'problem', nodeId: lane.stream.node.id, text: laneText(lane) };
 
   // A log losing messages: some reader is slower than the writers. The log
   // cannot say which group, so it is the part named.
@@ -347,6 +368,63 @@ export function findBottleneck(topology: Topology, snapshot: SimSnapshot): Verdi
   }
 
   return { kind: 'healthy', nodeId: busiest?.node.id ?? null, text: base };
+}
+
+interface LaneBound {
+  stream: Reading;
+  reader: Reading;
+  partitions: number;
+  lag: number;
+}
+
+/**
+ * A stream reader group falling behind with every partition busy, read by a
+ * part with slots free. A group takes one message per partition at a time,
+ * so that group is going as fast as the partitions let it, and more
+ * instances of the reader would sit idle. Falling behind is the panel's own
+ * test: what it delivers with every partition busy is less than the stream
+ * receives. A group still draining a burst it can outpace is catching up,
+ * not held back. The line counts once it holds half a round, as it does for
+ * a part's own slots. The furthest behind is named.
+ */
+function laneBound(
+  readings: readonly Reading[],
+  topology: Topology,
+  byId: ReadonlyMap<string, Reading>,
+): LaneBound | undefined {
+  let found: LaneBound | undefined;
+  for (const r of readings) {
+    if (r.node.kind !== 'streambroker') continue;
+    const busy = r.s.partitionsBusyByGroup;
+    const done = r.s.deliveryRateByGroup;
+    const lags = r.s.consumerLagByGroup;
+    const partitions = r.s.perInstance?.length ?? 0;
+    if (!busy || !done || !lags || partitions === 0) continue;
+    const readers = readersOf(topology, r.node.id);
+    for (let i = 0; i < readers.length; i++) {
+      const reader = byId.get(readers[i]!.id);
+      const lag = lags[i] ?? 0;
+      const share = busy[i] ?? 0;
+      if (!reader || share < FULL || reader.fill >= FULL) continue;
+      if (lag - partitions < Math.max(1, partitions / 2)) continue;
+      if ((done[i] ?? 0) / share >= r.s.arrivalRate) continue;
+      if (!found || lag > found.lag) found = { stream: r, reader, partitions, lag };
+    }
+  }
+  return found;
+}
+
+function laneText({ stream, reader, partitions, lag }: LaneBound): string {
+  const who = reader.node.label;
+  const all = `${allOf(partitions, 'partition', 'partitions')} ${partitions === 1 ? 'is' : 'are'} busy`;
+  // The drop rate is the stream's, not the group's, so it is said only for
+  // the group furthest behind, which is the one losing messages first.
+  const drops = stream.s.retentionDropRate ?? 0;
+  const expiring =
+    drops >= MIN_RATE && lag >= (stream.s.consumerLag ?? 0)
+      ? ` ${rate(drops)} a second expire before they are read.`
+      : '';
+  return `${stream.node.label}: ${all} delivering to ${who}, which is ${formatCount(lag)} messages behind.${expiring} Each partition hands ${who} one message at a time, so more instances of it will not help. More partitions will.`;
 }
 
 /* ---------------- the sentences ---------------- */

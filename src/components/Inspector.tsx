@@ -2879,6 +2879,11 @@ export interface InspectorProps {
    */
   onDuplicate?: () => void;
   onCopy?: () => void;
+  /**
+   * Stream broker only: the part each reader group delivers to, by label, in
+   * the broker's group order. Without it the groups are numbered instead.
+   */
+  readers?: readonly string[];
 }
 
 export type { InspectorFaults };
@@ -2900,6 +2905,7 @@ export function Inspector({
   onDuplicate,
   onCopy,
   loop,
+  readers,
 }: InspectorProps) {
   /**
    * The selection this panel is actually describing. `selectedNodes` wins
@@ -3011,6 +3017,7 @@ export function Inspector({
       onDuplicate={onDuplicate}
       onCopy={onCopy}
       loop={loop}
+      readers={readers}
     />
   );
 }
@@ -3297,6 +3304,80 @@ function ReplicaSetSection({ per, stats }: { per: number[]; stats: NodeStats }) 
 }
 
 /**
+ * How fast each reader group of a stream can go.
+ *
+ * A group takes one message per partition at a time, so with every
+ * partition busy it finishes its delivery rate over the share of partitions
+ * busy. Against what the log receives that is the same "Can keep up with"
+ * every part with a ceiling shows, so the smallest number finds the
+ * bottleneck here too. Without it a stream held back by its partitions
+ * showed a green lag bar, while its reader said it had room to spare.
+ */
+function StreamReadersPanel({
+  stats,
+  readers,
+  advise,
+}: {
+  stats: NodeStats;
+  readers: readonly string[] | undefined;
+  /** Say what raises the ceiling. Off in a challenge, like the suggested fix. */
+  advise: boolean;
+}) {
+  const busyBy = stats.partitionsBusyByGroup;
+  const doneBy = stats.deliveryRateByGroup;
+  // One unit per partition, so this is the count the broker is running.
+  const partitions = stats.perInstance?.length ?? 0;
+  if (!busyBy || !doneBy || busyBy.length === 0 || partitions === 0) return null;
+  const arrivals = stats.arrivalRate;
+  return (
+    <>
+      {busyBy.map((busy, i) => {
+        const name = readers?.[i] ?? `reader ${i + 1}`;
+        const done = doneBy[i] ?? 0;
+        const most = busy > 0 && done > 0 ? done / busy : null;
+        const eachMs = most !== null ? (partitions * 1000) / most : null;
+        const headroom = most !== null && arrivals > 0 ? most / arrivals : null;
+        return (
+          <Section key={i} title={`Delivering to ${name}`}>
+            <div className="ins-stats">
+              <StatRow
+                label="Partitions busy"
+                term="partitions"
+                value={formatPct(busy)}
+                tone={toneClass(healthOfLoad(busy))}
+              />
+              {most !== null && eachMs !== null && (
+                <>
+                  <StatRow label="Most it can deliver" value={formatRate(most)} />
+                  <p className="ins-expr">
+                    {`${formatCount(partitions)} ${partitions === 1 ? 'partition' : 'partitions'}, one message each at a time ÷ ${formatMs(eachMs)} each`}
+                  </p>
+                </>
+              )}
+              {headroom !== null && most !== null && (
+                <>
+                  <StatRow
+                    label="Can keep up with"
+                    term="headroom"
+                    value={formatMultiple(headroom)}
+                    tone={toneClass(healthOfLoad(arrivals / most))}
+                  />
+                  <p className={headroom < 1 ? 'ins-hint is-danger' : 'ins-hint'}>
+                    {headroom < 1
+                      ? `It can deliver ${formatPct(headroom)} of what arrives, so ${name} falls further behind.${advise ? ` Each partition hands ${name} one message at a time, so while ${name} has slots free, more instances of it will not raise this. More partitions will, or quicker deliveries.` : ''}`
+                      : 'The load arriving now, with room to spare.'}
+                  </p>
+                </>
+              )}
+            </div>
+          </Section>
+        );
+      })}
+    </>
+  );
+}
+
+/**
  * Hottest-key share past which the panel says what it means. Even keys put
  * about 1.6% on each of the 64; measured at skew 0.8 on eight partitions the
  * top key took 14% and its partition was the one at 100%.
@@ -3470,6 +3551,7 @@ function SingleInspector({
   onDuplicate,
   onCopy,
   loop,
+  readers,
 }: {
   node: SimNode;
   stats: NodeStats | null;
@@ -3482,6 +3564,7 @@ function SingleInspector({
   onDuplicate?: () => void;
   onCopy?: () => void;
   loop?: InspectorLoop;
+  readers?: readonly string[];
 }) {
   const fields = shownFields(node.kind, node.config);
   const cfg = node.config;
@@ -3632,6 +3715,9 @@ function SingleInspector({
         {stats && node.kind === 'region' && <RegionPanel stats={stats} />}
         {stats && node.kind !== 'queue' && node.kind !== 'autoscaler' && (
           <UnitsPanel node={node} stats={stats} />
+        )}
+        {stats && node.kind === 'streambroker' && (
+          <StreamReadersPanel stats={stats} readers={readers} advise={suggestions} />
         )}
 
         {/* Above the settings: a loop is a wiring mistake, and no setting
