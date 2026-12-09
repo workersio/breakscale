@@ -10,6 +10,13 @@
   --learn-phone-h: 46vh;
 }
 
+/* The Prove it search's progress, in the Break it panel's own lines. */
+.learn-prove {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
 .learn-top {
   display: contents;
 }
@@ -270,6 +277,29 @@
 /* --------------------------------------------------------------------------
    "New to system design? Start here"
    -------------------------------------------------------------------------- */
+
+/* One quiet line under the buttons that leads to the verification course. */
+.start-here-verify {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  color: var(--text-dim);
+}
+
+.start-here-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.start-here-link:hover {
+  color: var(--accent-hover);
+}
 
 .start-here-text {
   margin: 0;

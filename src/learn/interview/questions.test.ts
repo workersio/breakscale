@@ -33,6 +33,7 @@ const textOf = (q: Question): string[] => [
     s.predict?.ask ?? '',
     ...(s.predict?.choices ?? []),
     s.act?.label ?? '',
+    s.prove?.label ?? '',
     s.interviewers?.ask ?? '',
     s.interviewers?.hint ?? '',
     ...(s.wrapUp?.cannotShow.map((c) => c.say) ?? []),

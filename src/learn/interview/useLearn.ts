@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { searchDesign } from '../../sim/breakit';
+import type { SearchProgress } from '../../sim/breakit';
 import type { FailureOpts, NodeConfig, SimSnapshot, Topology } from '../../sim/types';
+import { Runner } from '../../useBreakSearch';
 import { trackLearn } from './analytics';
 import {
   clearGuesses,
@@ -21,8 +24,11 @@ import {
   designAt,
   enter,
   pickedRight,
+  proved,
+  proving,
   type Session,
 } from './session';
+import { namesOf, proveLine, proveOptions } from './prove';
 import type { LearnStep, NodeFault, Question } from './types';
 
 /** What the interview card asks of the app that holds the engine. */
@@ -43,6 +49,11 @@ export interface LearnState {
   readonly step: LearnStep;
   /** Guesses made so far in this question: step index to whether it was right. */
   readonly guesses: Readonly<Record<number, boolean>>;
+  /**
+   * While a Prove it search runs (phase 'prove'): how far it has got, or null
+   * before its first report.
+   */
+  readonly progress: SearchProgress | null;
 }
 
 export interface Learn {
@@ -58,6 +69,8 @@ export interface Learn {
   readonly exit: () => void;
   readonly choose: (i: number) => void;
   readonly act: () => void;
+  /** Run the step's Prove it search on the design as it stands. */
+  readonly prove: () => void;
   readonly whatIf: () => void;
   /** Leave the question's screen for the first step. */
   readonly begin: () => void;
@@ -72,6 +85,7 @@ interface Run {
   readonly session: Session;
   readonly intro: boolean;
   readonly guesses: Readonly<Record<number, boolean>>;
+  readonly progress: SearchProgress | null;
 }
 
 /**
@@ -87,6 +101,7 @@ export function useLearn(
   away: boolean,
 ): Learn {
   const [run, setRun] = useState<Run | null>(null);
+  const runnerRef = useRef<Runner | null>(null);
   const hostRef = useRef(host);
   useEffect(() => {
     hostRef.current = host;
@@ -125,11 +140,27 @@ export function useLearn(
   }, [qid, guessed]);
   const sentFinish = useRef<string | null>(null);
 
+  /* The search is an external system: it stops with the card, and with the
+     component. */
+  const carded = run !== null;
+  useEffect(() => {
+    if (!carded) runnerRef.current?.stop();
+  }, [carded]);
+  useEffect(
+    () => () => {
+      runnerRef.current?.dispose();
+      runnerRef.current = null;
+    },
+    [],
+  );
+
   const open = useCallback((q: Question, i: number, intro = false, fresh = false) => {
+    runnerRef.current?.stop();
     hostRef.current.install(designAt(q, i));
     setRun((r) => ({
       id: q.id,
       session: enter(q, i),
+      progress: null,
       intro,
       // Moving between steps of one question keeps its guesses.
       guesses: r && r.id === q.id && !fresh ? r.guesses : guessesOf(q.id),
@@ -181,6 +212,38 @@ export function useLearn(
     else hostRef.current.install(applyChange(designAt(question, run.session.step), c));
     setRun({ ...run, session: acted(run.session) });
   }, [run, step, question]);
+
+  const prove = useCallback(() => {
+    if (!run || !question || !step?.prove) return;
+    if (run.session.phase !== 'do' && run.session.phase !== 'predict') return;
+    const p = step.prove;
+    const at = run.session.step;
+    const qid = run.id;
+    const design = searchDesign(topology);
+    const names = namesOf(design);
+    const still = (r: Run | null): r is Run =>
+      r !== null &&
+      r.id === qid &&
+      r.session.step === at &&
+      r.session.phase === 'prove';
+    setRun({ ...run, session: proving(run.session), progress: null });
+    const runner = (runnerRef.current ??= new Runner());
+    runner.start(
+      { kind: 'search', design, goal: p.goal, opts: proveOptions(p), remembered: [] },
+      (progress) => setRun((r) => (still(r) ? { ...r, progress } : r)),
+      (done) => {
+        if (done.kind !== 'search') return;
+        setRun((r) => {
+          if (!still(r)) return r;
+          const session = proved(r.session, proveLine(done.result, names));
+          // A guess counts the moment the search has answered it.
+          const right = pickedRight(session, step);
+          const guesses = right !== null ? { ...r.guesses, [at]: right } : r.guesses;
+          return { ...r, session, progress: null, guesses };
+        });
+      },
+    );
+  }, [run, step, question, topology]);
 
   const whatIf = useCallback(() => {
     if (!run || !step?.whatIf || run.session.phase !== 'why') return;
@@ -239,6 +302,7 @@ export function useLearn(
             session: run.session,
             step,
             guesses: run.guesses,
+            progress: run.progress,
           }
         : null,
     start,
@@ -247,6 +311,7 @@ export function useLearn(
     exit,
     choose: pick,
     act,
+    prove,
     whatIf,
     begin,
     next,

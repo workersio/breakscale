@@ -1,5 +1,6 @@
 import type { SimSnapshot, Topology } from '../../sim/types';
 import { probeValue } from '../exampleTask';
+import type { LostWrites } from './lostWrites';
 import type { OldReads } from './oldReads';
 import type { LearnStep } from './types';
 
@@ -39,6 +40,11 @@ export function measuresOldReads(step: LearnStep): boolean {
   return measures(step, ['oldReads', 'stale']);
 }
 
+/** Does this step count saved writes that were lost, in a sentence or a figure? */
+export function measuresLostWrites(step: LearnStep): boolean {
+  return measures(step, ['lostAcked']);
+}
+
 /**
  * "Charged twice: 34" on the provider, while the step measures double charges
  * and some are counted. The provider is the part that takes the charge, the
@@ -74,4 +80,24 @@ export function oldReadMarks(
     return undefined;
   if (!found || found.count < 1 || !found.latest) return undefined;
   return new Map([[found.latest.nodeId, `Old read: k${found.latest.key}`]]);
+}
+
+/**
+ * "Lost: 12" on the store that lost the latest saved write, while the step
+ * counts lost writes and some are counted. Nothing before the student has
+ * pressed the button, when the guess is still being made, and nothing when
+ * none are counted, so it clears itself when the fix lands.
+ */
+export function lostWriteMarks(
+  step: LearnStep,
+  phase: string,
+  found: LostWrites | null,
+  topology: Topology,
+): ReadonlyMap<string, string> | undefined {
+  if (!measuresLostWrites(step) || phase === 'predict' || phase === 'do')
+    return undefined;
+  if (!found || found.count < 1 || found.at === null) return undefined;
+  const at = found.at;
+  if (!topology.nodes.some((n) => n.id === at)) return undefined;
+  return new Map([[at, `Lost: ${Math.round(found.count)}`]]);
 }

@@ -14,13 +14,14 @@
    or outage fails the suite until it is given a place here.
    ========================================================================== */
 
-export type StepKind = 'example' | 'challenge' | 'incident';
+export type StepKind = 'example' | 'challenge' | 'incident' | 'lesson';
 
 export interface PathStep {
   readonly kind: StepKind;
   /**
    * A preset id for an example, a challenge id for a challenge, an incident
-   * id for a real outage. An outage is done when its brief is passed.
+   * id for a real outage, a question id for a lesson (src/learn/interview).
+   * An outage is done when its brief is passed; a lesson, when it is finished.
    */
   readonly id: string;
   /** What the student will learn, in one line. */
@@ -38,6 +39,12 @@ export interface PathTrack {
 const ex = (id: string, learn: string): PathStep => ({ kind: 'example', id, learn });
 const ch = (id: string, learn: string): PathStep => ({ kind: 'challenge', id, learn });
 const inc = (id: string, learn: string): PathStep => ({ kind: 'incident', id, learn });
+/** A guided lesson, placed before the challenge it prepares for. */
+export const les = (id: string, learn: string): PathStep => ({
+  kind: 'lesson',
+  id,
+  learn,
+});
 
 export const LEARNING_PATH: readonly PathTrack[] = [
   {

@@ -88,8 +88,8 @@ export interface BreakSearch {
   remember: (attacks: Attack[]) => void;
 }
 
-/** One job at a time, in a worker when there is one. */
-class Runner {
+/** One job at a time, in a worker when there is one. A lesson's Prove it step runs on the same one. */
+export class Runner {
   private worker: Worker | null = null;
   private broken = false;
   private id = 0;

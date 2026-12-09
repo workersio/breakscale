@@ -33,6 +33,8 @@ export type Phase =
   | 'do'
   /** The change is made; the engine is being watched. */
   | 'watch'
+  /** The Can you break it? search is running, from a Prove it button. */
+  | 'prove'
   /** The step ticked and its sentence is said. */
   | 'why'
   /** A what-if is running. */
@@ -59,7 +61,7 @@ export interface Session {
 /** A step opened, ready for the student. */
 export function enter(q: Question, step: number): Session {
   const s = q.steps[step];
-  const phase: Phase = s?.predict ? 'predict' : s?.act ? 'do' : 'watch';
+  const phase: Phase = s?.predict ? 'predict' : s?.act || s?.prove ? 'do' : 'watch';
   return {
     step,
     phase,
@@ -83,6 +85,18 @@ export function acted(s: Session): Session {
   if (s.phase !== 'do' && s.phase !== 'predict') return s;
   // What was seen while the student read carries into the sentence, as `before` facts.
   return { ...s, phase: 'watch', progress: TASK_START, peaks: s.lead };
+}
+
+/** The Prove it button was pressed: the search runs, and the engine is not watched. */
+export function proving(s: Session): Session {
+  if (s.phase !== 'do' && s.phase !== 'predict') return s;
+  return { ...s, phase: 'prove', progress: TASK_START, peaks: {} };
+}
+
+/** The search finished: the step ticks, and its sentence is the measured result. */
+export function proved(s: Session, line: string): Session {
+  if (s.phase !== 'prove') return s;
+  return { ...s, phase: 'why', why: line };
 }
 
 /** The what-if was pressed. */

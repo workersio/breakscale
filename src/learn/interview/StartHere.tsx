@@ -21,6 +21,8 @@ export interface StartHereProps {
   onBrowse: () => void;
   /** Not now: carry on to the quick tour. */
   onSkip: () => void;
+  /** Open the verification course in the list. */
+  onVerify: () => void;
 }
 
 export function StartHere({
@@ -29,6 +31,7 @@ export function StartHere({
   onStart,
   onBrowse,
   onSkip,
+  onVerify,
 }: StartHereProps) {
   const ref = useRef<HTMLElement | null>(null);
   // Focus lands on the card so a screen reader starts at its title.
@@ -61,6 +64,12 @@ export function StartHere({
             Take the quick tour
           </button>
         </div>
+        <p className="start-here-verify">
+          Or{' '}
+          <button type="button" className="start-here-link" onClick={onVerify}>
+            learn to catch the bugs tests miss
+          </button>
+        </p>
       </section>
     </div>
   );

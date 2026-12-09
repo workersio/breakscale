@@ -49,6 +49,8 @@ export interface LearningPathProps {
   onLoadExample: (preset: Preset) => void;
   onStartChallenge: (id: string) => void;
   onOpenIncident: (id: string) => void;
+  /** Open a guided lesson, by its question id. */
+  onStartLesson?: (id: string) => void;
   /** A guided interview question, offered above the path for someone new. */
   learn?: { count: number; onOpen: () => void };
 }
@@ -57,6 +59,7 @@ const KIND_TEXT = {
   example: 'Example',
   challenge: 'Challenge',
   incident: 'Real outage',
+  lesson: 'Lesson',
 } as const;
 
 /**
@@ -97,6 +100,7 @@ export function LearningPath({
   onLoadExample,
   onStartChallenge,
   onOpenIncident,
+  onStartLesson,
   learn,
 }: LearningPathProps) {
   const { mounted, closing, unmount } = usePresence(open);
@@ -148,6 +152,7 @@ export function LearningPath({
       );
     }
     if (step.kind === 'incident' && step.id === activeIncidentId) return true;
+    if (step.kind === 'lesson') return false;
     return briefIdOf(step) === activeChallengeId;
   };
 
@@ -156,6 +161,7 @@ export function LearningPath({
      the canvas is left exactly as it is. */
   const openStep = (step: PathStep) => {
     if (step.kind === 'challenge') onStartChallenge(step.id);
+    else if (step.kind === 'lesson') onStartLesson?.(step.id);
     else if (step.kind === 'incident') {
       /* The story first, unless the student is already fixing it or has
          an attempt saved: then the brief, where that attempt is. */
@@ -187,6 +193,8 @@ export function LearningPath({
         return 'Watch it happen, then fix it. It counts as done once your fix passes.';
       case 'example':
         return 'A short task opens with it. It counts as done once you finish the task.';
+      case 'lesson':
+        return 'A few short steps on the canvas. It counts as done once you press Finish.';
     }
   };
 
@@ -324,7 +332,7 @@ export function LearningPath({
                           : null;
                     return (
                       <li
-                        key={step.id}
+                        key={`${step.kind}:${step.id}`}
                         className="lp-step"
                         data-status={status}
                         data-next={step === next || undefined}

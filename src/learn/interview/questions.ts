@@ -6,7 +6,7 @@ import { NOTIFICATION_SYSTEM } from './notificationSystem';
 import { PAYMENT_SYSTEM } from './paymentSystem';
 import { RATE_LIMITER } from './rateLimiter';
 import { SCALE_FROM_ZERO } from './scaleFromZero';
-import type { Question } from './types';
+import type { Course, Question } from './types';
 import { URL_SHORTENER } from './urlShortener';
 import { VIDEO_STREAMING } from './videoStreaming';
 
@@ -27,12 +27,45 @@ export const QUESTIONS: readonly Question[] = [
   HOTEL_RESERVATION,
 ];
 
+/** What the picker says about each course. */
+export const COURSES: readonly {
+  readonly id: Course;
+  readonly title: string;
+  readonly blurb: string;
+}[] = [
+  {
+    id: 'design',
+    title: 'Learn system design',
+    blurb: 'The questions go from basics to harder ideas. Any of them can be opened.',
+  },
+  {
+    id: 'verify',
+    title: 'Learn verification',
+    blurb:
+      'Break a design on purpose and see the bugs tests miss. Any of them can be opened.',
+  },
+];
+
+export function courseOf(q: Question): Course {
+  return q.course ?? 'design';
+}
+
+/** The questions of one course, in QUESTIONS order. */
+export function questionsIn(
+  course: Course,
+  list: readonly Question[] = QUESTIONS,
+): readonly Question[] {
+  return list.filter((q) => courseOf(q) === course);
+}
+
 export function questionById(id: string | null | undefined): Question | undefined {
   return id ? QUESTIONS.find((q) => q.id === id) : undefined;
 }
 
-/** The question after this one in course order, or undefined after the last. */
+/** The question after this one in its course, or undefined after the last. */
 export function questionAfter(id: string): Question | undefined {
-  const i = QUESTIONS.findIndex((q) => q.id === id);
-  return i >= 0 ? QUESTIONS[i + 1] : undefined;
+  const q = questionById(id);
+  if (!q) return undefined;
+  const same = questionsIn(courseOf(q));
+  return same[same.findIndex((x) => x.id === id) + 1];
 }

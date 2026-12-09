@@ -52,7 +52,7 @@ describe.each(EACH)('word budget of %s', (_id, q) => {
 
   it('keeps every button label short', () => {
     expect([
-      ...over(q, BUDGET.actLabel, (s) => [s.act?.label]),
+      ...over(q, BUDGET.actLabel, (s) => [s.act?.label, s.prove?.label]),
       ...over(q, BUDGET.whatIfLabel, (s) => [s.whatIf?.label]),
     ]).toEqual([]);
   });

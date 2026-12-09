@@ -4,7 +4,10 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from '../App';
 import { LEARN_KEY } from './interview/progress';
-import { QUESTIONS } from './interview/questions';
+import { QUESTIONS, questionsIn } from './interview/questions';
+
+/** The design course: what the welcome card and the first picker section count. */
+const DESIGN = questionsIn('design');
 import { CHEERS, cheerFor } from './interview/session';
 import { readFileSync } from 'node:fs';
 import { TOUR_KEY } from './tourSteps';
@@ -440,7 +443,7 @@ describe('the way in', { timeout: 30_000 }, () => {
     expect(document.querySelector('.tour-card')).toBeNull();
     expect(maybeButton('Start: Scale from zero to millions of users')).toBeDefined();
     expect(document.querySelector('.start-here')?.textContent).toContain(
-      `${QUESTIONS.length} questions`,
+      `${DESIGN.length} questions`,
     );
   });
 
@@ -508,17 +511,19 @@ describe('the way in', { timeout: 30_000 }, () => {
       .getElementById('learn-picker-title')!
       .closest('[role="dialog"]')!;
     expect(dialog.textContent).toContain('basics to harder ideas');
-    expect(dialog.textContent).toContain(`1 of ${QUESTIONS.length} done`);
-    const rows = [...dialog.querySelectorAll('.lp-step')];
-    expect(rows).toHaveLength(QUESTIONS.length);
+    expect(dialog.textContent).toContain(`1 of ${DESIGN.length} done`);
+    const rows = [
+      ...dialog.querySelectorAll('.lp-course[data-course="design"] .lp-step'),
+    ];
+    expect(rows).toHaveLength(DESIGN.length);
     expect(rows.map((r) => r.querySelector('.lp-step-title')?.textContent)).toEqual(
-      QUESTIONS.map((q) => q.name),
+      DESIGN.map((q) => q.name),
     );
     const badge = (i: number) => rows[i]!.querySelector('.lp-badge')?.textContent;
     expect(badge(0)).toBe('Done');
-    expect(badge(1)).toBe(`Step 3 of ${QUESTIONS[1]!.steps.length}`);
+    expect(badge(1)).toBe(`Step 3 of ${DESIGN[1]!.steps.length}`);
     expect(badge(2)).toBe('Not started');
-    for (const [i, q] of QUESTIONS.entries()) {
+    for (const [i, q] of DESIGN.entries()) {
       expect(rows[i]!.querySelector('.lp-kind')?.textContent).toBe(
         `${q.steps.length} steps`,
       );
@@ -528,7 +533,7 @@ describe('the way in', { timeout: 30_000 }, () => {
 
   it('opens the list from "See all 8 questions" on the welcome card', () => {
     mount();
-    press(button(`See all ${QUESTIONS.length} questions`));
+    press(button(`See all ${DESIGN.length} questions`));
     expect(document.getElementById('learn-picker-title')).not.toBeNull();
     press(button('Start question 5, Design a news feed'));
     expect(count()).toContain('Design a news feed');
