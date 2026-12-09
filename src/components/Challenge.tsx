@@ -120,6 +120,7 @@ const LABEL: Record<GoalMetric, string> = {
   doubleCharges: 'Payments charged more than once',
   lostAckedWrites: 'Saved writes that never reached storage',
   staleReads: 'Reads that missed their own saved write',
+  nonLinearizable: 'Reads that missed a confirmed write',
 };
 
 /**
@@ -140,6 +141,7 @@ const COUNTED: ReadonlySet<GoalMetric> = new Set([
   'doubleCharges',
   'lostAckedWrites',
   'staleReads',
+  'nonLinearizable',
 ]);
 
 /** A reading against a goal, rounded toward failing it. See format.ts. */
@@ -153,6 +155,7 @@ function formatGoal(metric: GoalMetric, value: number | null): string {
     case 'doubleCharges':
     case 'lostAckedWrites':
     case 'staleReads':
+    case 'nonLinearizable':
       return formatCount(value);
     case 'p99':
     case 'p95':
@@ -214,6 +217,8 @@ function missLine(
       return `${a} ${one ? 'save' : 'saves'} the client heard succeed never reached storage, ${end}`;
     case 'staleReads':
       return `${a} ${one ? 'read' : 'reads'} missed a write the same client heard succeed, ${end}`;
+    case 'nonLinearizable':
+      return `${a} ${one ? 'read' : 'reads'} missed a write already confirmed to someone, ${end}`;
   }
 }
 

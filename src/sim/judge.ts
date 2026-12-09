@@ -8,6 +8,7 @@ import type { Challenge, Goal } from './challenge';
 import { Engine } from './engine';
 import { incidentById } from './incidents';
 import { faultTarget, sanitizeFaults } from './faults';
+import { checkLinearizable } from './linearizability';
 import { checkAtMostOnce, checkLostAckedWrites, checkReadYourWrites } from './oplog';
 import type { OpLog, Violation } from './oplog';
 import { PRESETS, defaultConfig } from './presets';
@@ -685,7 +686,10 @@ export function nearestRank(sorted: Float64Array, p: number): number | null {
 
 /** What a correctness check counted, by the goal's metric. */
 type Checked = Partial<
-  Record<'doubleCharges' | 'lostAckedWrites' | 'staleReads', CheckFound>
+  Record<
+    'doubleCharges' | 'lostAckedWrites' | 'staleReads' | 'nonLinearizable',
+    CheckFound
+  >
 >;
 
 interface CheckFound {
@@ -717,6 +721,7 @@ function measure(
     case 'doubleCharges':
     case 'lostAckedWrites':
     case 'staleReads':
+    case 'nonLinearizable':
       // Read from the operation log, when the run kept one.
       return checked[goal.metric]?.count ?? null;
   }
@@ -741,7 +746,9 @@ function runChecks(
         ? checkAtMostOnce(log, fromMs, toMs)
         : g.metric === 'lostAckedWrites'
           ? checkLostAckedWrites(log, fromMs, toMs)
-          : checkReadYourWrites(log, fromMs, toMs);
+          : g.metric === 'nonLinearizable'
+            ? checkLinearizable(log, fromMs, toMs)
+            : checkReadYourWrites(log, fromMs, toMs);
     out[g.metric as keyof Checked] = { count: found.count, first: found.violations[0] };
   }
   return out;

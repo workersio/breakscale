@@ -141,6 +141,8 @@ export function effectSentence(run: SeedRun, goal: Goal, names: Names): string {
       return `${WINDOW_PHRASE}, ${run.actual ?? 0} ${run.actual === 1 ? 'write' : 'writes'} the client was told ${run.actual === 1 ? 'was' : 'were'} saved never reached storage.`;
     case 'staleReads':
       return `${WINDOW_PHRASE}, ${run.actual ?? 0} ${run.actual === 1 ? 'read' : 'reads'} missed a write the same client had been told was saved.`;
+    case 'nonLinearizable':
+      return `${WINDOW_PHRASE}, ${run.actual ?? 0} ${run.actual === 1 ? 'read' : 'reads'} got an older value than one already confirmed.`;
     case 'queueDepth':
       return '';
   }
@@ -177,6 +179,10 @@ export function baselineSentence(run: SeedRun, goal: Goal, names: Names): string
       return run.actual === 0
         ? 'With no faults, every read shows the writes its client was told were saved.'
         : `With no faults, ${run.actual ?? 0} ${run.actual === 1 ? 'read misses' : 'reads miss'} a write the same client was told was saved.`;
+    case 'nonLinearizable':
+      return run.actual === 0
+        ? 'With no faults, every read shows the latest confirmed write.'
+        : `With no faults, ${run.actual ?? 0} ${run.actual === 1 ? 'read gets' : 'reads get'} an older value than one already confirmed.`;
     case 'queueDepth':
       return '';
   }
@@ -309,6 +315,21 @@ export function evidenceSentence(v: Violation, names: Names): string {
   if (v.check === 'readYourWrites') {
     return `Request ${v.rid} read a record at ${names.node(v.nodeId)} at ${clock(v.readMs)}. The same client had been told at ${clock(v.savedMs)} that request ${v.wroteRid} saved a change to it, but the change only showed up in reads at ${clock(v.visibleMs)}, so the read got the old value.`;
   }
+  if (v.check === 'linearizable') {
+    const who = names.node(v.clientId);
+    const read = `${who} read k${v.key} at ${clock(v.invokedMs)}`;
+    if (v.missed === null) return `${read} and got a value that was never written.`;
+    // One client on both sides reads better as its own story: it was told
+    // something, then read back something older.
+    if (v.missed.clientId === v.clientId) {
+      const told = v.missed.write
+        ? `was told its write to k${v.key} was saved`
+        : `already got the newer k${v.key}`;
+      return `${who} ${told} at ${clock(v.missed.answeredMs)}, then read k${v.key} at ${clock(v.invokedMs)} and got an older value.`;
+    }
+    const how = v.missed.write ? 'confirmed' : 'returned';
+    return `${read} and got an older value than one already ${how} to ${names.node(v.missed.clientId)} at ${clock(v.missed.answeredMs)}.`;
+  }
   if (v.copy === 'disk') {
     return `Request ${v.rid} was saved by ${names.node(v.nodeId)} at ${clock(v.bufferedMs)}, and the client was told so, but it was still in memory. It was lost when ${names.node(v.lostAt)} went down at ${clock(v.lostMs)}, before it reached disk.`;
   }
@@ -367,6 +388,9 @@ function eventLine(e: TimelineEvent, names: Names, v?: Violation): TimelineLine 
           `${n(e.node)} answers the read from before request ${v.wroteRid}'s write showed up.`,
           'stale',
         );
+      }
+      if (v?.check === 'linearizable' && e.node === v.nodeId && e.t >= v.readMs) {
+        return line(`${n(e.node)} answers with the older value.`, 'stale');
       }
       if (!e.charge) return line(`${n(e.node)} does its part.`);
       return e.repeat
@@ -450,6 +474,7 @@ export function checkedLine(goal: Goal, checked: number): string {
     case 'lostAckedWrites':
       return `Every fault schedule was checked; with no faults that is ${n} ${checked === 1 ? 'write' : 'writes'} the client was told ${checked === 1 ? 'was' : 'were'} saved.`;
     case 'staleReads':
+    case 'nonLinearizable':
       return `Every fault schedule was checked; with no faults that is ${n} ${checked === 1 ? 'read' : 'reads'} from stores whose reads trail their writes.`;
     default:
       return '';
@@ -481,6 +506,8 @@ export function goneLine(id: string): string {
       return 'Nothing in the design holds jobs for workers any more, so no job can be lost this way.';
     case 'fresh':
       return 'No store in the design serves reads that trail its writes any more, so no read can miss a write this way.';
+    case 'latest':
+      return 'No store in the design serves reads that trail its writes any more, so no read can get an older value this way.';
     case 'once':
       return 'No part of the design can charge money any more.';
     default:

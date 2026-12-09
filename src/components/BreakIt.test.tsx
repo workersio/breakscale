@@ -562,6 +562,53 @@ describe('BreakPanel: correctness goals', () => {
     expect(bad[0].textContent).toContain('Payment Provider charges the card again.');
     expect(bad[0].textContent).toContain('Charged again');
   }, 60_000);
+  it('shows an old read in one sentence and follows both requests', () => {
+    const rr = PRESETS.find((p) => p.id === 'read-replicas')?.topology;
+    if (!rr) throw new Error('no read-replicas preset');
+    const latest: Goal = { metric: 'nonLinearizable', max: 0 };
+    const result = runSearch(rr, latest, DEFAULT_OPTIONS);
+    const first =
+      result.status === 'alreadyBroken'
+        ? result.baseline.worst.violations?.[0]
+        : result.status === 'broke'
+          ? result.run.violations?.[0]
+          : undefined;
+    if (first?.check !== 'linearizable' || first.missed === null) {
+      throw new Error(`expected an old read, got ${result.status}`);
+    }
+    const search = fake(
+      {
+        status: 'done',
+        result,
+        design: searchDesign(rr),
+        goal: latest,
+        designSig: 'x',
+      },
+      { templates: breakGoals(rr), goalId: 'latest', goal: latest },
+    );
+    render(search, rr);
+    const text = container.textContent ?? '';
+    // The exact wording, for one client and for two, is pinned in
+    // oplog-linearizable.test.ts; here the sentence only has to be there.
+    expect(text).toMatch(/read k\d+ at [\d.]+s and got an older value/);
+    const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        `Follow request ${first.rid}`,
+        `Follow request ${first.missed.rid}`,
+      ]),
+    );
+    const old = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === `Follow request ${first.rid}`,
+    );
+    if (!old) throw new Error('no follow button');
+    press(old);
+    const list = container.querySelector(
+      `#${CSS.escape(old.getAttribute('aria-controls') ?? '')}`,
+    );
+    expect(list?.querySelector('.is-bad')?.textContent).toContain('older value');
+  }, 60_000);
+
   function render(search: BreakSearch, design: Topology) {
     act(() =>
       root.render(

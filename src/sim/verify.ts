@@ -78,6 +78,12 @@ import type { FaultEvent, Topology } from './types';
  *   reads trail its writes (a replica set's replication lag, a search
  *   index's refresh delay). Read your writes, per client part. Like the
  *   other two it is about the data alone and carries `first`.
+ * - nonLinearizable (a count), system-wide only: reads, at the same stores,
+ *   that got a value no one-at-a-time order of everyone's reads and writes
+ *   of that record can explain, for example an older one than a write
+ *   already confirmed to another client. `staleReads` checks a client's own
+ *   writes; this checks everyone's. Carries `first`, with the write it
+ *   missed.
  *
  * A correctness run checks the requests of up to 1,048,576 client calls,
  * counted from the start of the run. Past that, `measured.truncated` (or
@@ -109,7 +115,8 @@ export type VerifyMetric =
   | 'lostJobs'
   | 'doubleCharges'
   | 'lostAckedWrites'
-  | 'staleReads';
+  | 'staleReads'
+  | 'nonLinearizable';
 
 export const VERIFY_METRICS: readonly VerifyMetric[] = [
   'errorRate',
@@ -120,6 +127,7 @@ export const VERIFY_METRICS: readonly VerifyMetric[] = [
   'doubleCharges',
   'lostAckedWrites',
   'staleReads',
+  'nonLinearizable',
 ];
 
 /** Metrics counted for the whole system, which cannot be about one route. */
@@ -129,6 +137,7 @@ const SYSTEM_METRICS: readonly VerifyMetric[] = [
   'doubleCharges',
   'lostAckedWrites',
   'staleReads',
+  'nonLinearizable',
 ];
 
 export interface VerifyGoal {
@@ -312,7 +321,7 @@ export function verifyErrors(
     );
   }
   if (
-    goal.metric === 'staleReads' &&
+    (goal.metric === 'staleReads' || goal.metric === 'nonLinearizable') &&
     !design.nodes.some((n) => behaviourFor(n.kind).readLagMs !== undefined)
   ) {
     errors.push(

@@ -4161,6 +4161,14 @@ export default function App() {
           text: `Stale read: request ${v.rid}`,
           past: `request ${v.rid} read the value from before its own write`,
         };
+      case 'linearizable':
+        return {
+          node: v.nodeId,
+          atMs: v.readMs,
+          count,
+          text: `Old read: k${v.key}`,
+          past: `request ${v.rid} read an older value than one already confirmed`,
+        };
     }
   }, [breakWatch, breakView]);
   const violationShown =
