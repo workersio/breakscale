@@ -50,6 +50,8 @@ export interface Learn {
   readonly active: LearnState | null;
   /** Open a question, where the student left it. */
   readonly start: (id: string) => void;
+  /** Open a question straight on one of its steps, with no intro screen. */
+  readonly startAt: (id: string, stepId: string) => boolean;
   /** Count the question as done, then open another. */
   readonly nextQuestion: (id: string) => void;
   /** Put the card away. The design stays on the canvas, and so does the progress. */
@@ -152,6 +154,19 @@ export function useLearn(
     [open],
   );
 
+  const startAt = useCallback(
+    (id: string, stepId: string) => {
+      const q = questionById(id);
+      const i = q ? q.steps.findIndex((s) => s.id === stepId) : -1;
+      if (!q || i < 0) return false;
+      if (!hasStarted(id)) trackLearn('learn_start', id);
+      sentFinish.current = null;
+      open(q, i);
+      return true;
+    },
+    [open],
+  );
+
   const exit = useCallback(() => setRun(null), []);
 
   const pick = useCallback((i: number) => {
@@ -227,6 +242,7 @@ export function useLearn(
           }
         : null,
     start,
+    startAt,
     nextQuestion,
     exit,
     choose: pick,

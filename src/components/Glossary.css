@@ -406,6 +406,10 @@ input.gl-search-input {
   color: var(--text-dim);
 }
 
+.gl-seeit {
+  margin-top: var(--sp-3);
+}
+
 .gl-see-link {
   padding: 0;
   border: 0;

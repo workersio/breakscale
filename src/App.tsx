@@ -4530,6 +4530,23 @@ export default function App() {
     },
     [learn, tour, say, exampleRun],
   );
+  /** The glossary's "See it break": a question opened on the step that shows the idea. */
+  const seeItBreak = useCallback(
+    (question: string, stepId: string) => {
+      const q = questionById(question);
+      if (!q) return;
+      setIncidentId(null);
+      setIncidentScene(null);
+      setPathOpen(false);
+      setLearnPickerOpen(false);
+      setExamplesOpen(false);
+      tour.end();
+      setTaskOffRun(exampleRun);
+      if (!learn.startAt(question, stepId)) return;
+      say(`Opened ${q.name}. Undo brings your design back.`);
+    },
+    [learn, tour, say, exampleRun],
+  );
   // ?learn=<question> opens it straight away, once.
   const learnLinked = useRef(false);
   useEffect(() => {
@@ -6188,7 +6205,15 @@ export default function App() {
         about ownership, not stacking.
       */}
       <TooltipLayer />
-      <Glossary open={glossaryOpen} onClose={closeGlossary} focusId={glossaryFocusId} />
+      <Glossary
+        open={glossaryOpen}
+        onClose={closeGlossary}
+        focusId={glossaryFocusId}
+        onSeeIt={(question, stepId) => {
+          closeGlossary();
+          seeItBreak(question, stepId);
+        }}
+      />
       <Shortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <Share
         // Prefixed: the toast above is a keyed sibling with its own counter.

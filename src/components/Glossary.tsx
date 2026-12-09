@@ -71,6 +71,11 @@ export interface GlossaryProps {
    * asked about a specific term.
    */
   focusId?: string;
+  /**
+   * Open the lesson step that shows an entry's idea breaking. Without it the
+   * "See it break" button is not drawn.
+   */
+  onSeeIt?: (question: string, step: string) => void;
 }
 
 interface Section {
@@ -100,7 +105,7 @@ function group(entries: GlossaryEntry[]): Section[] {
  * Renders nothing at all when shut, so it costs one boolean check while the
  * simulation is running.
  */
-export function Glossary({ open, onClose, focusId }: GlossaryProps) {
+export function Glossary({ open, onClose, focusId, onSeeIt }: GlossaryProps) {
   /**
    * Exit presence. The sheet stays in the DOM while it slides out (the exit
    * animation lives in Glossary.css), marked inert so the leaving panel can
@@ -457,6 +462,7 @@ export function Glossary({ open, onClose, focusId }: GlossaryProps) {
                       landed={entry.id === landedId}
                       onSelect={setActiveId}
                       onNavigate={jumpTo}
+                      onSeeIt={onSeeIt}
                     />
                   ))}
                 </ul>
@@ -480,9 +486,11 @@ interface EntryProps {
   landed: boolean;
   onSelect: (id: string) => void;
   onNavigate: (id: string) => void;
+  onSeeIt?: (question: string, step: string) => void;
 }
 
-function Entry({ entry, active, landed, onSelect, onNavigate }: EntryProps) {
+function Entry({ entry, active, landed, onSelect, onNavigate, onSeeIt }: EntryProps) {
+  const seeIt = entry.seeIt;
   const see = (entry.see ?? [])
     .map((id) => GLOSSARY_BY_ID.get(id))
     .filter((e): e is GlossaryEntry => e !== undefined);
@@ -514,6 +522,19 @@ function Entry({ entry, active, landed, onSelect, onNavigate }: EntryProps) {
         </dl>
       ) : null}
       <p className="gl-why">{entry.why}</p>
+
+      {seeIt && onSeeIt ? (
+        <button
+          type="button"
+          className="btn btn-secondary gl-seeit"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSeeIt(seeIt.question, seeIt.step);
+          }}
+        >
+          See it break
+        </button>
+      ) : null}
 
       {see.length > 0 ? (
         <p className="gl-see">
