@@ -236,3 +236,39 @@ describe('the cases', () => {
     expect(both([w(1, 0, 5), rd(10, 5, 8, 0)])).toBe(true);
   });
 });
+
+describe('which read a witness names', () => {
+  // Two overlapping writes; the store ordered 3530 before 3528. A read of
+  // 3530 began after 3528 was confirmed, a violation. A later read of 3528
+  // is the newest value the store has and must not be the one blamed.
+  const w = (id: number, start: number, end: number, rank: number): RegOp => ({
+    id,
+    write: true,
+    start,
+    end,
+    fate: 'ok',
+    saw: id,
+    rank,
+  });
+  const r = (id: number, start: number, end: number, saw: number): RegOp => ({
+    id,
+    write: false,
+    start,
+    end,
+    fate: 'ok',
+    saw,
+  });
+  const history = [
+    w(3528, 17997.7, 18029.3, 18089.3),
+    w(3530, 18006.5, 18024.6, 18084.6),
+    r(3549, 18078.3, 18095.3, 3530),
+    r(3799, 19450, 19460, 3528),
+  ];
+
+  it('names the read of the value the store ordered first', () => {
+    const res = checkRegister(history);
+    expect(res.linearizable).toBe(false);
+    expect(res.witnesses.map((x) => x.read.id)).toEqual([3549]);
+    expect(res.witnesses[0].missed?.id).toBe(3528);
+  });
+});

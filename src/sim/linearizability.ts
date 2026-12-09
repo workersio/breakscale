@@ -44,6 +44,11 @@ export interface RegOp {
   fate: 'ok' | 'indefinite' | 'failed';
   /** A read: the write it observed, 0 for the initial value. */
   saw: number;
+  /**
+   * A write: where the store itself ordered it, when that is known. Only used
+   * to say which of two values that cannot be ordered was the older one.
+   */
+  rank?: number;
 }
 
 /** Why a register's history has no order. */
@@ -168,41 +173,46 @@ export function checkRegister(ops: readonly RegOp[]): RegResult {
 /**
  * For two groups that cannot be ordered, the older value's read that began
  * after something of the newer value had already answered: a confirmed
- * write if there is one, else a read that had already returned it. Newer
- * is the write invoked later. Such a read always exists: the older write
- * cannot start after anything of the newer value finished, so what pins
- * the older group's latest invoke is one of its reads.
+ * write if there is one, else a read that had already returned it. Older is
+ * the write the store itself ordered first when the log says, else the one
+ * invoked first; when that choice leaves no such read, the other one is
+ * tried. Some choice always has one: the earlier-invoked write cannot start
+ * after anything of the later one finished, so what pins its group's latest
+ * invoke is one of its reads.
  */
 function witnessOf(a: Cluster, b: Cluster): RegWitness {
-  const [older, newer] =
+  const key = (c: Cluster) => c.write?.rank ?? c.write?.start ?? 0;
+  const byStore: [Cluster, Cluster] = key(a) <= key(b) ? [a, b] : [b, a];
+  const byInvoke: [Cluster, Cluster] =
     (a.write?.start ?? 0) <= (b.write?.start ?? 0) ? [a, b] : [b, a];
-  let read: RegOp | null = null;
-  for (const op of older.ops) {
-    if (!op.write && (read === null || op.start > read.start)) read = op;
-  }
-  let missed: RegOp | null = null;
-  const w = newer.write;
-  if (read !== null) {
-    if (w !== null && w.fate === 'ok' && w.end < read.start) {
-      missed = w;
-    } else {
-      for (const op of newer.ops) {
-        if (
-          op !== w &&
-          op.end < read.start &&
-          (missed === null || op.end < missed.end)
-        ) {
-          missed = op;
-        }
-      }
-    }
-  }
-  if (read !== null && missed !== null) {
-    return { read, saw: older.write === INITIAL ? null : older.write, missed };
+  for (const [older, newer] of [byStore, byInvoke]) {
+    const found = missedBy(older, newer);
+    if (found !== null) return found;
   }
   // Not reached by a history the engine can write; name some read anyway.
   const lone = [...a.ops, ...b.ops].find((o) => !o.write) ?? a.ops[0];
   return { read: lone, saw: null, missed: null };
+}
+
+function missedBy(older: Cluster, newer: Cluster): RegWitness | null {
+  let read: RegOp | null = null;
+  for (const op of older.ops) {
+    if (!op.write && (read === null || op.start > read.start)) read = op;
+  }
+  if (read === null) return null;
+  let missed: RegOp | null = null;
+  const w = newer.write;
+  if (w !== null && w.fate === 'ok' && w.end < read.start) {
+    missed = w;
+  } else {
+    for (const op of newer.ops) {
+      if (op !== w && op.end < read.start && (missed === null || op.end < missed.end)) {
+        missed = op;
+      }
+    }
+  }
+  if (missed === null) return null;
+  return { read, saw: older.write === INITIAL ? null : older.write, missed };
 }
 
 /* ---------------- the check over an operation log ---------------- */
@@ -242,6 +252,15 @@ export function checkLinearizable(
     servedMs: number;
     ambiguous: boolean;
   }
+  // A retried or duplicated call rolls read or write afresh at each store, so
+  // one call can show up as both. The client asked for one thing and heard one
+  // answer; with no way to tell which, its reads are left out and its write
+  // stays as one that may or may not have happened.
+  const wrote = new Set<number>();
+  const readIds = new Set<number>();
+  for (let i = 0; i < a.rid.length; i++) {
+    (a.write[i] === 1 ? wrote : readIds).add(a.rid[i]);
+  }
   const registers = new Map<number, { node: number; key: number; rows: Row[] }>();
   const readRows = new Map<string, Row>();
   for (let i = 0; i < a.rid.length; i++) {
@@ -250,6 +269,8 @@ export function checkLinearizable(
     const ok = log.outcome[r] === OUTCOME_OK;
     const write = a.write[i] === 1;
     if (!write && !ok) continue;
+    const mixed = wrote.has(a.rid[i]) && readIds.has(a.rid[i]);
+    if (mixed && !write) continue;
     const slot = a.node[i] * 4294967296 + a.key[i];
     let reg = registers.get(slot);
     if (reg === undefined) {
@@ -265,9 +286,10 @@ export function checkLinearizable(
           id: a.rid[i],
           write: true,
           start: log.invokeMs[r],
-          end: ok ? log.answeredMs[r] : Infinity,
-          fate: ok ? 'ok' : 'indefinite',
+          end: ok && !mixed ? log.answeredMs[r] : Infinity,
+          fate: ok && !mixed ? 'ok' : 'indefinite',
           saw: a.rid[i],
+          rank: a.t[i],
         },
         servedMs: a.t[i],
         ambiguous: false,

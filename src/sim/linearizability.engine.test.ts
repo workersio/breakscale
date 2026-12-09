@@ -78,4 +78,29 @@ describe('linearizability on a run', () => {
       expect(found.count).toBe(0);
     }
   });
+
+  // A timed-out call is delivered again while the first try is still at the
+  // store, and each delivery picks read or write for itself, so one call can
+  // be both. Those calls are left out; the rest must still hold.
+  it.each([
+    { timeoutMs: 50, floor: 0 },
+    { timeoutMs: 500, floor: 300 },
+  ])('a single store behind retries, timeout $timeoutMs ms, is linearizable', (c) => {
+    let checked = 0;
+    for (const seed of SEEDS) {
+      const t = store({ replicaCount: 1, replicationLagMs: 0 });
+      const api = t.nodes.find((n) => n.id === 'api');
+      if (!api) throw new Error('no api');
+      api.config = {
+        ...api.config,
+        retries: 2,
+        timeoutMs: c.timeoutMs,
+        errorRate: 0.15,
+      };
+      const { found } = run(t, seed);
+      expect(found.count).toBe(0);
+      checked += found.checked;
+    }
+    expect(checked).toBeGreaterThanOrEqual(c.floor);
+  });
 });

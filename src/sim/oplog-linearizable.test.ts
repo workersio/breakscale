@@ -67,4 +67,14 @@ describe('verify: nonLinearizable', () => {
       break;
     }
   });
+
+  it('holds for a single store behind retries and timeouts', () => {
+    const t = replicas({ replicaCount: 1, replicationLagMs: 0 });
+    const api = t.nodes.find((n) => n.id === 'api');
+    if (!api) throw new Error('no api');
+    api.config = { ...api.config, retries: 2, timeoutMs: 50, errorRate: 0.15 };
+    const v = verify(t, GOAL, { budget: 60 });
+    expect(v.status).not.toBe('alreadyBroken');
+    expect(v.status).not.toBe('broken');
+  });
 });
