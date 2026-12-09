@@ -40,6 +40,18 @@ export interface GlossaryEntry {
    * its own and names a real product they may have heard of.
    */
   intro?: KindIntro;
+  /**
+   * A lesson step where the idea can be watched happening. Pressing "See it
+   * break" in the glossary opens that question on that step.
+   */
+  seeIt?: SeeIt;
+}
+
+export interface SeeIt {
+  /** A question id from src/learn/interview/questions.ts. */
+  question: string;
+  /** A step id inside that question. */
+  step: string;
 }
 
 export interface KindIntro {
@@ -347,6 +359,56 @@ export const GLOSSARY: GlossaryEntry[] = [
     category: 'failure',
     aliases: ['fsync', 'flush to disk', 'write to disk'],
     see: ['acknowledged-write', 'lost-write'],
+  },
+  {
+    id: 'race-condition',
+    term: 'Race condition',
+    short: 'The result depends on which of two things lands first',
+    why: 'Two requests touch the same thing at nearly the same moment, and the answer changes with who arrives first. It works in testing, where things happen one at a time, then breaks under real traffic.',
+    category: 'failure',
+    aliases: ['race', 'two writers', 'simultaneous writes'],
+    see: ['double-booking', 'at-most-once'],
+    seeIt: { question: 'hotel-reservation', step: 'retry' },
+  },
+  {
+    id: 'double-booking',
+    term: 'Double booking',
+    short: 'The same room or seat sold to two people',
+    why: 'It usually starts with a slow answer: the guest\u2019s app times out and tries again while the first try is still going through. Two writers racing for the last room do it too, and both are told yes.',
+    category: 'failure',
+    aliases: ['booked twice', 'overbooking', 'oversold'],
+    see: ['race-condition', 'retry', 'idempotency-key'],
+    seeIt: { question: 'hotel-reservation', step: 'retry' },
+  },
+  {
+    id: 'at-least-once',
+    term: 'At least once',
+    short: 'A message may arrive again, but never not at all',
+    why: 'To make sure nothing is lost, the sender repeats a message until it hears back, so a slow reply can mean a repeat. That keeps every message, and it means the receiver has to cope with seeing one twice.',
+    category: 'failure',
+    aliases: ['redelivery', 'delivered more than once'],
+    see: ['at-most-once', 'duplicate-delivery', 'idempotency-key'],
+    seeIt: { question: 'message-queue', step: 'twice' },
+  },
+  {
+    id: 'exactly-once',
+    term: 'Exactly once',
+    short: 'Repeats can arrive, but they change nothing',
+    why: 'A network cannot promise to deliver a message just one time. What systems really do is deliver at least once and let the receiver spot repeats by an idempotency key, so the second copy is ignored and the card is charged once.',
+    category: 'failure',
+    aliases: ['effectively once', 'once only'],
+    see: ['at-least-once', 'idempotency-key', 'at-most-once'],
+    seeIt: { question: 'payment-system', step: 'keys' },
+  },
+  {
+    id: 'linearizable',
+    term: 'Linearizable',
+    short: 'Every read sees the latest confirmed write',
+    why: 'It behaves as if there were one copy of the data, so once a save is confirmed nobody gets the old value back. Read copies that lag behind break it. Read your writes is the smaller promise that only you see your own save.',
+    category: 'failure',
+    aliases: ['strong consistency', 'strongly consistent', 'consistent reads'],
+    see: ['stale-read', 'read-your-writes', 'replication-lag'],
+    seeIt: { question: 'url-shortener', step: 'replicas' },
   },
   {
     id: 'read-your-writes',
@@ -1058,6 +1120,16 @@ export const GLOSSARY: GlossaryEntry[] = [
     category: 'capacity',
     aliases: ['partition', 'lanes'],
     see: ['streambroker', 'consumer-lag', 'shard'],
+  },
+  {
+    id: 'consumer-group',
+    term: 'Consumer group',
+    short: 'Readers that split a stream\u2019s work between them',
+    why: 'Inside a group each message goes to just one reader, so more readers share the load. Every group gets its own full copy of the stream, so billing and email can both read all of it. Readers beyond the partition count have nothing to take and sit idle.',
+    category: 'capacity',
+    aliases: ['reader group', 'readers', 'consumers'],
+    see: ['partitions', 'consumer-lag'],
+    seeIt: { question: 'message-queue', step: 'log' },
   },
   /* ---- metrics the per-kind readouts put on screen -------------------- */
   {

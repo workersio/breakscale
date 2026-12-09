@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { questionById } from '../learn/interview/questions';
 import { GLOSSARY, GLOSSARY_BY_ID, searchGlossary } from './glossary';
 
 /**
@@ -46,6 +47,27 @@ describe('glossary data', () => {
       (e) => e.short.includes('—') || e.why.includes('—'),
     ).map((e) => e.id);
     expect(offenders).toEqual([]);
+  });
+
+  it('points every See it break link at a real lesson step', () => {
+    const broken: string[] = [];
+    for (const entry of GLOSSARY) {
+      if (!entry.seeIt) continue;
+      const q = questionById(entry.seeIt.question);
+      if (!q?.steps.some((s) => s.id === entry.seeIt?.step)) broken.push(entry.id);
+    }
+    expect(broken).toEqual([]);
+    const linked = GLOSSARY.filter((e) => e.seeIt).map((e) => e.id);
+    expect(linked).toEqual(
+      expect.arrayContaining([
+        'consumer-group',
+        'race-condition',
+        'linearizable',
+        'at-least-once',
+        'exactly-once',
+        'double-booking',
+      ]),
+    );
   });
 
   it('says stacked cache hit rates are independent rolls', () => {
