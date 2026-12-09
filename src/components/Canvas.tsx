@@ -2293,6 +2293,25 @@ const SEC_LABEL_STYLE: TextStyle = { size: 12, weight: 550, family: 'sans' };
 const SEC_LABEL_PAD_X = 10;
 const SEC_LABEL_H = 24;
 
+/** Does `bounds`, drawn with `view`, sit wholly inside `room`? */
+function boundsInRoom(
+  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  view: { k: number; x: number; y: number },
+  room: { left: number; top: number; width: number; height: number },
+  surface: { left: number; top: number },
+): boolean {
+  const l = view.x + bounds.minX * view.k + surface.left;
+  const r = view.x + bounds.maxX * view.k + surface.left;
+  const t = view.y + bounds.minY * view.k + surface.top;
+  const b = view.y + bounds.maxY * view.k + surface.top;
+  return (
+    l >= room.left - 0.5 &&
+    r <= room.left + room.width + 0.5 &&
+    t >= room.top - 0.5 &&
+    b <= room.top + room.height + 0.5
+  );
+}
+
 /** Controls floating over the canvas that a fit keeps the diagram clear of
  *  (see clearOfChrome in fit.ts). */
 const FIT_CLEAR = '.stage-toggle, .cv-hint-idle, .cv-ledger, .cv-zoom, .fp > button';
@@ -6505,7 +6524,14 @@ export default function Canvas({
         all.maxY !== bounds.maxY
       ) {
         const withNotes = fitViewport(all, rects.surface, room, how);
-        if (withNotes && detailBand(withNotes.k) === detailBand(next.k))
+        /* A note is only worth framing while the cards stay inside the room.
+           At the floor the notes' frame can run past it, and the cards ride
+           out with it: full-stack had its last column under the task card. */
+        if (
+          withNotes &&
+          detailBand(withNotes.k) === detailBand(next.k) &&
+          boundsInRoom(bounds, withNotes, room, rects.surface)
+        )
           next = withNotes;
       }
       // The surface size this fit was framed for, so the resize observer can
