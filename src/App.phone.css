@@ -166,20 +166,12 @@
 
   /* The desktop rails' slides (App.css), since these come in from the same
      edges. */
-  .app-slot-left.is-entering {
-    animation-name: app-slot-in-left;
+  .app-slot-left {
+    --slot-off: translateX(-100%);
   }
 
-  .app-slot-left.is-closing {
-    animation-name: app-slot-out-left;
-  }
-
-  .app-slot-right.is-entering {
-    animation-name: app-slot-in-right;
-  }
-
-  .app-slot-right.is-closing {
-    animation-name: app-slot-out-right;
+  .app-slot-right {
+    --slot-off: translateX(100%);
   }
 
   /* A brief, an incident or "Can you break it?" takes the same side. As a

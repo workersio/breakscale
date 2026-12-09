@@ -23,11 +23,6 @@
   inset: 0;
   background: var(--scrim);
   cursor: default;
-  animation: ex-scrim-in var(--dur-slow) var(--ease-out);
-}
-
-.ex-root.is-closing .ex-scrim {
-  animation: ex-scrim-out var(--dur-base) var(--ease) forwards;
 }
 
 .ex-card {
@@ -46,11 +41,6 @@
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
   outline: none;
-  animation: ex-card-in var(--dur-slow) var(--ease-out);
-}
-
-.ex-root.is-closing .ex-card {
-  animation: ex-card-out var(--dur-base) var(--ease) forwards;
 }
 
 /* --------------------------------------------------------------------------
@@ -234,50 +224,10 @@
    Motion
    -------------------------------------------------------------------------- */
 
-@keyframes ex-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes ex-card-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-@keyframes ex-scrim-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes ex-scrim-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 /* On a phone the card becomes a bottom sheet, the same as Share and
    Settings. Only the list scrolls. The header wraps its buttons under the
    title once both no longer fit on one line, so the title never wraps
-   beside them. app-sheet-in / app-sheet-out are declared in App.css. */
+   beside them. The slide is in presence.css. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .ex-root {
     place-items: end stretch;
@@ -290,11 +240,6 @@
     padding-bottom: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px));
     border-bottom: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
-    animation: app-sheet-in var(--dur-base) var(--ease-out);
-  }
-
-  .ex-root.is-closing .ex-card {
-    animation: app-sheet-out var(--dur-base) var(--ease) forwards;
   }
 
   .ex-head {
@@ -307,17 +252,9 @@
   }
 }
 
-/* Durations collapse rather than `animation: none`, because unmount rides
-   animationend and removing the animation outright would strand the dialog
-   mounted forever. */
+/* The dialog's own motion collapses in index.css, which keeps the
+   transitionend that unmounts it. */
 @media (prefers-reduced-motion: reduce) {
-  .ex-card,
-  .ex-scrim,
-  .ex-root.is-closing .ex-card,
-  .ex-root.is-closing .ex-scrim {
-    animation-duration: 0.01ms;
-  }
-
   .ex-item {
     transition: none;
   }

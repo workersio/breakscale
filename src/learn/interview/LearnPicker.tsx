@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
-import { usePresence } from '../../components/presence';
+import { presenceEnd, usePresence } from '../../components/presence';
 import { CloseButton } from '../../components/CloseButton';
 import { trapTab } from '../../components/trapTab';
 import { hasStarted, isFinished, reachedStep } from './progress';
@@ -92,9 +92,7 @@ export function LearnPicker({ open, onClose, onOpenQuestion }: LearnPickerProps)
           }
           trapTab(e, cardRef.current);
         }}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="ex-head">
           <div>

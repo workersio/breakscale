@@ -5,7 +5,7 @@
    and motion deliberately mirror the shortcuts card (.sc-*): the two are the
    same kind of object, and a student who has opened one should find the other
    already familiar. Motion sits at the interactive durations; the global
-   prefers-reduced-motion rule in index.css shortens both while animationend,
+   prefers-reduced-motion rule in index.css shortens both while transitionend,
    which drives unmount, still fires.
    ========================================================================== */
 
@@ -24,7 +24,6 @@
   inset: 0;
   background: var(--scrim);
   cursor: default;
-  animation: st-scrim-in var(--dur-slow) var(--ease-out);
 }
 
 .st-card {
@@ -39,20 +38,10 @@
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
   outline: none;
-  animation: st-card-in var(--dur-slow) var(--ease-out);
-}
-
-.st-root.is-closing .st-card {
-  animation: st-card-out var(--dur-base) var(--ease) forwards;
-}
-
-.st-root.is-closing .st-scrim {
-  animation: st-scrim-out var(--dur-base) var(--ease) forwards;
 }
 
 /* On a phone the card becomes a bottom sheet, rising from the same edge
-   with the same motion as the panels the tab bar opens. app-sheet-in /
-   app-sheet-out are declared in App.css. */
+   as the panels the tab bar opens. The slide is in presence.css. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .st-root {
     place-items: end stretch;
@@ -66,51 +55,6 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
     border-bottom: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
-    animation: app-sheet-in var(--dur-base) var(--ease-out);
-  }
-
-  .st-root.is-closing .st-card {
-    animation: app-sheet-out var(--dur-base) var(--ease) forwards;
-  }
-}
-
-@keyframes st-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes st-card-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-@keyframes st-scrim-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes st-scrim-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
   }
 }
 

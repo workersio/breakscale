@@ -1,0 +1,161 @@
+/* ==========================================================================
+   Presence motion for every dialog, sheet and menu that mounts on open and
+   unmounts after its exit (usePresence in presence.ts).
+
+   Transitions between two states, not keyframes. A transition always runs
+   from the value the element has right now, so closing a dialog that is
+   still opening, or reopening one that is closing, turns it around in
+   place. Keyframes restart from their first frame, which jumped the dialog
+   to fully open or fully closed before moving it.
+
+   - The open state is the element's normal style. @starting-style gives the
+     first frame of the entrance.
+   - `.is-closing` is the end state of the exit. Its own transition timing
+     (shorter, --ease) applies on the way out; removing the class applies
+     the entrance timing on the way back.
+   - A closing root takes no pointer events from the moment it starts to
+     close, so a click aimed at the page behind it is never caught by a
+     dialog that is already leaving. The components also mark it `inert`.
+   - The component unmounts on the card's transitionend, with a timeout
+     fallback in usePresence. Reduced motion collapses the durations to
+     0.01ms in index.css, so the event still fires.
+   ========================================================================== */
+
+/* Scrims fade. */
+.sh-scrim,
+.st-scrim,
+.ex-scrim,
+.dz-scrim,
+.sc-scrim,
+.cp-scrim,
+.gl-scrim {
+  opacity: 1;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+/* Cards rise a few pixels while they fade. */
+.sh-card,
+.st-card,
+.ex-card,
+.dz-card,
+.sc-card,
+.cp-card {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
+}
+
+/* The glossary is a sheet from the right edge. */
+.gl-sheet {
+  transform: none;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+@starting-style {
+  .sh-scrim,
+  .st-scrim,
+  .ex-scrim,
+  .dz-scrim,
+  .sc-scrim,
+  .cp-scrim,
+  .gl-scrim {
+    opacity: 0;
+  }
+
+  .sh-card,
+  .st-card,
+  .ex-card,
+  .dz-card,
+  .sc-card {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  .cp-card {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  .gl-sheet {
+    transform: translateX(100%);
+  }
+}
+
+.sh-root.is-closing,
+.st-root.is-closing,
+.ex-root.is-closing,
+.dz-root.is-closing,
+.sc-root.is-closing,
+.cp-root.is-closing,
+.gl-root.is-closing {
+  pointer-events: none;
+}
+
+.is-closing > .sh-scrim,
+.is-closing > .st-scrim,
+.is-closing > .ex-scrim,
+.is-closing > .dz-scrim,
+.is-closing > .sc-scrim,
+.is-closing > .cp-scrim,
+.is-closing > .gl-scrim {
+  opacity: 0;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease);
+}
+
+.is-closing > .sh-card,
+.is-closing > .st-card,
+.is-closing > .ex-card,
+.is-closing > .dz-card,
+.is-closing > .sc-card {
+  opacity: 0;
+  transform: translateY(4px);
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease);
+}
+
+.is-closing > .cp-card {
+  opacity: 0;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease);
+}
+
+.is-closing > .gl-sheet {
+  transform: translateX(100%);
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease);
+}
+
+/* On a phone the dialogs are bottom sheets rising from the screen edge: the
+   same motion as the panels the tab bar opens. The sheet moves, it does not
+   fade. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .sh-card,
+  .st-card,
+  .ex-card,
+  .dz-card {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+
+  @starting-style {
+    .sh-card,
+    .st-card,
+    .ex-card,
+    .dz-card {
+      opacity: 1;
+      transform: translateY(100%);
+    }
+  }
+
+  .is-closing > .sh-card,
+  .is-closing > .st-card,
+  .is-closing > .ex-card,
+  .is-closing > .dz-card {
+    opacity: 1;
+    transform: translateY(100%);
+    transition-duration: var(--dur-base);
+    transition-timing-function: var(--ease);
+  }
+}

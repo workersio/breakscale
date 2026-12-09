@@ -5,7 +5,7 @@ import type { Challenge } from '../sim/challenge';
 import type { Preset } from '../sim/presets';
 import type { ChallengeBadge } from '../challengeWorkspace';
 import { LEARNING_PATH, type PathStep } from '../content/learningPath';
-import { usePresence } from '../components/presence';
+import { presenceEnd, usePresence } from '../components/presence';
 import { badgeById, briefIdOf, nextStep, stepName, stepStatus } from './pathProgress';
 import '../components/Examples.css';
 import './LearningPath.css';
@@ -212,9 +212,7 @@ export function LearningPath({
           }
           trapTab(e, cardRef.current);
         }}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="ex-head">
           <div>

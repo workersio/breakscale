@@ -4,7 +4,7 @@
    This file owns .sc-* only. It reuses .btn and the tokens from index.css
    and re-declares none of them. Motion: entrance and exit at the interactive
    durations; the global prefers-reduced-motion rule in index.css shortens
-   both to effectively zero while animationend (which drives unmount) still
+   both to effectively zero while transitionend (which drives unmount) still
    fires.
    ========================================================================== */
 
@@ -38,59 +38,6 @@
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
   outline: none;
-  animation: sc-card-in var(--dur-slow) var(--ease-out);
-}
-
-.sc-root.is-closing .sc-card {
-  animation: sc-card-out var(--dur-base) var(--ease) forwards;
-}
-
-.sc-root.is-closing .sc-scrim {
-  animation: sc-scrim-out var(--dur-base) var(--ease) forwards;
-}
-
-.sc-scrim {
-  animation: sc-scrim-in var(--dur-slow) var(--ease-out);
-}
-
-@keyframes sc-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes sc-card-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-@keyframes sc-scrim-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes sc-scrim-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
 }
 
 .sc-head {

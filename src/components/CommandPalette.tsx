@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rankCommands, type Command } from '../commands';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import './CommandPalette.css';
 
 /* ==========================================================================
@@ -128,9 +128,7 @@ function PaletteCard({
         role="dialog"
         aria-modal="true"
         aria-label="Search actions"
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="cp-field">
           <svg

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Incident } from '../sim/incidents';
 import type { Preset } from '../sim/presets';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import { isCoarsePointer } from '../useCoarsePointer';
 import './Examples.css';
 import './Incidents.css';
@@ -142,9 +142,7 @@ export function Examples({
           }
           trapTab(e, cardRef.current);
         }}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="ex-head">
           <div>

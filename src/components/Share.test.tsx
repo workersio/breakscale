@@ -291,3 +291,69 @@ describe('Share', () => {
     }
   });
 });
+
+describe('Share while it is closing', () => {
+  const draw = (open: boolean, onBuild = vi.fn(ok)) =>
+    act(() =>
+      root.render(
+        <Share
+          open={open}
+          onClose={() => {}}
+          onBuild={onBuild}
+          replayable={false}
+          handIn={null}
+          onExport={() => {}}
+        />,
+      ),
+    );
+
+  it('stops taking clicks the moment it starts to close', () => {
+    draw(true);
+    const rootEl = () => document.querySelector('.sh-root') as HTMLElement;
+    expect(rootEl().hasAttribute('inert')).toBe(false);
+    draw(false);
+    expect(rootEl().classList.contains('is-closing')).toBe(true);
+    expect(rootEl().hasAttribute('inert')).toBe(true);
+  });
+
+  it('turns around where it is when it is reopened mid-exit', () => {
+    draw(true);
+    const card = document.querySelector('.sh-card');
+    draw(false);
+    draw(true);
+    // The same element, so the browser continues the transition from where
+    // the card is instead of mounting a fresh one at its first frame.
+    expect(document.querySelector('.sh-card')).toBe(card);
+    expect(document.querySelector('.sh-root')?.classList.contains('is-closing')).toBe(
+      false,
+    );
+  });
+
+  it('forgets the links of the earlier opening when it reopens mid-exit', async () => {
+    draw(true);
+    press(copyButton('This design'));
+    await settle();
+    expect(document.querySelector('.sh-url')).not.toBeNull();
+    draw(false);
+    draw(true);
+    expect(document.querySelector('.sh-url')).toBeNull();
+    expect(copyButton('This design').textContent).toBe('Copy link');
+    expect(status()).toBe('');
+  });
+
+  it('drops an upload that finishes after the dialog reopened', async () => {
+    const pending = deferred<ShareResult>();
+    draw(
+      true,
+      vi.fn(() => pending.promise),
+    );
+    press(copyButton('This design'));
+    draw(false);
+    draw(true);
+    pending.resolve({ ok: true, url: urlFor('design') });
+    await settle();
+    expect(document.querySelector('.sh-url')).toBeNull();
+    expect(copyButton('This design').textContent).toBe('Copy link');
+    expect(clipboard).toEqual([]);
+  });
+});

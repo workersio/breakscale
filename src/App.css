@@ -930,76 +930,51 @@
    moving. Entrances take --ease-out (fast start, settled landing), exits
    take --ease. Nothing here exceeds 200ms.
 
-   These are keyframe animations rather than transitions because the exit
-   needs a completion event: PanelSlot unmounts the panel on animationend,
-   which is also why the reduced-motion block below shortens durations to
-   near zero instead of setting animation: none. With no animation there is
-   no animationend, and a closing panel would wait out the JS fallback
-   timeout before leaving the DOM.
+   A transition between two states, not keyframes. The slot's normal style is
+   the open state; .is-closing is parked off its own edge (--slot-off), and
+   @starting-style is the entrance's first frame. A transition always runs
+   from the transform the slot has right now, so a panel closed halfway in
+   turns around where it is, one reopened halfway out does the same, and a
+   sheet released mid-drag eases on from where the finger left it. Keyframes
+   restarted from their first frame and jumped. PanelSlot unmounts the panel
+   on transitionend (a timeout in usePresence is the fallback), and the
+   reduced-motion rule in index.css collapses the duration to 0.01ms, so the
+   event still fires.
+
+   The transition is off while a sheet is being dragged (an inline transform
+   is present), or it would lag behind the finger.
    -------------------------------------------------------------------------- */
 
-@keyframes app-slot-in-left {
-  from {
-    transform: translateX(-100%);
+.app-slot-left {
+  --slot-off: translateX(-100%);
+}
+
+.app-slot-right {
+  --slot-off: translateX(100%);
+}
+
+.app-slot-bottom {
+  --slot-off: translateY(100%);
+}
+
+.app-slot:not([style*='translateY']) {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+/* Only a slot that has been toggled enters: one restored at boot is simply
+   present. */
+@starting-style {
+  .app-slot.is-entering {
+    transform: var(--slot-off);
   }
 }
 
-@keyframes app-slot-out-left {
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-@keyframes app-slot-in-right {
-  from {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes app-slot-out-right {
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes app-slot-in-bottom {
-  from {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes app-slot-out-bottom {
-  to {
-    transform: translateY(100%);
-  }
-}
-
-.app-slot-left.is-entering {
-  animation: app-slot-in-left var(--dur-base) var(--ease-out);
-}
-
-.app-slot-right.is-entering {
-  animation: app-slot-in-right var(--dur-base) var(--ease-out);
-}
-
-.app-slot-bottom.is-entering {
-  animation: app-slot-in-bottom var(--dur-base) var(--ease-out);
-}
-
-/* Exits hold their end frame (forwards): the slot stays parked off its edge
-   for the handful of milliseconds between animationend and React removing
-   it, instead of snapping back visible. The .is-closing rules sit after the
-   .is-entering rules so they win the tie when both classes could apply. */
-.app-slot-left.is-closing {
-  animation: app-slot-out-left var(--dur-base) var(--ease) forwards;
-}
-
-.app-slot-right.is-closing {
-  animation: app-slot-out-right var(--dur-base) var(--ease) forwards;
-}
-
-.app-slot-bottom.is-closing {
-  animation: app-slot-out-bottom var(--dur-base) var(--ease) forwards;
+/* Parked off its edge. No pointer events from the first frame of the exit,
+   so the canvas behind a leaving sheet takes the click. */
+.app-slot.is-closing {
+  transform: var(--slot-off);
+  pointer-events: none;
+  transition-timing-function: var(--ease);
 }
 
 /* --------------------------------------------------------------------------
@@ -1302,28 +1277,6 @@
 }
 
 /* --------------------------------------------------------------------------
-   Reduced motion.
-
-   The panels must still open and close CORRECTLY with the motion removed,
-   which is why this shortens the slide to effectively zero duration rather
-   than setting animation: none. PanelSlot unmounts a closing panel on
-   animationend; an animation that never runs never ends, and the panel
-   would sit inert until the JS fallback timeout. At 0.01ms the event still
-   fires and the panel appears and disappears in place, instantly.
-   -------------------------------------------------------------------------- */
-
-@media (prefers-reduced-motion: reduce) {
-  .app-slot-left.is-entering,
-  .app-slot-right.is-entering,
-  .app-slot-bottom.is-entering,
-  .app-slot-left.is-closing,
-  .app-slot-right.is-closing,
-  .app-slot-bottom.is-closing {
-    animation-duration: 0.01ms;
-  }
-}
-
-/* --------------------------------------------------------------------------
    Phone.
 
    Below this width the desktop shell stops being a layout and starts being
@@ -1539,14 +1492,10 @@
     border-bottom: 0;
   }
 
-  .app-slot-left.is-entering,
-  .app-slot-right.is-entering {
-    animation-name: app-sheet-in;
-  }
-
-  .app-slot-left.is-closing,
-  .app-slot-right.is-closing {
-    animation-name: app-sheet-out;
+  /* Sheets rise from the bottom edge, not their desktop side. */
+  .app-slot-left,
+  .app-slot-right {
+    --slot-off: translateY(100%);
   }
 
   /* --- Chrome that has no place on a phone ------------------------ */
@@ -1591,23 +1540,6 @@
 @media (max-width: 339px) {
   .app-island-menu {
     padding-left: var(--sp-2);
-  }
-}
-
-/* Only `from` is declared, matching the slide keyframes above: the end state
-   is the slot's natural position, so a sheet left mid-animation by a
-   suspended tab still lands correctly once the animation is dropped. The
-   exits do state `to`, because .is-closing holds its end frame with
-   `forwards` while React unmounts the panel. */
-@keyframes app-sheet-in {
-  from {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes app-sheet-out {
-  to {
-    transform: translateY(100%);
   }
 }
 
@@ -1716,13 +1648,24 @@
     z-index: 9;
     display: block;
     background: var(--scrim);
-    animation: app-scrim-in var(--dur-base) var(--ease-out);
+    opacity: 1;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+
+  @starting-style {
+    .app-scrim {
+      opacity: 0;
+    }
   }
 
   /* Fades with the sheet it belongs to rather than vanishing a frame early,
-     which read as the dimming "snapping off" before the panel had gone. */
+     which read as the dimming "snapping off" before the panel had gone. It
+     stops catching taps as soon as it starts to fade: a tap meant for the
+     canvas must reach it. */
   .app-scrim.is-closing {
-    animation: app-scrim-out var(--dur-base) var(--ease) forwards;
+    opacity: 0;
+    pointer-events: none;
+    transition-timing-function: var(--ease);
   }
 
   /* The grab handle. A 44px target for a 4px mark: the bar is the signal,
@@ -1752,23 +1695,6 @@
     background: var(--text-dim);
   }
 
-  /* The spring back. Applied only when the sheet is NOT being dragged (the
-     inline transform is absent), so the sheet tracks the finger exactly
-     while held and eases home when released. A transition during the drag
-     would make it lag behind the thumb. */
-  .app-slot-left:not([style*='translateY']),
-  .app-slot-right:not([style*='translateY']),
-  .app-slot-bottom:not([style*='translateY']) {
-    transition: transform var(--dur-base) var(--ease-out);
-  }
-
-  /* An entering or closing slot is driven by keyframes; a transition on the
-     same property fights them. */
-  .app-slot.is-entering,
-  .app-slot.is-closing {
-    transition: none;
-  }
-
   /* The sheet's own surface starts under the grabber, so the handle sits on
      the panel rather than floating above it. */
   .app-slot-left > .pal,
@@ -1789,18 +1715,6 @@
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     background: var(--surface);
     overflow: hidden;
-  }
-}
-
-@keyframes app-scrim-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes app-scrim-out {
-  to {
-    opacity: 0;
   }
 }
 

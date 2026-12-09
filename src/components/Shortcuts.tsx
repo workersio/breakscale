@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { shortcutLabel } from '../modKey';
 import { createPortal } from 'react-dom';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import './Shortcuts.css';
 import { CloseButton } from './CloseButton';
 
@@ -205,9 +205,7 @@ export function Shortcuts({ open, onClose }: ShortcutsProps) {
             stops[next]?.focus();
           }
         }}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="sc-head">
           <h2 id="sc-title" className="sc-title">

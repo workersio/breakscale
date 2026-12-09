@@ -4,7 +4,7 @@
    This file owns .sh-* only. It reuses the tokens from index.css and
    re-declares none of them. Motion matches the shortcuts dialog, which is
    the other centred card in the app: same durations, same easing, same
-   pair of entrance and exit keyframes, so two dialogs opened one after the
+   transitions (presence.css), so two dialogs opened one after the
    other feel like one app rather than two.
    ========================================================================== */
 
@@ -24,7 +24,6 @@
   inset: 0;
   background: var(--scrim);
   cursor: default;
-  animation: sh-scrim-in var(--dur-slow) var(--ease-out);
 }
 
 .sh-card {
@@ -40,24 +39,14 @@
   border: var(--bw) solid var(--border-strong);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
-  animation: sh-card-in var(--dur-slow) var(--ease-out);
 }
 
 .sh-card.is-wide {
   width: min(640px, 100%);
 }
 
-.sh-root.is-closing .sh-card {
-  animation: sh-card-out var(--dur-base) var(--ease) forwards;
-}
-
-.sh-root.is-closing .sh-scrim {
-  animation: sh-scrim-out var(--dur-base) var(--ease) forwards;
-}
-
 /* On a phone the card becomes a bottom sheet, rising from the same edge
-   with the same motion as the panels the tab bar opens. app-sheet-in /
-   app-sheet-out are declared in App.css. */
+   as the panels the tab bar opens. The slide is in presence.css. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .sh-root {
     place-items: end stretch;
@@ -71,51 +60,6 @@
     padding-bottom: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px));
     border-bottom: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
-    animation: app-sheet-in var(--dur-base) var(--ease-out);
-  }
-
-  .sh-root.is-closing .sh-card {
-    animation: app-sheet-out var(--dur-base) var(--ease) forwards;
-  }
-}
-
-@keyframes sh-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes sh-card-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-@keyframes sh-scrim-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes sh-scrim-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
   }
 }
 
