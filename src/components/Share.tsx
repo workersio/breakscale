@@ -51,13 +51,21 @@ import { trapTab } from './trapTab';
    sits selected in the field for Ctrl+C. Clicking again copies the same
    link without writing another one to the store.
 
+   HANDING IN. Opened from a passed brief's panel, the dialog has one row
+   instead: the design link with the brief on it. Whoever opens it sees the
+   brief with this design on its canvas, and the check runs again on their
+   machine. Nothing about the verdict travels, so there is nothing to forge.
+
    WHAT IT DELIBERATELY DOES NOT DO. No expiry picker, no "who can view",
    no account. The store cannot read a design and has no idea who made it,
    so there is nothing to configure that would mean anything.
    ========================================================================== */
 
-/** Which link a row builds: the design alone, or this exact run. */
-export type ShareKind = 'design' | 'run';
+/**
+ * Which link a row builds: the design alone, this exact run, or the design
+ * handed in for the brief it passed.
+ */
+export type ShareKind = 'design' | 'run' | 'handin';
 
 /** What building a link came to. Never a rejected promise. */
 export type ShareResult = { ok: true; url: string } | { ok: false; message: string };
@@ -81,6 +89,11 @@ interface Props {
   onBuild: (kind: ShareKind) => Promise<ShareResult>;
   /** Whether the run has faults a replay link would carry. */
   replayable?: boolean;
+  /**
+   * The passed brief's name, when the dialog is for handing it in. Then the
+   * hand-in link is the only row.
+   */
+  handIn?: string | null;
   /** Save the design to a file instead, for anything a link cannot carry. */
   onExport: () => void;
 }
@@ -140,11 +153,30 @@ async function writeNow(text: string): Promise<boolean> {
   }
 }
 
-export function Share({ open, onClose, onBuild, replayable = false, onExport }: Props) {
+/** The one row a hand-in dialog has. */
+function handInOption(name: string): Option {
+  return {
+    kind: 'handin',
+    title: `Your design for ${name}`,
+    blurb:
+      'They see this challenge with your design on it, and the check runs again on their machine.',
+    label: 'Hand-in link',
+  };
+}
+
+export function Share({
+  open,
+  onClose,
+  onBuild,
+  replayable = false,
+  handIn = null,
+  onExport,
+}: Props) {
   const presence = usePresence(open);
   const [links, setLinks] = useState<Record<ShareKind, LinkState>>({
     design: IDLE,
     run: IDLE,
+    handin: IDLE,
   });
   // Which URL the clipboard holds, rather than a flag per row: copying one
   // row then puts the other back to "Copy link" without an effect having
@@ -223,7 +255,12 @@ export function Share({ open, onClose, onBuild, replayable = false, onExport }: 
     } else manual(kind);
   };
 
-  const options = replayable ? OPTIONS : OPTIONS.slice(0, 1);
+  const options =
+    handIn !== null
+      ? [handInOption(handIn)]
+      : replayable
+        ? OPTIONS
+        : OPTIONS.slice(0, 1);
 
   return createPortal(
     <div className={'sh-root' + (presence.closing ? ' is-closing' : '')}>
@@ -239,7 +276,7 @@ export function Share({ open, onClose, onBuild, replayable = false, onExport }: 
       >
         <div className="sh-head">
           <h2 id="sh-title" className="sh-title">
-            Share
+            {handIn !== null ? 'Hand in' : 'Share'}
           </h2>
           <CloseButton onClick={onClose} />
         </div>

@@ -67,6 +67,17 @@ export interface ChallengePanelProps {
   onLeave: () => void;
   /** Copy a link that opens this brief. Absent, the button is not shown. */
   onCopyLink?: () => void;
+  /**
+   * Hand the design in, as a link that opens this brief with it on the
+   * canvas. Shown only once the design passes; absent, never.
+   */
+  onHandIn?: () => void;
+  /**
+   * The design on the canvas came from someone's hand-in link and has not
+   * been changed here. The panel says so, since the verdict is about their
+   * design and not the reader's own attempt.
+   */
+  handedIn?: boolean;
   /** Moves focus to the brief each time it changes from 0, for a new start. */
   focusSignal: number;
   /** A node's name in the start design, for saying which one a fault hits. */
@@ -532,6 +543,8 @@ export function ChallengePanel({
   nextLabel = 'Next challenge',
   onLeave,
   onCopyLink,
+  onHandIn,
+  handedIn = false,
   focusSignal,
   nameOf,
   besideInspector = false,
@@ -736,6 +749,12 @@ export function ChallengePanel({
 
       <div id={bodyId} className="chal-body" hidden={shut}>
         <p className="chal-brief">{challenge.brief}</p>
+        {handedIn ? (
+          <p className="chal-note">
+            Handed in from a link. The check runs here, on this machine. Change anything
+            and the design becomes your own attempt.
+          </p>
+        ) : null}
 
         <p id={goalsId} className="label chal-goals-title">
           In the {CHECK_SEEDS.length} test runs ({warmS}s to {endS}s)
@@ -935,6 +954,11 @@ export function ChallengePanel({
           {passed && onNext ? (
             <button type="button" className="btn btn-sm btn-primary" onClick={onNext}>
               {nextLabel}
+            </button>
+          ) : null}
+          {passed && onHandIn ? (
+            <button type="button" className="btn btn-sm" onClick={onHandIn}>
+              Hand in
             </button>
           ) : null}
           <button type="button" className="btn btn-sm" onClick={onLeave}>

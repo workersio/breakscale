@@ -110,6 +110,7 @@ beforeEach(() => {
 function render(
   onBuild: (kind: ShareKind) => Promise<ShareResult>,
   replayable: boolean,
+  handIn: string | null = null,
 ) {
   act(() =>
     root.render(
@@ -118,6 +119,7 @@ function render(
         onClose={() => {}}
         onBuild={onBuild}
         replayable={replayable}
+        handIn={handIn}
         onExport={() => {}}
       />,
     ),
@@ -146,6 +148,20 @@ describe('Share', () => {
     );
     // Opening is not consent to upload anything.
     expect(document.querySelector('.sh-url')).toBeNull();
+  });
+
+  it('hands in a passed brief as its one link, whatever the run has', async () => {
+    const onBuild = vi.fn(ok);
+    render(onBuild, true, 'Hold the line');
+    expect(document.querySelector('#sh-title')?.textContent).toBe('Hand in');
+    expect(titles()).toEqual(['Your design for Hold the line']);
+    expect(option('Your design for Hold the line').textContent).toContain(
+      'the check runs again on their machine',
+    );
+    press(copyButton('Your design for Hold the line'));
+    await settle();
+    expect(onBuild.mock.calls.map((c) => c[0])).toEqual(['handin']);
+    expect(clipboard).toEqual([urlFor('handin')]);
   });
 
   it('builds and copies in one click, and says so', async () => {
