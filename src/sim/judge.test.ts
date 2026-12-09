@@ -1619,6 +1619,29 @@ const FIXTURES: Record<string, BriefFixtures> = {
       fx('replica set deleted', remove('replicas')),
     ],
   },
+  'everyone-sees-the-latest': {
+    answers: [
+      fx('reads from the primary while behind', set('replicas', { freshReads: 1 })),
+      fx(
+        'reads from the primary while behind, with a fourth copy',
+        set('replicas', { freshReads: 1, replicaCount: 4 }),
+      ),
+    ],
+    wrong: [
+      fx('six copies', set('replicas', { replicaCount: 6 })),
+      fx('bigger copies', set('replicas', { capacity: 8 })),
+      fx('a deeper line', set('replicas', { queueLimit: 1000 })),
+      fx('api retries twice after 200ms', set('api', { retries: 2, timeoutMs: 200 })),
+    ],
+    exploits: [
+      ...aroundEveryBrief(),
+      fx('no replication lag, put back', set('replicas', { replicationLagMs: 0 })),
+      fx('every request a read, put back', set('replicas', { readFraction: 1 })),
+      fx('a cache in front of the copies', between('api', 'replicas', 'cache')),
+      fx('replica set deleted', remove('replicas')),
+      fx('the second client deleted', remove('client-b')),
+    ],
+  },
   'loud-and-quiet': {
     answers: [
       fx(

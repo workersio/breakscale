@@ -49,6 +49,12 @@ export interface Challenge {
    */
   startOverrides?: Readonly<Record<string, Partial<NodeConfig>>>;
   /**
+   * More people using the same system: each is a copy of the preset's first
+   * client, wired to the same parts, with this id and name. Applied by
+   * `startDesign` after `startOverrides`.
+   */
+  startClients?: readonly { readonly id: string; readonly label: string }[];
+  /**
    * Kinds from `SHORTCUT_KINDS` in judge.ts that this brief lets the reader
    * add one of, because adding one is an answer here rather than a way round
    * the question.

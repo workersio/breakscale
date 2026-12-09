@@ -408,7 +408,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     category: 'failure',
     aliases: ['strong consistency', 'strongly consistent', 'consistent reads'],
     see: ['stale-read', 'read-your-writes', 'replication-lag'],
-    seeIt: { question: 'url-shortener', step: 'replicas' },
+    seeIt: { question: 'hotel-reservation', step: 'race' },
   },
   {
     id: 'read-your-writes',

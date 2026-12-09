@@ -7562,26 +7562,30 @@ export default function Canvas({
                   rx={NODE_R + SPOT_PAD}
                 />
                 {/* Sized in screen px on a fitted diagram, where the
-                    13px tag would otherwise land at 5. */}
-                <g
-                  transform={`translate(${spotNode.x - SPOT_PAD} ${spotNode.y - SPOT_PAD - (SPOT_TAG_H + 4) * (glance || 1)}) scale(${glance || 1})`}
-                >
-                  <rect
-                    className="cv-spotlight-tag"
-                    width={SPOT_TAG_W}
-                    height={SPOT_TAG_H}
-                    rx={NODE_R}
-                  />
-                  <text
-                    className="cv-spotlight-label"
-                    x={SPOT_TAG_W / 2}
-                    y={SPOT_TAG_H / 2}
-                    textAnchor="middle"
-                    dominantBaseline="central"
+                    13px tag would otherwise land at 5. A part that carries
+                    a correctness label ("Old read: k6") is already named by
+                    it, and the tag would sit on top of it. */}
+                {!violationMarks?.has(spotNode.id) && (
+                  <g
+                    transform={`translate(${spotNode.x - SPOT_PAD} ${spotNode.y - SPOT_PAD - (SPOT_TAG_H + 4) * (glance || 1)}) scale(${glance || 1})`}
                   >
-                    Here
-                  </text>
-                </g>
+                    <rect
+                      className="cv-spotlight-tag"
+                      width={SPOT_TAG_W}
+                      height={SPOT_TAG_H}
+                      rx={NODE_R}
+                    />
+                    <text
+                      className="cv-spotlight-label"
+                      x={SPOT_TAG_W / 2}
+                      y={SPOT_TAG_H / 2}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      Here
+                    </text>
+                  </g>
+                )}
               </g>
             )}
 

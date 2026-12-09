@@ -1,5 +1,6 @@
 import type { SimSnapshot, Topology } from '../../sim/types';
 import { probeValue } from '../exampleTask';
+import type { OldReads } from './oldReads';
 import type { LearnStep } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -12,10 +13,10 @@ import type { LearnStep } from './types';
 
 const DOUBLE_CHARGES = { of: 'doubleCharges' } as const;
 
-/** Does this step measure double charges, in a sentence or a figure? */
-export function measuresDoubleCharges(step: LearnStep): boolean {
+/** Does this step read any of these probes, in a sentence or a figure? */
+function measures(step: LearnStep, ofs: readonly string[]): boolean {
   const reads = (probes: Iterable<{ readonly of?: string } | undefined>): boolean => {
-    for (const p of probes) if (p?.of === 'doubleCharges') return true;
+    for (const p of probes) if (p?.of !== undefined && ofs.includes(p.of)) return true;
     return false;
   };
   const facts = (f: LearnStep['facts']) =>
@@ -26,6 +27,16 @@ export function measuresDoubleCharges(step: LearnStep): boolean {
     reads(step.whatIf?.figs?.map((f) => f.probe) ?? []) ||
     reads(facts(step.whatIf?.facts ?? {}))
   );
+}
+
+/** Does this step measure double charges, in a sentence or a figure? */
+export function measuresDoubleCharges(step: LearnStep): boolean {
+  return measures(step, ['doubleCharges']);
+}
+
+/** Does this step show reads that trail the write, as a count of old reads or a share of stale ones? */
+export function measuresOldReads(step: LearnStep): boolean {
+  return measures(step, ['oldReads', 'stale']);
 }
 
 /**
@@ -46,4 +57,21 @@ export function doubleChargeMarks(
   const n = probeValue(DOUBLE_CHARGES, topology, snapshot);
   if (n === null || n < 1) return undefined;
   return new Map([[provider.id, `${label}: ${Math.round(n)}`]]);
+}
+
+/**
+ * "Old read: k54" on the store that served the latest old read, while the
+ * step shows reads trailing their writes and some are counted. Nothing before
+ * the student has pressed the button, when the guess is still being made, and
+ * nothing when none are counted, so it clears itself when the fix lands.
+ */
+export function oldReadMarks(
+  step: LearnStep,
+  phase: string,
+  found: OldReads | null,
+): ReadonlyMap<string, string> | undefined {
+  if (!measuresOldReads(step) || phase === 'predict' || phase === 'do')
+    return undefined;
+  if (!found || found.count < 1 || !found.latest) return undefined;
+  return new Map([[found.latest.nodeId, `Old read: k${found.latest.key}`]]);
 }

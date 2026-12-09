@@ -160,7 +160,7 @@ describe('an outage story over an example', () => {
   it('marks only the outage as current, and Start puts the story away', () => {
     mount();
     expect(card()).not.toBeNull();
-    press(must(`Start step 43, ${s3.name}`, openPath()));
+    press(must(`Start step 44, ${s3.name}`, openPath()));
     advance(400);
     expect(story()).not.toBeNull();
 

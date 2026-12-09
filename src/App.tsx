@@ -156,12 +156,17 @@ import type { PathStep } from './content/learningPath';
 import type { NodeFault } from './learn/interview/types';
 import { PassStrip } from './learn/PassStrip';
 import { useExampleTask } from './learn/useExampleTask';
-import { setDoubleChargeReader } from './learn/exampleTask';
+import { setDoubleChargeReader, setOldReadReader } from './learn/exampleTask';
 import { doubleChargesAt } from './learn/interview/doubleCharges';
 import { TaskCard } from './learn/TaskCard';
 import { Tour } from './learn/Tour';
 import { LearnCard } from './learn/interview/LearnCard';
-import { doubleChargeMarks } from './learn/interview/learnMarks';
+import {
+  doubleChargeMarks,
+  measuresOldReads,
+  oldReadMarks,
+} from './learn/interview/learnMarks';
+import { oldReadsFound } from './learn/interview/oldReads';
 import { StartHere } from './learn/interview/StartHere';
 import { LearnPicker } from './learn/interview/LearnPicker';
 import { dismissStart, startDismissed } from './learn/interview/progress';
@@ -1584,7 +1589,14 @@ export default function App() {
       if (engine.readOpLog() === null) engine.startOpLog();
       return doubleChargesAt(engine, s.system.timeMs);
     });
-    return () => setDoubleChargeReader(null);
+    setOldReadReader((s) => {
+      if (engine.readOpLog() === null) engine.startOpLog();
+      return oldReadsFound(engine, s.system.timeMs)?.count ?? null;
+    });
+    return () => {
+      setDoubleChargeReader(null);
+      setOldReadReader(null);
+    };
   }, [engine]);
 
   /**
@@ -4183,18 +4195,19 @@ export default function App() {
 
   /* The payment lesson draws its measured double charges on the provider,
      with the same mark a replay uses. It goes with the step, or the card. */
-  const learnMarks = useMemo(
-    () =>
-      learnShown && learn.active && snapshot
-        ? doubleChargeMarks(
-            learn.active.step,
-            topology,
-            snapshot,
-            learn.active.question.twiceLabel,
-          )
-        : undefined,
-    [learnShown, learn.active, topology, snapshot],
-  );
+  const learnMarks = useMemo(() => {
+    if (!learnShown || !learn.active || !snapshot) return undefined;
+    const { step, question, session } = learn.active;
+    const twice = doubleChargeMarks(step, topology, snapshot, question.twiceLabel);
+    if (twice || !measuresOldReads(step)) return twice;
+    // The same mark a replay puts on the store that served an old read.
+    if (engine.readOpLog() === null) engine.startOpLog();
+    return oldReadMarks(
+      step,
+      session.phase,
+      oldReadsFound(engine, snapshot.system.timeMs),
+    );
+  }, [learnShown, learn.active, topology, snapshot, engine]);
 
   /** The reader's design under a replay, and the replay as it went on. */
   const breakBeforeRef = useRef<{ before: Topology; installed: Topology } | null>(null);

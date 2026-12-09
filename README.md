@@ -130,12 +130,12 @@ A few things to ask once it is connected:
   send it as a link.
 - **Correctness checks.** Beyond up and fast: was a payment charged twice, was a saved write lost,
   did a client read its own write? Follow the first request that broke the rule, step by step.
-- **18 challenges.** Designs that fail as they start, a check that plays three fixed runs of
+- **19 challenges.** Designs that fail as they start, a check that plays three fixed runs of
   traffic, slot budgets, and a workspace of their own, so your design stays untouched. Hand in a
   pass as a link, and the check runs again on the machine that opens it.
 - **Six real incidents.** Published outages rebuilt small, each with its source. Watch one happen,
   then fix it.
-- **A learning path.** Every example, challenge and outage in 48 steps, with a task card on each
+- **A learning path.** Every example, challenge and outage in 49 steps, with a task card on each
   example, a first-visit tour, Find the problem and What just happened.
 - **Traffic shapes.** Steady, ramp, spike, daily cycle, bursty and thundering herd, with an uneven
   key spread for hot shards, and load shown as a multiple of where the design started.

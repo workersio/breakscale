@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine } from '../../sim/engine';
 import type { Topology } from '../../sim/types';
-import { setDoubleChargeReader } from '../exampleTask';
+import { setDoubleChargeReader, setOldReadReader } from '../exampleTask';
 import { doubleChargesAt } from './doubleCharges';
+import { oldReadsAt } from './oldReads';
 import { QUESTIONS } from './questions';
 import {
   acted,
@@ -44,10 +45,17 @@ function fresh(topology: Topology, seed: number): Engine {
     if (engine.readOpLog() === null) engine.startOpLog();
     return doubleChargesAt(engine, s.system.timeMs);
   });
+  setOldReadReader((s) => {
+    if (engine.readOpLog() === null) engine.startOpLog();
+    return oldReadsAt(engine, s.system.timeMs);
+  });
   return engine;
 }
 
-afterEach(() => setDoubleChargeReader(null));
+afterEach(() => {
+  setDoubleChargeReader(null);
+  setOldReadReader(null);
+});
 
 interface Wait {
   readonly step: number;

@@ -562,6 +562,31 @@ export const CHALLENGES: Challenge[] = [
     lesson:
       'Copies that trail the primary give you read capacity at the price of sometimes reading the past. Sending a read to the primary only while the copies are behind on that record gives each person their own writes back, and leaves every other read on the copies. The cost is load on the primary, which also takes every write, so this works while few reads need it.',
   },
+  {
+    id: 'everyone-sees-the-latest',
+    version: 1,
+    tier: 4,
+    name: 'Everyone sees the latest',
+    brief:
+      "Two people share the data, and reads go to copies that lag 60ms. One is told a change is saved; the other still reads the old value. Make every read show the latest change. The lag can't shrink.",
+    presetId: 'read-replicas',
+    startClients: [{ id: 'client-b', label: 'Client B' }],
+    loadRps: 300,
+    // How far behind the copies run is the network between them.
+    locks: [{ kind: 'replica', field: 'replicationLagMs' }],
+    goals: [
+      { metric: 'nonLinearizable', max: 0 },
+      { metric: 'p99', max: 150 },
+      { metric: 'errorRate', max: 1 },
+    ],
+    hints: [
+      'Nothing failed. Count the reads that came back older than a write someone else had already been told was saved.',
+      'More copies all trail the primary by the same 60ms, so they show the old value the same way.',
+      'Only one part always has the latest write. Look at the replica set. Which reads could go there instead?',
+    ],
+    lesson:
+      'Every read showing the latest confirmed write is called linearizable: the data acts as if there were one copy. Copies that trail the primary break it for everyone, not only the writer. Sending a read to the primary only while the copies are behind on that record restores it, and leaves every other read on the copies. The cost is load on the primary.',
+  },
 ];
 
 /** A brief by id, the real incidents' included. */

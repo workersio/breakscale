@@ -43,6 +43,7 @@ describe('a brief checked for correctness', () => {
     ['sent-twice', 'doubleCharges', 204],
     ['saved-then-gone', 'lostAckedWrites', 94],
     ['read-your-own-write', 'staleReads', 439],
+    ['everyone-sees-the-latest', 'nonLinearizable', 405],
   ] as const)('%s counts its %s exactly as it starts', (id, metric, count) => {
     const c = brief(id);
     const run = seedRun(c, opened(c), 1);
@@ -50,6 +51,16 @@ describe('a brief checked for correctness', () => {
     const goal = run.goals.find((g) => g.goal.metric === metric);
     expect(goal?.actual).toBe(count);
     expect(goal?.met).toBe(false);
+  });
+
+  it('everyone-sees-the-latest: over 300 reads are old on each of the three seeds, as its brief says', () => {
+    const c = brief('everyone-sees-the-latest');
+    for (const seed of [1, 2, 3]) {
+      const actual = seedRun(c, opened(c), seed).goals.find(
+        (g) => g.goal.metric === 'nonLinearizable',
+      )?.actual;
+      expect(actual, `seed ${seed}`).toBeGreaterThan(300);
+    }
   });
 
   it('names the first request it went wrong for', () => {
