@@ -1125,7 +1125,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'consumer-group',
     term: 'Consumer group',
     short: 'Readers that split a stream\u2019s work between them',
-    why: 'Inside a group each message goes to just one reader, so more readers share the load. Every group gets its own full copy of the stream, so billing and email can both read all of it. Readers beyond the partition count have nothing to take and sit idle.',
+    why: 'Inside a group each message goes to one reader, so readers share the load, but past the partition count extra readers sit idle. Every group gets its own full copy of the stream, so billing and email can both read all of it.',
     category: 'capacity',
     aliases: ['reader group', 'readers', 'consumers'],
     see: ['partitions', 'consumer-lag'],
