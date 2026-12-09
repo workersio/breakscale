@@ -568,7 +568,7 @@ export const CHALLENGES: Challenge[] = [
     tier: 4,
     name: 'Everyone sees the latest',
     brief:
-      "Two people use the same data. Reads go to three copies, and each copy hears about a write 60ms after the primary saves it. So over 300 times in the 45 seconds checked, one person is told a change is saved, and the other still reads the old value. Make every read show the latest saved change. Keep the slowest 1 in 100 requests within 150ms, and lose no more than 1 in 100. The copies can't catch up any faster.",
+      "Two people share the data, and reads go to copies that lag 60ms. One is told a change is saved; the other still reads the old value. Make every read show the latest change. The lag can't shrink.",
     presetId: 'read-replicas',
     startClients: [{ id: 'client-b', label: 'Client B' }],
     loadRps: 300,
