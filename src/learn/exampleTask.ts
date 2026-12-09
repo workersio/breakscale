@@ -122,6 +122,12 @@ export type Probe =
    * reader set by the host (see `setDoubleChargeReader`); null without one.
    */
   | { readonly of: 'doubleCharges' }
+  /**
+   * Reads that got an older value than one already confirmed, among recent
+   * settled reads. Needs a reader set by the host (see `setOldReadReader`);
+   * null without one.
+   */
+  | { readonly of: 'oldReads' }
   /** Writes a store said were saved that its last restart lost, as the part reports. */
   | { readonly of: 'lostInLastCrash'; readonly node: string }
   /** A setting, as the inspector edits it. */
@@ -249,6 +255,17 @@ export function setDoubleChargeReader(reader: DoubleChargeReader | null): void {
   doubleChargeReader = reader;
 }
 
+let oldReadReader: DoubleChargeReader | null = null;
+
+/**
+ * Like the double charge reader: the snapshot has no count of reads that
+ * missed a confirmed write, only the operation log does (see
+ * `interview/oldReads.ts`). Pass null to clear it.
+ */
+export function setOldReadReader(reader: DoubleChargeReader | null): void {
+  oldReadReader = reader;
+}
+
 /** A probe's value now, or null when the part is gone or has not reported. */
 export function probeValue(
   probe: Probe,
@@ -275,6 +292,8 @@ export function probeValue(
     }
     case 'doubleCharges':
       return doubleChargeReader ? doubleChargeReader(snapshot) : null;
+    case 'oldReads':
+      return oldReadReader ? oldReadReader(snapshot) : null;
     case 'fault':
       return snapshot.activeFailures.some(
         (f) => f.nodeId === probe.node && f.kind === probe.kind,

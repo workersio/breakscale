@@ -229,6 +229,33 @@ export function startDesign(challenge: Challenge): Topology {
       ),
     };
   }
+  const clients = challenge.startClients;
+  if (clients) {
+    const first = start.nodes.find((n) => n.kind === 'client');
+    if (!first) throw new Error(`challenge ${challenge.id}: no client in ${preset.id}`);
+    const below = Math.max(...start.nodes.map((n) => n.y));
+    start = {
+      ...start,
+      nodes: [
+        ...start.nodes,
+        ...clients.map((c, i) => ({
+          ...first,
+          id: c.id,
+          label: c.label,
+          y: below + 120 * (i + 1),
+          config: { ...first.config },
+        })),
+      ],
+      edges: [
+        ...start.edges,
+        ...clients.flatMap((c) =>
+          start.edges
+            .filter((e) => e.from === first.id)
+            .map((e) => ({ ...e, id: `${c.id}->${e.to}`, from: c.id })),
+        ),
+      ],
+    };
+  }
   STARTS.set(challenge, start);
   return start;
 }

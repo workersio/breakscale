@@ -3,6 +3,8 @@ import { Engine } from '../../sim/engine';
 import type { SimSnapshot, Topology } from '../../sim/types';
 import { findBottleneck } from '../bottleneck';
 import { probeValue } from '../exampleTask';
+import { oldReadMarks } from './learnMarks';
+import { oldReadsFound } from './oldReads';
 import {
   acted,
   advanceSession,
@@ -201,6 +203,22 @@ describe('every step holds its lesson, at several seeds', () => {
       expect(db.staleReadRate).toBeLessThan(0.5);
       expect(r.session.why).toMatch(/^3 copies shared the \d/);
       if (seed === 1) console.log('[4 seed 1]', r.tookMs, 'ms', r.session.why);
+    }
+  });
+
+  it('4: the stale reads show on the canvas as an old read on the database', () => {
+    for (const seed of SEEDS) {
+      const r = drive(3, seed);
+      const e = new Engine(r.topology, seed);
+      e.startOpLog();
+      runFor(e, 9000);
+      const found = oldReadsFound(e, e.snapshot().system.timeMs);
+      expect(found?.count ?? 0).toBeGreaterThan(0);
+      const marks = oldReadMarks(Q.steps[3]!, 'watch', found);
+      expect(marks?.get('db')).toMatch(/^Old read: k\d+$/);
+      // Not while the guess is still being made.
+      expect(oldReadMarks(Q.steps[3]!, 'predict', found)).toBeUndefined();
+      if (seed === 1) console.log('[4 marks seed 1]', found?.count, marks?.get('db'));
     }
   });
 

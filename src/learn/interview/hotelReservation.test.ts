@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine } from '../../sim/engine';
+import { checkLinearizable } from '../../sim/linearizability';
 import { checkAtMostOnce, checkLostAckedWrites } from '../../sim/oplog';
 import type { SimSnapshot, Topology } from '../../sim/types';
-import { setDoubleChargeReader } from '../exampleTask';
+import { setDoubleChargeReader, setOldReadReader } from '../exampleTask';
 import { doubleChargesAt } from './doubleCharges';
+import { oldReadMarks } from './learnMarks';
+import { oldReadsAt, oldReadsFound } from './oldReads';
 import { BOOKINGS_RESTARTS_MS, withAnswerFirstDb } from './hotelReservation.designs';
 import { HOTEL_RESERVATION as Q } from './hotelReservation';
 import {
@@ -44,10 +47,14 @@ function fresh(topology: Topology, seed: number): Engine {
   const engine = new Engine(topology, seed);
   engine.startOpLog();
   setDoubleChargeReader((s) => doubleChargesAt(engine, s.system.timeMs));
+  setOldReadReader((s) => oldReadsAt(engine, s.system.timeMs));
   return engine;
 }
 
-afterEach(() => setDoubleChargeReader(null));
+afterEach(() => {
+  setDoubleChargeReader(null);
+  setOldReadReader(null);
+});
 
 /** Drive step `i` to its sentence, then optionally its what-if, as a student would. */
 function drive(i: number, seed: number, opts: { whatIf?: boolean } = {}): Run {
@@ -269,16 +276,72 @@ describe('every hotel step holds its lesson, at seeds 1 to 5', () => {
     }
   });
 
-  it('6: the final design restarts its database and loses nothing, with no double booking', () => {
+  it('6: a second guest reads a room as free after it was booked, and the canvas marks the store', () => {
     for (const seed of SEEDS) {
+      const before = untouched(5, seed, 9000);
+      // Before the second guest, the guess is still being made: no mark yet.
+      expect(
+        oldReadMarks(
+          Q.steps[5]!,
+          'predict',
+          oldReadsFound(before.engine, before.snap.system.timeMs),
+        ),
+      ).toBeUndefined();
+
       const r = drive(5, seed);
+      const found = oldReadsFound(r.engine, r.snap.system.timeMs)!;
+      expect(found.count).toBeGreaterThanOrEqual(10);
+      expect(found.latest?.nodeId).toBe('db');
+      // Same count as the whole-run judge reads from the same log.
+      const log = r.engine.readOpLog()!;
+      expect(
+        checkLinearizable(log, 0, r.snap.system.timeMs).count,
+      ).toBeGreaterThanOrEqual(found.count);
+      // The stale probe agrees that copies were behind.
+      expect(r.snap.nodes.db!.staleReadRate ?? 0).toBeGreaterThan(0);
+      const marks = oldReadMarks(Q.steps[5]!, 'why', found)!;
+      expect(marks.get('db')).toMatch(/^Old read: k\d+$/);
+      expect(numberAfter(`x ${r.session.why}`, /x/)).toBe(found.count);
+      expect(r.session.why).toMatch(/^\d+ recent lookups showed an old answer/);
+      if (seed === 1) console.log('[6 seed 1]', r.session.why, marks.get('db'));
+    }
+  });
+
+  it('6 what-if: reading from the primary takes old lookups to zero', () => {
+    for (const seed of SEEDS) {
+      const before = drive(5, seed);
+      const r = drive(5, seed, { whatIf: true });
+      expect(oldReadsAt(before.engine, before.snap.system.timeMs)).toBeGreaterThan(0);
+      expect(oldReadsAt(r.engine, r.snap.system.timeMs)).toBe(0);
+      expect(r.session.said).toMatch(/^0 old lookups now\./);
+      if (seed === 1) console.log('[6 what-if seed 1]', r.session.said);
+    }
+  });
+
+  it('7: the wrap-up is the design from before the race, with its restarts back', () => {
+    const without = {
+      ...Q,
+      steps: Q.steps.filter((x) => x.id !== 'race'),
+    };
+    const a = designAt(Q, Q.steps.length - 1);
+    const b = designAt(without, without.steps.length - 1);
+    expect(a.nodes.map((n) => [n.id, n.kind, n.label, n.config])).toEqual(
+      b.nodes.map((n) => [n.id, n.kind, n.label, n.config]),
+    );
+    expect(a.edges).toEqual(b.edges);
+    expect(a.faults).toEqual(b.faults);
+  });
+
+  it('7: the final design restarts its database and loses nothing, with no double booking', () => {
+    for (const seed of SEEDS) {
+      const r = drive(6, seed);
       const log = r.engine.readOpLog()!;
       expect(checkLostAckedWrites(log, 0, r.snap.system.timeMs).count).toBe(0);
       expect(r.snap.system.goodputRps).toBeGreaterThan(60);
       expect(r.session.why).toMatch(
         /^[\d,.]+k? requests a second finish, [\d.]+% of guests fail, 0 booked twice\./,
       );
-      if (seed === 1) console.log('[6 seed 1]', r.session.why);
+      if (seed === 1) console.log('[7 seed 1]', r.session.why);
     }
   });
 

@@ -258,7 +258,7 @@ describe('a challenge step', () => {
 describe('a real outage step', () => {
   it('opens its story with Watch it happen first, then its brief with Fix it', () => {
     mount();
-    fromPath(`Start step 43, ${s3.name}`);
+    fromPath(`Start step 44, ${s3.name}`);
     expect(story()?.querySelector('.chal-name')?.textContent).toBe(s3.name);
     expect(must('Watch it happen').classList.contains('btn-primary')).toBe(true);
     expect(must('Fix it').classList.contains('btn-primary')).toBe(false);
@@ -271,7 +271,7 @@ describe('a real outage step', () => {
     // Its row continues the open story rather than starting it over.
     press(must('Menu'));
     press(must('Learning path'));
-    press(must(`Continue step 43, ${s3.name}`, dialog()!));
+    press(must(`Continue step 44, ${s3.name}`, dialog()!));
     advance(400);
     expect(story()?.querySelector('.chal-name')?.textContent).toBe(s3.name);
 
@@ -284,7 +284,7 @@ describe('a real outage step', () => {
     mount();
     fromPath(`Start step 3, ${hold.name}`);
     expect(brief()).not.toBeNull();
-    fromPath(`Start step 43, ${s3.name}`);
+    fromPath(`Start step 44, ${s3.name}`);
     expect(brief()).toBeNull();
     expect(story()?.querySelector('.chal-name')?.textContent).toBe(s3.name);
     const ids = () =>
@@ -300,7 +300,7 @@ describe('a real outage step', () => {
 
   it('counts as done when its brief passes, with the lesson and Next to the outage after it', () => {
     mount();
-    fromPath(`Start step 45, ${aws.name}`);
+    fromPath(`Start step 46, ${aws.name}`);
     press(must('Fix it'));
     setField('[data-id="callers"]', 'Retries', () => 0);
     settleCheck();
@@ -313,8 +313,8 @@ describe('a real outage step', () => {
     press(must('Menu'));
     press(must('Learning path'));
     const d = dialog()!;
-    expect(d.querySelector('.lp-progress')?.textContent).toBe('1 of 48 done');
-    const row = find(`Continue step 45, ${aws.name}`, d);
+    expect(d.querySelector('.lp-progress')?.textContent).toBe('1 of 49 done');
+    const row = find(`Continue step 46, ${aws.name}`, d);
     // On the canvas, so it continues; its badge says it is the one open.
     expect(row).not.toBeNull();
   });

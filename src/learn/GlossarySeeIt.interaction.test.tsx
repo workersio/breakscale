@@ -86,7 +86,7 @@ describe('glossary: See it break', { timeout: 60_000 }, () => {
 
     const card = document.querySelector('.learn-card');
     expect(card).not.toBeNull();
-    expect(card?.querySelector('.task-count')?.textContent).toContain('step 3 of 6');
+    expect(card?.querySelector('.task-count')?.textContent).toContain('step 3 of 7');
     expect(document.getElementById('learn-title')?.textContent).toBe('Try again');
     // The glossary is gone, and no intro screen stands in the way.
     expect(document.querySelector('.gl-sheet')).toBeNull();

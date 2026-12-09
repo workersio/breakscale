@@ -141,6 +141,10 @@ export const LEARNING_PATH: readonly PathTrack[] = [
         'read-your-own-write',
         'Give people their own writes back from copies that lag.',
       ),
+      ch(
+        'everyone-sees-the-latest',
+        'Make every read show the latest write, whoever wrote it.',
+      ),
     ],
   },
   {

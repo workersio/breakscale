@@ -7,8 +7,11 @@ import {
   withAnswerFirstDb,
   withBrowsers,
   withDurableDb,
+  withReadCopies,
   withRoomCache,
+  withSecondGuest,
   withShortPatience,
+  withoutRace,
 } from './hotelReservation.designs';
 
 /* ------------------------------------------------------------------ *
@@ -441,11 +444,63 @@ export const HOTEL_RESERVATION: Question = {
       },
     },
     {
+      id: 'race',
+      name: 'The room race',
+      banner:
+        'Lookups go to read copies, a moment behind the database. Guest A books a room, then Guest B looks.',
+      setup: withReadCopies,
+      predict: {
+        ask: 'Guest A just booked it. What does Guest B see?',
+        choices: ['Booked', 'Still free', 'An error'],
+        answer: 1,
+      },
+      act: {
+        label: 'Add Guest B',
+        change: { kind: 'build', build: withSecondGuest },
+      },
+      watch: [
+        {
+          when: [{ probe: { of: 'oldReads' }, atLeast: 10 }],
+          holdMs: 1500,
+        },
+      ],
+      figs: [
+        { probe: { of: 'oldReads' }, label: 'recent lookups that were out of date' },
+      ],
+      facts: {
+        oldReads: { probe: { of: 'oldReads' }, as: 'count' },
+      },
+      why: '{oldReads} recent lookups showed an old answer after a newer booking was already confirmed. A read copy was behind.',
+      interviewers: {
+        ask: 'A guest booked a room, but a lookup still shows it free. Fix it?',
+        hint: 'Send lookups of a just-booked room to the primary. It has every write, at the cost of more work.',
+      },
+      whatIf: {
+        label: 'Read from the primary',
+        node: 'db',
+        patch: { freshReads: 1 },
+        watch: [
+          {
+            when: [
+              { probe: { of: 'setting', node: 'db', field: 'freshReads' }, atLeast: 1 },
+              { probe: { of: 'oldReads' }, below: 1 },
+            ],
+            holdMs: 1000,
+          },
+        ],
+        figs: [
+          { probe: { of: 'oldReads' }, label: 'recent lookups that were out of date' },
+        ],
+        facts: { oldReads: { probe: { of: 'oldReads' }, as: 'count' } },
+        say: '{oldReads} old lookups now. A room just booked is read from the primary, which has the latest booking.',
+      },
+    },
+    {
       id: 'what-you-built',
       name: 'What you built',
       banner:
         "The guest's app retries with an ID, and the database saves before it says yes. It restarts as it runs.",
-      setup: withDurableDb,
+      setup: (t) => withDurableDb(withoutRace(t)),
       watch: [
         {
           when: [{ probe: { of: 'fault', node: 'db', kind: 'restart' }, atLeast: 1 }],
@@ -472,7 +527,7 @@ export const HOTEL_RESERVATION: Question = {
       wrapUp: {
         cannotShow: [
           {
-            say: 'Two guests racing for the last room. The simulator follows requests, not rooms, so it has no room count and no sold out. It shows a line at the database and one request done twice, never two different guests.',
+            say: 'Two guests racing for the last room. The simulator follows requests, not rooms, so it has no room count and no sold out. It shows a line at the database, one request done twice and a lookup that is behind, never two guests getting the last room.',
             ref: HELLO_TICKETMASTER,
           },
           {
