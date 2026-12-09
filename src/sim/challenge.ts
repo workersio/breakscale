@@ -170,14 +170,16 @@ export type GoalMetric =
   | 'queueDepth'
   | 'doubleCharges'
   | 'lostAckedWrites'
-  | 'staleReads';
+  | 'staleReads'
+  | 'nonLinearizable';
 
 /** Whether a goal is about what the system did to the data, not how it performed. */
 export function isCorrectnessGoal(goal: Goal): boolean {
   return (
     goal.metric === 'doubleCharges' ||
     goal.metric === 'lostAckedWrites' ||
-    goal.metric === 'staleReads'
+    goal.metric === 'staleReads' ||
+    goal.metric === 'nonLinearizable'
   );
 }
 
@@ -222,6 +224,7 @@ function actualFor(
     case 'doubleCharges':
     case 'lostAckedWrites':
     case 'staleReads':
+    case 'nonLinearizable':
       // Filtered out by isLiveMetric before this is reached.
       return Number.NaN;
   }

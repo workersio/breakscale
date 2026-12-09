@@ -108,6 +108,8 @@ function templateLabel(goal: Goal, names: Names): string {
       return 'No saved write is lost';
     case 'staleReads':
       return 'Read your own writes';
+    case 'nonLinearizable':
+      return 'Everyone reads the latest write';
     case 'queueDepth':
       return '';
   }
@@ -148,6 +150,12 @@ function templateSentence(goal: Goal): { before: string; after: string; unit: st
       return {
         before: 'At most',
         after: 'reads miss a write the same client was told was saved.',
+        unit: 'reads',
+      };
+    case 'nonLinearizable':
+      return {
+        before: 'At most',
+        after: 'reads get an older value than one already confirmed.',
         unit: 'reads',
       };
     default:
@@ -1017,6 +1025,16 @@ function GoalTerms({ metric }: { metric: Goal['metric'] }) {
       </p>
     );
   }
+  if (metric === 'nonLinearizable') {
+    return (
+      <p className="chal-note brk-small">
+        Checks <Term id="linearizable">linearizability</Term>: once a write is confirmed
+        to anyone, every read that starts after it should show it or something newer. A{' '}
+        <Term id="replication-lag">replica that is behind</Term> serves a{' '}
+        <Term id="stale-read">stale read</Term> instead.
+      </p>
+    );
+  }
   return null;
 }
 
@@ -1085,29 +1103,39 @@ function FollowRequest({
   violation: Violation;
   names: Names;
 }) {
-  const [open, setOpen] = useState(false);
+  // The request the verdict is about, and for an old read the write it missed.
+  const rids =
+    violation.check === 'linearizable' && violation.missed !== null
+      ? [violation.rid, violation.missed.rid]
+      : [violation.rid];
+  const [open, setOpen] = useState<number | null>(null);
   const listId = useId();
   const lines = useMemo(() => {
-    if (!open) return null;
-    const tl = followRequest(replayOf(design, attacks, seed), violation.rid);
-    return tl === null ? [] : timelineWords(tl, names, violation);
+    if (open === null) return null;
+    const tl = followRequest(replayOf(design, attacks, seed), open);
+    return tl === null
+      ? []
+      : timelineWords(tl, names, open === violation.rid ? violation : undefined);
   }, [open, design, attacks, seed, violation, names]);
   return (
     <div className="brk-follow">
       <p className="brk-verdict">{evidenceSentence(violation, names)}</p>
       <div className="chal-actions">
-        <button
-          type="button"
-          className="btn btn-sm"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((o) => !o)}
-        >
-          {open ? 'Hide' : 'Follow'} request{' '}
-          <span className="num">{violation.rid}</span>
-        </button>
+        {rids.map((rid) => (
+          <button
+            key={rid}
+            type="button"
+            className="btn btn-sm"
+            aria-expanded={open === rid}
+            aria-controls={listId}
+            onClick={() => setOpen((o) => (o === rid ? null : rid))}
+          >
+            {open === rid ? 'Hide' : 'Follow'} request{' '}
+            <span className="num">{rid}</span>
+          </button>
+        ))}
       </div>
-      <ol id={listId} className="brk-story" hidden={!open}>
+      <ol id={listId} className="brk-story" hidden={open === null}>
         {lines?.map((l, i) => (
           <li
             key={i}

@@ -19,6 +19,7 @@ import {
   hash53,
   nearestRank,
 } from './judge';
+import { checkLinearizable } from './linearizability';
 import { checkAtMostOnce, checkLostAckedWrites, checkReadYourWrites } from './oplog';
 import type { OpLog, Violation } from './oplog';
 import { Rng } from './random';
@@ -520,7 +521,8 @@ export function measureSeed(
       break;
     case 'doubleCharges':
     case 'lostAckedWrites':
-    case 'staleReads': {
+    case 'staleReads':
+    case 'nonLinearizable': {
       const found =
         log === null
           ? null
@@ -528,7 +530,9 @@ export function measureSeed(
             ? checkAtMostOnce(log, BREAK_WARMUP_MS, BREAK_END_MS)
             : goal.metric === 'lostAckedWrites'
               ? checkLostAckedWrites(log, BREAK_WARMUP_MS, BREAK_END_MS)
-              : checkReadYourWrites(log, BREAK_WARMUP_MS, BREAK_END_MS);
+              : goal.metric === 'nonLinearizable'
+                ? checkLinearizable(log, BREAK_WARMUP_MS, BREAK_END_MS)
+                : checkReadYourWrites(log, BREAK_WARMUP_MS, BREAK_END_MS);
       return {
         seed,
         arrived: part.arrived,
@@ -992,6 +996,7 @@ export function breakGoals(t: Topology): GoalTemplate[] {
   }
   if (t.nodes.some((n) => behaviourFor(n.kind).readLagMs !== undefined)) {
     out.push({ id: 'fresh', goal: { metric: 'staleReads', max: 0 } });
+    out.push({ id: 'latest', goal: { metric: 'nonLinearizable', max: 0 } });
   }
   // Offered on any design: the panel asks which part charges the card when
   // nothing is marked yet.
