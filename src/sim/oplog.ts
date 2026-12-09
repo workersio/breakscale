@@ -131,6 +131,12 @@ export interface OpLog {
     key: Int32Array;
     write: Uint8Array;
     t: Float64Array;
+    /**
+     * The value: a write's is its own rid, so every written value is
+     * unique. A read's is the rid of the write it observed, or 0 for the
+     * value the store started with.
+     */
+    saw: Int32Array;
   };
   events: EventColumns;
   /** More requests or events happened than the log keeps. */
@@ -261,6 +267,12 @@ export class OpLogRecorder {
   private aKey: Int32Array = new Int32Array(INITIAL_ACCESSES);
   private aWrite: Uint8Array = new Uint8Array(INITIAL_ACCESSES);
   private aT: Float64Array = new Float64Array(INITIAL_ACCESSES);
+  private aSaw: Int32Array = new Int32Array(INITIAL_ACCESSES);
+  /**
+   * Per store and key, the writes seen so far by when each becomes visible,
+   * so a read finds what it observed without a scan of the whole column.
+   */
+  private visible = new Map<number, { t: number[]; rid: number[] }>();
 
   private nEv = 0;
   private ev: EventColumns;
@@ -722,12 +734,38 @@ export class OpLogRecorder {
       this.aKey = grownI32(this.aKey, i + 1);
       this.aWrite = grownU8(this.aWrite, i + 1);
       this.aT = grownF64(this.aT, i + 1);
+      this.aSaw = grownI32(this.aSaw, i + 1);
     }
     this.aRid[i] = rid;
     this.aNode[i] = this.name(node);
     this.aKey[i] = key;
     this.aWrite[i] = write ? 1 : 0;
     this.aT[i] = t;
+    // Keyed by node name index and key; keys are small whole numbers.
+    const slot = this.aNode[i] * 4294967296 + key;
+    let list = this.visible.get(slot);
+    if (write) {
+      this.aSaw[i] = rid;
+      if (list === undefined) {
+        list = { t: [], rid: [] };
+        this.visible.set(slot, list);
+      }
+      // Usually the newest: a store's lag is the same for every write.
+      let at = list.t.length;
+      while (at > 0 && list.t[at - 1] > t) at--;
+      list.t.splice(at, 0, t);
+      list.rid.splice(at, 0, rid);
+    } else {
+      // The write visible latest at or before the read; a write recorded
+      // later is visible later than this read, so none is missed.
+      let saw = 0;
+      if (list !== undefined) {
+        let at = list.t.length;
+        while (at > 0 && list.t[at - 1] > t) at--;
+        if (at > 0) saw = list.rid[at - 1];
+      }
+      this.aSaw[i] = saw;
+    }
   }
 
   read(): OpLog {
@@ -764,6 +802,7 @@ export class OpLogRecorder {
         key: this.aKey.slice(0, this.nAcc),
         write: this.aWrite.slice(0, this.nAcc),
         t: this.aT.slice(0, this.nAcc),
+        saw: this.aSaw.slice(0, this.nAcc),
       },
       events: {
         t: e.t.slice(0, n),
@@ -1104,8 +1143,41 @@ export function checkReadYourWrites(
   };
 }
 
+/**
+ * A read that no one-at-a-time order of the operations on its record can
+ * explain: it got a value older than one already confirmed to someone else.
+ */
+export interface NonLinearizable {
+  check: 'linearizable';
+  /** The read. */
+  rid: number;
+  clientId: string;
+  key: number;
+  invokedMs: number;
+  /** The store that served it. */
+  nodeId: string;
+  /** When the store served it, on the run's clock. */
+  readMs: number;
+  /** When the client was answered. */
+  answeredMs: number;
+  /** The write whose value it got: a call id, or 0 for the initial value. */
+  sawRid: number;
+  /**
+   * What had already finished, before the read began, of a newer value: a
+   * confirmed write, or a read that had already returned it. Null when the
+   * read got a value that never existed.
+   */
+  missed: {
+    rid: number;
+    clientId: string;
+    answeredMs: number;
+    /** A write, not a read. */
+    write: boolean;
+  } | null;
+}
+
 /** Anything a correctness check found. */
-export type Violation = DoubleCharge | LostWrite | StaleRead;
+export type Violation = DoubleCharge | LostWrite | StaleRead | NonLinearizable;
 
 /* ---------------- one request's story ---------------- */
 
