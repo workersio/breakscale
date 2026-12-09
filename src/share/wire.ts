@@ -648,7 +648,9 @@ class Reader {
   str(): string {
     const len = this.varint();
     if (this.pos + len > this.buf.length) throw new WireError('truncated');
-    const s = new TextDecoder().decode(this.buf.subarray(this.pos, this.pos + len));
+    const s = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+      this.buf.subarray(this.pos, this.pos + len),
+    );
     this.pos += len;
     return s;
   }
@@ -1088,7 +1090,7 @@ function unpackNode(r: Reader, perKind: Map<NodeKind, number>): SimNode {
   else {
     const bytes = new Uint8Array(labelLen - 1);
     for (let i = 0; i < bytes.length; i++) bytes[i] = r.byte();
-    label = new TextDecoder().decode(bytes);
+    label = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
   }
   const config = unpackConfig(r, kind);
   // Same shape makeNode mints, numbered per kind from 1. The shell dedupes
