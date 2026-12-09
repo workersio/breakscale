@@ -319,8 +319,16 @@ export function evidenceSentence(v: Violation, names: Names): string {
     const who = names.node(v.clientId);
     const read = `${who} read k${v.key} at ${clock(v.invokedMs)}`;
     if (v.missed === null) return `${read} and got a value that was never written.`;
+    // One client on both sides reads better as its own story: it was told
+    // something, then read back something older.
+    if (v.missed.clientId === v.clientId) {
+      const told = v.missed.write
+        ? `was told its write to k${v.key} was saved`
+        : `already got the newer k${v.key}`;
+      return `${who} ${told} at ${clock(v.missed.answeredMs)}, then read k${v.key} at ${clock(v.invokedMs)} and got an older value.`;
+    }
     const how = v.missed.write ? 'confirmed' : 'returned';
-    return `${read} and got an older value than one already ${how} to ${v.missed.clientId === v.clientId ? 'the same client' : names.node(v.missed.clientId)} at ${clock(v.missed.answeredMs)}.`;
+    return `${read} and got an older value than one already ${how} to ${names.node(v.missed.clientId)} at ${clock(v.missed.answeredMs)}.`;
   }
   if (v.copy === 'disk') {
     return `Request ${v.rid} was saved by ${names.node(v.nodeId)} at ${clock(v.bufferedMs)}, and the client was told so, but it was still in memory. It was lost when ${names.node(v.lostAt)} went down at ${clock(v.lostMs)}, before it reached disk.`;

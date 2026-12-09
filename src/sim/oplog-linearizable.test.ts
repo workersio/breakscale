@@ -50,7 +50,7 @@ describe('verify: nonLinearizable', () => {
     }
     expect(first.missed.answeredMs).toBeLessThan(first.invokedMs);
     expect(evidenceSentence(first, names)).toBe(
-      `client read k${first.key} at ${(first.invokedMs / 1000).toFixed(2)}s and got an older value than one already confirmed to the same client at ${(first.missed.answeredMs / 1000).toFixed(2)}s.`,
+      `client was told its write to k${first.key} was saved at ${(first.missed.answeredMs / 1000).toFixed(2)}s, then read k${first.key} at ${(first.invokedMs / 1000).toFixed(2)}s and got an older value.`,
     );
     // Both requests can be followed.
     for (const rid of [first.rid, first.missed.rid]) {

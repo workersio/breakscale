@@ -588,7 +588,9 @@ describe('BreakPanel: correctness goals', () => {
     );
     render(search, rr);
     const text = container.textContent ?? '';
-    expect(text).toContain('and got an older value than one already confirmed to');
+    // The exact wording, for one client and for two, is pinned in
+    // oplog-linearizable.test.ts; here the sentence only has to be there.
+    expect(text).toMatch(/read k\d+ at [\d.]+s and got an older value/);
     const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
     expect(labels).toEqual(
       expect.arrayContaining([
