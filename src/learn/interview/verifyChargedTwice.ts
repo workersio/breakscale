@@ -59,7 +59,7 @@ export const VERIFY_CHARGED_TWICE: Question = {
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
       facts: {
-        n: { probe: { of: 'doubleCharges' }, as: 'count' },
+        n: { probe: { of: 'doubleCharges' }, as: 'count', peak: true },
         failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
       why: '{n} customers were charged twice, and at worst {failing} of orders failed.',
@@ -92,7 +92,7 @@ export const VERIFY_CHARGED_TWICE: Question = {
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
       facts: {
-        was: { probe: { of: 'doubleCharges' }, as: 'count', before: true },
+        was: { probe: { of: 'doubleCharges' }, as: 'count', before: true, carry: 'n' },
         n: { probe: { of: 'doubleCharges' }, as: 'count' },
       },
       why: 'Charged twice fell from {was} to {n}. The retries still run.',

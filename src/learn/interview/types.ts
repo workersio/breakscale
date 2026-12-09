@@ -31,6 +31,11 @@ export type Fact =
       readonly as: FactFormat;
       readonly peak?: boolean;
       readonly before?: boolean;
+      /**
+       * With `before`: the name of a `peak` fact in the step just before. Its final
+       * value starts this one, so the "from" figure is the one the student was just shown.
+       */
+      readonly carry?: string;
       /** Name of another fact this one may not exceed, such as served against sent. */
       readonly cap?: string;
     }

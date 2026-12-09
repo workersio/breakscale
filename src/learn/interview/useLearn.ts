@@ -28,7 +28,7 @@ import {
   proving,
   type Session,
 } from './session';
-import { namesOf, proveLine, proveOptions } from './prove';
+import { namesOf, proveLine, proveMark, proveOptions } from './prove';
 import type { LearnStep, NodeFault, Question } from './types';
 
 /** What the interview card asks of the app that holds the engine. */
@@ -159,7 +159,7 @@ export function useLearn(
     hostRef.current.install(designAt(q, i));
     setRun((r) => ({
       id: q.id,
-      session: enter(q, i),
+      session: enter(q, i, r && r.id === q.id ? r.session : undefined),
       progress: null,
       intro,
       // Moving between steps of one question keeps its guesses.
@@ -235,7 +235,11 @@ export function useLearn(
         if (done.kind !== 'search') return;
         setRun((r) => {
           if (!still(r)) return r;
-          const session = proved(r.session, proveLine(done.result, names));
+          const session = proved(
+            r.session,
+            proveLine(done.result, names),
+            proveMark(done.result, design),
+          );
           // A guess counts the moment the search has answered it.
           const right = pickedRight(session, step);
           const guesses = right !== null ? { ...r.guesses, [at]: right } : r.guesses;

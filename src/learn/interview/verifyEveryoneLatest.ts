@@ -85,8 +85,8 @@ export const VERIFY_EVERYONE_LATEST: Question = {
       },
       watch: [{ when: [{ probe: OLD_READS, atLeast: 10 }], holdMs: 1500 }],
       figs: [{ probe: OLD_READS, label: 'recent reads that were old' }],
-      facts: { oldReads: { probe: OLD_READS, as: 'count' } },
-      why: '{oldReads} recent reads showed a value older than a change already confirmed. Nothing errored.',
+      facts: { oldReads: { probe: OLD_READS, as: 'count', peak: true } },
+      why: 'At the peak, {oldReads} recent reads showed a value older than a change already confirmed. Nothing errored.',
       interviewers: {
         ask: 'How would you notice this in production?',
         hint: 'No error fires and no alarm trips. Only a check on the data itself can catch it.',
@@ -117,7 +117,7 @@ export const VERIFY_EVERYONE_LATEST: Question = {
       figs: [{ probe: OLD_READS, label: 'recent reads that were old' }],
       facts: {
         oldReads: { probe: OLD_READS, as: 'count' },
-        oldBefore: { probe: OLD_READS, as: 'count', before: true },
+        oldBefore: { probe: OLD_READS, as: 'count', before: true, carry: 'oldReads' },
       },
       why: '{oldReads} old reads now, down from {oldBefore}. The primary has every confirmed change.',
       interviewers: {
@@ -128,7 +128,8 @@ export const VERIFY_EVERYONE_LATEST: Question = {
     {
       id: 'prove',
       name: 'Prove it',
-      banner: 'One quiet run proves little. Try crashes, slow parts and cut networks.',
+      banner:
+        'One quiet run proves little. Try crashes, slow parts and cut networks. Then do the Everyone sees the latest challenge alone.',
       prove: {
         label: 'Try to break it',
         goal: { metric: 'nonLinearizable', max: 0 },
@@ -141,30 +142,6 @@ export const VERIFY_EVERYONE_LATEST: Question = {
         ask: 'One clean run passed. Why is that not enough?',
         hint: 'A bug may only show after a crash, a slow part or a cut network, so test those on purpose.',
       },
-    },
-    {
-      id: 'your-turn',
-      name: 'Your turn',
-      banner:
-        'Now do it alone. Open the challenge "Everyone sees the latest", where the copies cannot be sped up.',
-      watch: [
-        {
-          when: [
-            { probe: { of: 'goodput' }, atLeast: 60 },
-            { probe: OLD_READS, below: 1 },
-          ],
-          holdMs: 1500,
-        },
-      ],
-      figs: [
-        { probe: { of: 'goodput' }, label: 'requests finished a second' },
-        { probe: OLD_READS, label: 'recent reads that were old' },
-      ],
-      facts: {
-        goodputRps: { probe: { of: 'goodput' }, as: 'rate' },
-        oldReads: { probe: OLD_READS, as: 'count' },
-      },
-      why: '{goodputRps} requests a second finish, and {oldReads} reads came back old.',
       wrapUp: {
         cannotShow: [
           {

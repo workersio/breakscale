@@ -32,6 +32,11 @@ const AWS_RETRIES: Ref = {
   href: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/',
 };
 
+const CHARGED_TWICE_PEAK = {
+  probe: { of: 'doubleCharges' },
+  as: 'count',
+  peak: true,
+} as const;
 const CHARGED_TWICE = { probe: { of: 'doubleCharges' }, as: 'count' } as const;
 const FAILING = { probe: { of: 'failing' }, as: 'pct' } as const;
 const FAILING_PEAK = { probe: { of: 'failing' }, as: 'pct', peak: true } as const;
@@ -41,27 +46,6 @@ export const VERIFY_LOST_ON_THE_WAY_BACK: Question = {
   course: 'verify',
   name: 'Lost on the way back',
   blurb: 'The charge went through, the answer got lost, and the retry charges again.',
-  intro: {
-    title: 'The bug',
-    headline: 'The card is charged, the answer never arrives',
-    does: [
-      'A shop asks Payments to charge a card.',
-      'If no answer comes back, the API asks again.',
-    ],
-    how: {
-      by: { text: 'Stripe', href: STRIPE_IDEMPOTENCY.href },
-      lines: [
-        'Nobody may be charged twice, even when an answer is lost.',
-        'Every order still has to get a clear answer.',
-      ],
-    },
-    quoted: [],
-    method: 'Test the retry, not the happy path. A retry is where money moves twice.',
-    framing: {
-      say: 'This path teaches how to break a design on purpose to find bugs tests miss.',
-      ref: STRIPE_IDEMPOTENCY,
-    },
-  },
   start: startDesign,
   steps: [
     {
@@ -118,8 +102,8 @@ export const VERIFY_LOST_ON_THE_WAY_BACK: Question = {
         { probe: { of: 'failing' }, label: 'orders failing' },
         { probe: { of: 'goodput' }, label: 'orders finished a second' },
       ],
-      facts: { doubleCharges: CHARGED_TWICE, failing: FAILING_PEAK },
-      why: '{doubleCharges} recent orders were charged twice, yet at worst only {failing} failed. The API heard nothing, so it asked again.',
+      facts: { doubleCharges: CHARGED_TWICE_PEAK, failing: FAILING_PEAK },
+      why: 'At the peak, {doubleCharges} recent orders were charged twice, yet at worst only {failing} failed. The API heard nothing, so it asked again.',
       interviewers: {
         ask: 'A call times out. Did it happen?',
         hint: 'You cannot tell. A timeout means the answer did not arrive, not that the work did not happen.',
@@ -189,7 +173,7 @@ export const VERIFY_LOST_ON_THE_WAY_BACK: Question = {
       id: 'prove',
       name: 'Prove it',
       banner:
-        'One cut held up. Now let the search try crashes, slowness and cuts, in many orders.',
+        'One cut held up. Let the search try crashes, slowness and cuts. Then do the Lost on the way back challenge alone.',
       setup: (t) => withKeysAt(withoutFaults(t), 'pay'),
       predict: {
         ask: 'Can any fault schedule charge someone twice now?',
@@ -208,25 +192,6 @@ export const VERIFY_LOST_ON_THE_WAY_BACK: Question = {
         ask: 'How do you test a fix for a failure you cannot trigger by hand?',
         hint: 'Inject the faults on purpose, many schedules, and count the wrong outcomes.',
       },
-    },
-    {
-      id: 'alone',
-      name: 'Your turn',
-      banner:
-        'Now do it alone: open the challenge Lost on the way back and charge nobody twice.',
-      setup: (t) => withKeysAt(withLostAnswers(t), 'pay'),
-      watch: [
-        {
-          when: [{ probe: { of: 'doubleCharges' }, below: 1 }],
-          holdMs: 4000,
-        },
-      ],
-      figs: [
-        { probe: { of: 'failing' }, label: 'orders failing' },
-        { probe: { of: 'doubleCharges' }, label: 'recent orders charged twice' },
-      ],
-      facts: { failing: FAILING_PEAK, doubleCharges: CHARGED_TWICE },
-      why: 'Answers kept getting lost, and at worst {failing} of orders failed, but {doubleCharges} were charged twice. Keys fix duplicates, not lost answers.',
       wrapUp: {
         cannotShow: [
           {

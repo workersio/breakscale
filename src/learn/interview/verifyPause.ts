@@ -18,7 +18,12 @@ const AWS_TIMEOUTS: Ref = {
 };
 
 const CHARGED = { probe: { of: 'doubleCharges' }, as: 'count' } as const;
-const FAILING = { probe: { of: 'failing' }, as: 'pct' } as const;
+const CHARGEDPEAK = {
+  probe: { of: 'doubleCharges' },
+  as: 'count',
+  peak: true,
+} as const;
+const FAILING_PEAK = { probe: { of: 'failing' }, as: 'pct', peak: true } as const;
 
 export const VERIFY_PAUSE: Question = {
   id: 'verify-pause',
@@ -72,8 +77,8 @@ export const VERIFY_PAUSE: Question = {
         { probe: { of: 'doubleCharges' }, label: 'recent payments charged twice' },
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
-      facts: { charged: CHARGED, failing: FAILING },
-      why: '{charged} payments were charged twice and {failing} of orders failed. The first try was frozen, not lost.',
+      facts: { charged: CHARGEDPEAK, failing: FAILING_PEAK },
+      why: '{charged} payments were charged twice, and at worst {failing} of orders failed while it was frozen. The first try was frozen, not lost.',
       interviewers: {
         ask: 'A call timed out. Did the work happen?',
         hint: 'A timeout cannot say. The first try may be stuck, slow or finished. Make the retry safe.',
@@ -115,7 +120,12 @@ export const VERIFY_PAUSE: Question = {
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
       facts: {
-        was: { probe: { of: 'doubleCharges' }, as: 'count', before: true },
+        was: {
+          probe: { of: 'doubleCharges' },
+          as: 'count',
+          before: true,
+          carry: 'charged',
+        },
         charged: CHARGED,
       },
       why: 'Charged twice fell from {was} to {charged}. Payments still freezes, and the retries still run.',

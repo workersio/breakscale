@@ -75,7 +75,7 @@ export const VERIFY_FIND_THE_BREAK: Question = {
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
       facts: {
-        n: { probe: { of: 'doubleCharges' }, as: 'count' },
+        n: { probe: { of: 'doubleCharges' }, as: 'count', peak: true },
         failing: { probe: { of: 'failing' }, as: 'pct', peak: true },
       },
       why: '{n} customers were charged twice, and at worst {failing} of orders failed.',
@@ -90,11 +90,7 @@ export const VERIFY_FIND_THE_BREAK: Question = {
       banner: 'The copy reached Payments, which ignores keys. Put them there.',
       predict: {
         ask: 'Payments keeps keys now. Do the copies still charge?',
-        choices: [
-          'Yes, the copies still arrive',
-          'No, they stop at zero',
-          'Only some stop',
-        ],
+        choices: ['Yes, they still charge', 'No, they stop at zero', 'Only some stop'],
         answer: 1,
       },
       act: {
@@ -107,10 +103,15 @@ export const VERIFY_FIND_THE_BREAK: Question = {
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
       facts: {
-        was: { probe: { of: 'doubleCharges' }, as: 'count', before: true },
+        was: {
+          probe: { of: 'doubleCharges' },
+          as: 'count',
+          before: true,
+          carry: 'n',
+        },
         n: { probe: { of: 'doubleCharges' }, as: 'count' },
       },
-      why: 'Charged twice fell from {was} to {n}. The copies still arrive.',
+      why: 'Charged twice fell from {was} to {n}. The copies still arrive, and Payments ignores them.',
     },
     {
       id: 'prove-again',

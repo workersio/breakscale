@@ -66,7 +66,7 @@ export function doubleChargeMarks(
 }
 
 /**
- * "Old read: k54" on the store that served the latest old read, while the
+ * "Old read: 5" on the store that served the latest old read, while the
  * step shows reads trailing their writes and some are counted. Nothing before
  * the student has pressed the button, when the guess is still being made, and
  * nothing when none are counted, so it clears itself when the fix lands.
@@ -79,7 +79,7 @@ export function oldReadMarks(
   if (!measuresOldReads(step) || phase === 'predict' || phase === 'do')
     return undefined;
   if (!found || found.count < 1 || !found.latest) return undefined;
-  return new Map([[found.latest.nodeId, `Old read: k${found.latest.key}`]]);
+  return new Map([[found.latest.nodeId, `Old read: ${Math.round(found.count)}`]]);
 }
 
 /**

@@ -29,7 +29,7 @@ const SEEDS = [1, 2, 3, 4, 5];
 const THINKS = [3500, 6000];
 const FRAME_MS = 16;
 const MAX_WAIT_MS = 8000;
-const [ONE, RACE, PRIMARY, PROVE, TURN] = Q.steps;
+const [ONE, RACE, PRIMARY, PROVE] = Q.steps;
 
 interface Run {
   readonly session: Session;
@@ -56,11 +56,11 @@ function fresh(topology: Topology, seed: number): Engine {
 afterEach(() => setOldReadReader(null));
 
 /** Drive step `i` to its sentence, as a student would. */
-function drive(i: number, seed: number, think = 6000): Run {
+function drive(i: number, seed: number, think = 6000, prev?: Session): Run {
   const step = Q.steps[i]!;
   let topology = designAt(Q, i);
   let engine = fresh(topology, seed);
-  let s = enter(Q, i);
+  let s = enter(Q, i, prev);
   for (let at = 0; at < (step.act ? think : 0); at += 100) {
     runFor(engine, 100);
     s = advanceSession(s, step, topology, engine.snapshot());
@@ -123,12 +123,12 @@ describe('every step holds its lesson, at seeds 1 to 5', () => {
         ).toBeGreaterThanOrEqual(found.count);
         // The mark is on the canvas while the step watches, before the sentence.
         expect(oldReadMarks(RACE!, 'watch', found)!.get('db')).toMatch(
-          /^Old read: k\d+$/,
+          /^Old read: \d+$/,
         );
         expect(oldReadMarks(RACE!, 'predict', found)).toBeUndefined();
         expect(oldReadMarks(RACE!, 'do', found)).toBeUndefined();
         expect(r.session.why).toMatch(
-          /^\d+ recent reads showed a value older than a change already confirmed\./,
+          /^At the peak, \d+ recent reads showed a value older than a change already confirmed\./,
         );
         expect(r.waited).toBeLessThanOrEqual(MAX_WAIT_MS);
         if (seed === 1 && think === 6000)
@@ -142,7 +142,8 @@ describe('every step holds its lesson, at seeds 1 to 5', () => {
       for (const think of THINKS) {
         const before = drive(1, seed);
         expect(old(before)).toBeGreaterThan(0);
-        const r = drive(2, seed, think);
+        // Pressed at once, as a quick student would: the figure shown in step 2 is still the "from".
+        const r = drive(2, seed, think, before.session);
         expect(old(r)).toBe(0);
         expect(r.snap.system.errorRate).toBeLessThan(0.01);
         const found = oldReadsFound(r.engine, r.snap.system.timeMs);
@@ -154,7 +155,16 @@ describe('every step holds its lesson, at seeds 1 to 5', () => {
             r.snap.system.timeMs,
           ).count,
         ).toBe(0);
-        expect(r.session.why).toMatch(/^0 old reads now, down from [1-9]\d*\./);
+        const shown = before.session.peaks.oldReads!;
+        expect(shown).toBeGreaterThan(0);
+        // The "from" is never lower than the figure step 2 showed, and never 0.
+        const from = Number(
+          /down from ([\d,]+)\./.exec(r.session.why ?? '')?.[1]?.replace(',', ''),
+        );
+        expect(from).toBeGreaterThanOrEqual(shown);
+        // Starting the step again keeps it.
+        expect(enter(Q, 2, r.session).lead.oldBefore).toBe(shown);
+        expect(enter(Q, 2, before.session).lead.oldBefore).toBe(shown);
         expect(r.waited).toBeLessThanOrEqual(MAX_WAIT_MS);
         if (seed === 1 && think === 6000)
           console.log('[3 seed 1]', r.waited, r.session.why);
@@ -171,23 +181,12 @@ describe('every step holds its lesson, at seeds 1 to 5', () => {
       expect(before.snap.nodes.db!.primaryReadShare ?? 0).toBe(0);
     }
   });
-
-  it('5: the finished design reads the latest, and the step has the same readings as step 1', () => {
-    for (const seed of SEEDS) {
-      const r = drive(4, seed);
-      expect(old(r)).toBe(0);
-      expect(r.snap.system.goodputRps).toBeGreaterThan(60);
-      expect(r.waited).toBeLessThanOrEqual(MAX_WAIT_MS);
-      if (seed === 1) console.log('[5 seed 1]', r.waited, r.session.why);
-    }
-    expect(TURN!.wrapUp).toBeDefined();
-  });
 });
 
 describe('pace', () => {
   it('every step ticks within 8 s of simulated time, at seeds 1 to 5 and two reading speeds', () => {
     const worst: Record<string, number> = {};
-    for (const i of [0, 1, 2, 4]) {
+    for (const i of [0, 1, 2]) {
       for (const seed of SEEDS)
         for (const think of THINKS) {
           const r = drive(i, seed, think);
@@ -214,7 +213,7 @@ describe('Prove it', () => {
       const r = runProve(fixed, PROVE!.prove!);
       expect(r.status, `fixed seed ${seed}`).toBe('held');
       const line = proveLine(r, names);
-      expect(line).toMatch(/^Held across \d+ fault schedules\.$/);
+      expect(line).toMatch(/^Held across (all )?\d+ fault schedules( there are)?\.$/);
       if (seed === 1) console.log('[4 seed 1]', line, r0.status, proveLine(r0, names));
     }
   });
@@ -251,11 +250,11 @@ describe('the copy', () => {
   });
 
   it('points the last step at the challenge by its name', () => {
-    expect(TURN!.banner).toMatch(/Everyone sees the latest/);
+    expect(PROVE!.banner).toMatch(/Everyone sees the latest/);
   });
 
   it('links only to https pages, with three to five readings', () => {
-    const w = TURN!.wrapUp!;
+    const w = PROVE!.wrapUp!;
     expect(w.reading.length).toBeGreaterThanOrEqual(3);
     expect(w.reading.length).toBeLessThanOrEqual(5);
     for (const h of [

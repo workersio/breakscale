@@ -220,7 +220,7 @@ describe('Lost on the way back, at seeds 1 to 5', () => {
       const r = runProve(design, prove);
       expect(r.status, `seed ${seed}`).toBe('held');
       const line = proveLine(r, namesOf(design));
-      expect(line).toMatch(/^Held across \d+ fault schedules\.$/);
+      expect(line).toMatch(/^Held across (all )?\d+ fault schedules( there are)?\.$/);
       if (seed === 1) console.log('[4 seed 1]', line);
     }
   });
@@ -239,15 +239,6 @@ describe('Lost on the way back, at seeds 1 to 5', () => {
       const r = runProve(before, prove);
       expect(r.status, `seed ${seed}`).toBe('broke');
       if (seed === 1) console.log('[4 before seed 1]', proveLine(r, namesOf(before)));
-    }
-  });
-
-  it('5: with keys at Payments the cut goes on and nobody is charged twice', () => {
-    for (const seed of SEEDS) {
-      const r = drive(4, seed, 0);
-      expect(charged(r), `seed ${seed}`).toBe(0);
-      expect(r.ms, `seed ${seed}`).toBeLessThanOrEqual(MAX_WAIT_MS);
-      if (seed === 1) console.log('[5 seed 1]', r.ms, r.session.why);
     }
   });
 

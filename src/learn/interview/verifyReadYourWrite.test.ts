@@ -140,7 +140,7 @@ describe('Read your own write, at seeds 1 to 5', () => {
         const n = oldNow(r.engine);
         expect(n, `seed ${seed}`).toBeGreaterThanOrEqual(5);
         expect(r.marksAtTick?.get('replicas'), `seed ${seed}`).toMatch(
-          /^Old read: k\d+$/,
+          /^Old read: \d+$/,
         );
         // The old value comes with no error anywhere.
         expect(r.snap.system.errorRate, `seed ${seed}`).toBeLessThan(0.01);
@@ -158,7 +158,7 @@ describe('Read your own write, at seeds 1 to 5', () => {
         expect(
           r.marksWhileReading?.get('replicas'),
           `seed ${seed} think ${think}`,
-        ).toMatch(/^Old read: k\d+$/);
+        ).toMatch(/^Old read: \d+$/);
         expect(oldNow(r.engine), `seed ${seed} think ${think}`).toBe(0);
         expect(r.marksAtTick).toBeUndefined();
         expect(r.snap.system.errorRate).toBeLessThan(0.01);
@@ -186,7 +186,7 @@ describe('Read your own write, at seeds 1 to 5', () => {
       const r = runProve(design, prove);
       expect(r.status, `seed ${seed}`).toBe('held');
       const line = proveLine(r, namesOf(design));
-      expect(line).toMatch(/^Held across \d+ fault schedules\.$/);
+      expect(line).toMatch(/^Held across (all )?\d+ fault schedules( there are)?\.$/);
       if (seed === 1) console.log('[4 seed 1]', line);
     }
   });

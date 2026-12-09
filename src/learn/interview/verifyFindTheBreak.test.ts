@@ -134,7 +134,7 @@ describe('Find the break holds its lesson, at seeds 1 to 5', () => {
       expect(r.status, `seed ${seed}`).toBe('broke');
       if (r.status !== 'broke') continue;
       const line = proveLine(r, namesOf(design));
-      expect(line, `seed ${seed}`).toMatch(/^Broke it\. .*twice/);
+      expect(line, `seed ${seed}`).toMatch(/^Broke it\. .*repeated/);
       // The break the replay plays: one copy-delivery fault on Checkout API to Payments.
       expect(r.attacks, `seed ${seed}`).toHaveLength(1);
       const a = r.attacks[0]!;
@@ -217,7 +217,7 @@ describe('Find the break holds its lesson, at seeds 1 to 5', () => {
       const held = runProve(keyed, Q.steps[4]!.prove!);
       expect(held.status, `seed ${seed}`).toBe('held');
       const line = proveLine(held, namesOf(keyed));
-      expect(line).toMatch(/^Held across \d+ fault schedules\.$/);
+      expect(line).toMatch(/^Held across (all )?\d+ fault schedules( there are)?\.$/);
       if (seed === 1) console.log('[5 seed 1]', line);
     }
   });

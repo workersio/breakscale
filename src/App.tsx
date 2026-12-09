@@ -4228,6 +4228,9 @@ export default function App() {
   const learnMarks = useMemo(() => {
     if (!learnShown || !learn.active || !snapshot) return undefined;
     const { step, question, session } = learn.active;
+    // The part where the break the search found bites, lit with the sentence that names it.
+    if (step.prove && session.phase === 'why' && session.found)
+      return new Map([[session.found.node, session.found.text]]);
     const twice = doubleChargeMarks(step, topology, snapshot, question.twiceLabel);
     if (twice) return twice;
     // The same mark a replay puts on the store that served an old read.

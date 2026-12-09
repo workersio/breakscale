@@ -1,7 +1,7 @@
-import { scheduleSentence } from '../../components/breakCopy';
+import { scheduleSentence, secs } from '../../components/breakCopy';
 import type { Names } from '../../components/breakCopy';
 import { DEFAULT_OPTIONS, searchDesign } from '../../sim/breakit';
-import type { BreakOptions, SearchResult } from '../../sim/breakit';
+import type { Attack, BreakOptions, SearchResult } from '../../sim/breakit';
 import type { Topology } from '../../sim/types';
 import { searchSteps } from '../../sim/verify';
 import type { Prove } from './types';
@@ -68,10 +68,60 @@ export function namesOf(topology: Topology): Names {
 export function proveLine(result: SearchResult, names: Names): string {
   switch (result.status) {
     case 'held':
-      return `Held across ${result.tried} fault ${result.tried === 1 ? 'schedule' : 'schedules'}.`;
+      // A search with nothing left to draw tried every schedule there is, which is stronger than a full budget.
+      return result.stoppedBy === 'exhausted'
+        ? `Held across all ${result.tried} fault ${result.tried === 1 ? 'schedule' : 'schedules'} there are.`
+        : `Held across ${result.tried} fault ${result.tried === 1 ? 'schedule' : 'schedules'}.`;
     case 'broke':
-      return `Broke it. ${scheduleSentence(result.attacks, names)}`;
+      return `Broke it. ${plainSchedule(result.attacks, names) ?? scheduleSentence(result.attacks, names)}`;
     case 'alreadyBroken':
       return 'Broke it with no faults at all.';
+  }
+}
+
+/** A lone repeated-delivery break, in words a beginner can picture. Null for any other schedule. */
+function plainSchedule(attacks: readonly Attack[], names: Names): string | null {
+  const a = attacks.length === 1 ? attacks[0] : undefined;
+  if (a?.kind !== 'duplicate') return null;
+  const length = a.forMs === null ? '' : ` for ${secs(a.forMs)}`;
+  return `At ${secs(a.atMs)} the network repeated ${Math.round(a.rate * 100)} in 100 requests on ${names.edge(a.target)}${length}.`;
+}
+
+/**
+ * Where a break the search found bites, as a canvas mark: the part at the end of a
+ * repeated or cut connection, or the faulted part itself. Null when nothing was found.
+ */
+export function proveMark(
+  result: SearchResult,
+  topology: Topology,
+): { readonly node: string; readonly text: string } | null {
+  if (result.status !== 'broke') return null;
+  const a = result.attacks[0];
+  if (!a) return null;
+  const to = (id: string) => topology.edges.find((e) => e.id === id)?.to;
+  const at = (id: string, text: string) =>
+    topology.nodes.some((n) => n.id === id) ? { node: id, text } : null;
+  switch (a.kind) {
+    case 'duplicate': {
+      const n = to(a.target);
+      return n ? at(n, 'Repeated here') : null;
+    }
+    case 'cut': {
+      const n = to(a.target);
+      return n ? at(n, 'Cut here') : null;
+    }
+    case 'cut-replies': {
+      const n = to(a.target);
+      return n ? at(n, 'Answers lost here') : null;
+    }
+    case 'crash':
+    case 'crash-instance':
+      return at(a.target, 'Crashed here');
+    case 'slow':
+      return at(a.target, 'Slowed here');
+    case 'errors':
+      return at(a.target, 'Failing here');
+    case 'pause':
+      return at(a.target, 'Frozen here');
   }
 }

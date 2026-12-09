@@ -176,7 +176,7 @@ describe('Sent twice holds its lesson, at seeds 1 to 5', () => {
       const r = runProve(design, prove);
       expect(r.status, `seed ${seed}`).toBe('held');
       const line = proveLine(r, namesOf(design));
-      expect(line).toMatch(/^Held across \d+ fault schedules\.$/);
+      expect(line).toMatch(/^Held across (all )?\d+ fault schedules( there are)?\.$/);
       if (seed === 1) console.log('[4 seed 1]', line);
     }
   });

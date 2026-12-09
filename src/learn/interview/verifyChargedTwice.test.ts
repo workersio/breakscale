@@ -176,7 +176,7 @@ describe('Charged twice holds its lesson, at seeds 1 to 5', () => {
       const held = runProve(keyed, Q.steps[3]!.prove!);
       expect(held.status, `seed ${seed}`).toBe('held');
       const line = proveLine(held, namesOf(keyed));
-      expect(line).toMatch(/^Held across \d+ fault schedules\.$/);
+      expect(line).toMatch(/^Held across (all )?\d+ fault schedules( there are)?\.$/);
       if (seed === 1) console.log('[4 seed 1]', line);
 
       // The same search on the design before the fix finds the bug.

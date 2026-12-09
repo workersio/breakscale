@@ -44,27 +44,6 @@ export const VERIFY_SAVED_THEN_GONE: Question = {
   course: 'verify',
   name: 'Saved, then gone',
   blurb: 'The store said saved, then restarted, and the order was never on disk.',
-  intro: {
-    title: 'The bug',
-    headline: 'The shop is told saved, and the order is gone',
-    does: [
-      'A shop saves each order in Orders DB.',
-      'Orders DB answers saved before the order is on disk.',
-    ],
-    how: {
-      by: { text: 'PostgreSQL docs', href: POSTGRES_WAL.href },
-      lines: [
-        'An order the shop was told is saved must survive a restart.',
-        'An error during a restart is fine. A silent loss is not.',
-      ],
-    },
-    quoted: [],
-    method: 'Test the restart, not the calm run. Loss shows up only when a part dies.',
-    framing: {
-      say: 'This path teaches how to break a design on purpose to find bugs tests miss.',
-      ref: POSTGRES_WAL,
-    },
-  },
   start: startDesign,
   steps: [
     {
@@ -123,8 +102,8 @@ export const VERIFY_SAVED_THEN_GONE: Question = {
         { probe: { of: 'unsaved', node: 'orders' }, label: 'saved, not on disk yet' },
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
-      facts: { lost: LOST },
-      why: '{lost} orders the shop was told were saved are gone, and the shop was never told.',
+      facts: { lost: { ...LOST, peak: true } },
+      why: 'At the peak, {lost} orders the shop was told were saved are gone, and the shop was never told.',
       interviewers: {
         ask: 'Your store answers before it writes to disk. What is the risk?',
         hint: 'A crash loses every write still in memory, and nobody sees an error.',

@@ -21,6 +21,11 @@ const AWS_BUILDERS: Ref = {
 };
 
 const CHARGED = { probe: { of: 'doubleCharges' }, as: 'count' } as const;
+const CHARGEDPEAK = {
+  probe: { of: 'doubleCharges' },
+  as: 'count',
+  peak: true,
+} as const;
 const FAILING = { probe: { of: 'failing' }, as: 'pct' } as const;
 
 export const VERIFY_SENT_TWICE: Question = {
@@ -87,8 +92,8 @@ export const VERIFY_SENT_TWICE: Question = {
         { probe: { of: 'doubleCharges' }, label: 'recent payments charged twice' },
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
-      facts: { charged: CHARGED, failing: FAILING },
-      why: '{charged} payments were charged twice and {failing} of orders failed. The network repeated them.',
+      facts: { charged: CHARGEDPEAK, failing: FAILING },
+      why: 'At the peak, {charged} payments were charged twice and {failing} of orders failed. The network repeated them.',
       interviewers: {
         ask: 'The API sent each request once. Whose bug is it?',
         hint: 'Nobody sent it twice. At-least-once delivery is normal, so the receiver must be safe to repeat.',
@@ -130,7 +135,12 @@ export const VERIFY_SENT_TWICE: Question = {
         { probe: { of: 'failing' }, label: 'orders failing' },
       ],
       facts: {
-        was: { probe: { of: 'doubleCharges' }, as: 'count', before: true },
+        was: {
+          probe: { of: 'doubleCharges' },
+          as: 'count',
+          before: true,
+          carry: 'charged',
+        },
         charged: CHARGED,
         failing: FAILING,
       },
