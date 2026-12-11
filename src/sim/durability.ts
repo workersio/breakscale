@@ -1,3 +1,5 @@
+import { MinHeap } from './heap';
+
 /* ------------------------------------------------------------------ *
  * Writes a store has said are saved that are not on its disk yet.
  *
@@ -17,8 +19,16 @@
 
 const INITIAL = 64;
 
+interface PendingWrite<T> {
+  time: number;
+  seq: number;
+  rid: number;
+  copy: number;
+  tag: T | null;
+}
+
 /**
- * The writes one store holds in memory, oldest first. `T` is whatever the
+ * The writes one store holds in memory, ordered by flush deadline. `T` is whatever the
  * engine needs back when a write lands or is lost: the tally that counted it.
  */
 export class UnflushedWrites<T> {
@@ -29,14 +39,23 @@ export class UnflushedWrites<T> {
   private tag: (T | null)[] = [];
   private head = 0;
   private tail = 0;
+  // Fixed intervals give increasing deadlines, so keep the allocation-free
+  // FIFO path. Only writes that overtake its tail need the heap.
+  private earlierDeadlines: MinHeap<PendingWrite<T>> | null = null;
+  private nextSeq = 0;
 
   /** Writes held, the ones already due included until the next settle. */
   get size(): number {
-    return this.tail - this.head;
+    return this.tail - this.head + (this.earlierDeadlines?.size ?? 0);
   }
 
   /** A write applied now and on disk at `dueMs`. */
   push(dueMs: number, rid: number, copy: number, tag: T | null): void {
+    if (this.tail > this.head && dueMs < this.due[this.tail - 1]) {
+      const earlier = (this.earlierDeadlines ??= new MinHeap());
+      earlier.push({ time: dueMs, seq: this.nextSeq++, rid, copy, tag });
+      return;
+    }
     if (this.tail === this.due.length) this.makeRoom();
     const i = this.tail++;
     this.due[i] = dueMs;
@@ -45,19 +64,34 @@ export class UnflushedWrites<T> {
     this.tag[i] = tag;
   }
 
-  /**
-   * Hand every write due by `now` to `land`, oldest first, and forget it.
-   * A setting changed mid-run can leave a later write due before an older
-   * one; it waits behind that one, and `pending` still counts it as on disk.
-   */
+  /** Hand every write due by `now` to `land` and forget it. */
   settle(
     now: number,
     land: (dueMs: number, rid: number, copy: number, tag: T | null) => void,
   ): void {
+    const earlier = this.earlierDeadlines;
+    let write = earlier?.peek();
+    // Merge the due prefixes. At equal deadlines the FIFO write was
+    // inserted first: an overtaking write is strictly earlier than its tail.
     while (this.head < this.tail && this.due[this.head] <= now) {
+      const dueMs = this.due[this.head];
+      while (write !== undefined && write.time < dueMs) {
+        earlier?.pop();
+        land(write.time, write.rid, write.copy, write.tag);
+        write = earlier?.peek();
+      }
       const i = this.head++;
-      land(this.due[i], this.rid[i], this.copy[i], this.tag[i]);
+      land(dueMs, this.rid[i], this.copy[i], this.tag[i]);
       this.tag[i] = null;
+    }
+    while (write !== undefined && write.time <= now) {
+      earlier?.pop();
+      land(write.time, write.rid, write.copy, write.tag);
+      write = earlier?.peek();
+    }
+    if (earlier !== null && write === undefined) {
+      this.earlierDeadlines = null;
+      this.nextSeq = 0;
     }
     if (this.head === this.tail) this.head = this.tail = 0;
   }
@@ -65,6 +99,9 @@ export class UnflushedWrites<T> {
   /** Writes not on disk at `now`. */
   pending(now: number): number {
     let n = 0;
+    this.earlierDeadlines?.each((write) => {
+      if (write.time > now) n++;
+    });
     for (let i = this.head; i < this.tail; i++) if (this.due[i] > now) n++;
     return n;
   }
@@ -78,14 +115,13 @@ export class UnflushedWrites<T> {
     land: (dueMs: number, rid: number, copy: number, tag: T | null) => void,
     lose: (rid: number, copy: number, tag: T | null) => void,
   ): number {
-    let lost = 0;
+    this.settle(now, land);
+    const lost = this.size;
+    this.earlierDeadlines?.each((write) => lose(write.rid, write.copy, write.tag));
+    this.earlierDeadlines = null;
+    this.nextSeq = 0;
     for (let i = this.head; i < this.tail; i++) {
-      if (this.due[i] <= now) {
-        land(this.due[i], this.rid[i], this.copy[i], this.tag[i]);
-      } else {
-        lose(this.rid[i], this.copy[i], this.tag[i]);
-        lost++;
-      }
+      lose(this.rid[i], this.copy[i], this.tag[i]);
       this.tag[i] = null;
     }
     this.head = this.tail = 0;

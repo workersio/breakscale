@@ -11,11 +11,13 @@ import {
 } from './breakit';
 import type { Attack, SeedRun } from './breakit';
 import type { Goal } from './challenge';
+import { UnflushedWrites } from './durability';
 import { Engine } from './engine';
 import { sanitizeFaults } from './faults';
 import {
   BUFFER_DROPPED,
   BUFFER_LANDED,
+  BUFFER_PENDING,
   COPY_DISK,
   checkLostAckedWrites,
 } from './oplog';
@@ -91,6 +93,47 @@ function diskCopies(log: OpLog): [number, number][] {
   return out;
 }
 
+describe('disk flush deadlines', () => {
+  it('settles ties once at the deadline and loses only writes still pending', () => {
+    const writes = new UnflushedWrites<string>();
+    const landed: [number, number, number, string | null][] = [];
+    const dropped: [number, number, string | null][] = [];
+    const land = (...write: [number, number, number, string | null]) =>
+      landed.push(write);
+    const lose = (...write: [number, number, string | null]) => dropped.push(write);
+
+    writes.push(10, 1, 0, 'old tally');
+    writes.push(100, 2, 1, 'old tally');
+    writes.settle(10, land);
+    writes.push(40, 3, 2, 'new tally');
+    writes.push(40, 4, 3, 'new tally');
+    writes.push(50, 5, 4, null);
+    writes.push(70, 6, 5, 'new tally');
+    writes.settle(39, land);
+    expect(landed).toEqual([[10, 1, 0, 'old tally']]);
+    expect(writes.pending(40)).toBe(3);
+
+    writes.settle(40, land);
+    writes.settle(40, land);
+    expect(writes.crash(50, land, lose)).toBe(2);
+    expect(landed).toEqual([
+      [10, 1, 0, 'old tally'],
+      [40, 3, 2, 'new tally'],
+      [40, 4, 3, 'new tally'],
+      [50, 5, 4, null],
+    ]);
+    expect(dropped).toHaveLength(2);
+    expect(dropped).toContainEqual([2, 1, 'old tally']);
+    expect(dropped).toContainEqual([6, 5, 'new tally']);
+    expect(writes.size).toBe(0);
+
+    writes.push(60, 7, 6, null);
+    writes.settle(60, land);
+    expect(landed.at(-1)).toEqual([60, 7, 6, null]);
+    expect(writes.size).toBe(0);
+  });
+});
+
 describe('a store that answers before its disk has the write', () => {
   it('loses exactly the writes applied in the last flushEveryMs before a restart', () => {
     const { engine, log } = play(orders({ flushEveryMs: 1000 }, [RESTART]), 20_000);
@@ -127,6 +170,54 @@ describe('a store that answers before its disk has the write', () => {
     }
     expect(most).toBe(17);
     expect(engine.snapshot().nodes.db.lostInLastCrash).toBe(0);
+  });
+
+  it('lands writes at their original deadlines after a flush interval edit', () => {
+    const engine = new Engine(
+      {
+        nodes: [
+          node('client', 'client', { rps: 0, timeoutMs: 1000 }),
+          node('db', 'db', {
+            capacity: 8,
+            serviceMs: 1,
+            serviceCv: 0,
+            readFraction: 0,
+            flushEveryMs: 5000,
+          }),
+        ],
+        edges: [{ id: 'client->db', from: 'client', to: 'db', weight: 1 }],
+      },
+      909,
+    );
+    engine.startTally();
+    engine.startOpLog();
+    engine.updateNodeConfig('client', { rps: 50 });
+    engine.advance(100);
+    expect(engine.readTally()?.writesAcked).toBe(2);
+    engine.updateNodeConfig('db', { flushEveryMs: 50 });
+    engine.advance(100);
+    engine.updateNodeConfig('client', { rps: 0 });
+    for (let i = 0; i < 3; i++) engine.advance(100);
+
+    expect(engine.snapshot().nodes.db.unflushedWrites).toBe(2);
+    expect(engine.readTally()).toMatchObject({ writesAcked: 8, writesLanded: 6 });
+    expect(engine.readTally()?.writesLanded).toBe(6);
+    const log = engine.readOpLog();
+    if (log === null) throw new Error('no log');
+    const { t, state, endMs } = log.buffers;
+    expect(Array.from(state)).toEqual([
+      BUFFER_PENDING,
+      BUFFER_PENDING,
+      ...Array<number>(6).fill(BUFFER_LANDED),
+    ]);
+    for (let i = 2; i < state.length; i++) {
+      expect(endMs[i]).toBe(t[i] + 50);
+    }
+
+    engine.injectFailure('db', 'crash');
+    expect(engine.snapshot().nodes.db.lostInLastCrash).toBe(2);
+    expect(engine.snapshot().nodes.db.unflushedWrites).toBe(0);
+    expect(engine.readTally()).toMatchObject({ writesAcked: 8, writesLanded: 6 });
   });
 
   it('draws nothing and changes no event until a crash', () => {
