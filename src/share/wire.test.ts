@@ -416,6 +416,8 @@ describe('round trip', () => {
       'Cache → DB',
       '日本語 ラベル',
       '🚀 launch',
+      // A leading byte order mark is text too; a default TextDecoder strips it.
+      '\uFEFFstarts with a BOM',
       'multi\nline',
       '\\backslash and   nul',
     ];
