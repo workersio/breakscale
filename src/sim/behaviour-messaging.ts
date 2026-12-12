@@ -31,7 +31,7 @@
  *    comparing stored absolute expiry times against ctx.now, so an
  *    admission decision never depends on whether a tick happened to run.
  */
-import type { NodeStats, SimEdge } from './types';
+import type { FailureReason, NodeStats, SimEdge } from './types';
 import type { BehaviourCtx, NodeStateLike, ReqLike } from './engine-types';
 import type { AdmitAction, ComponentBehaviour } from './behaviour';
 import { clamp01 } from './behaviour';
@@ -852,8 +852,8 @@ interface SidecarExt {
   openedAtMs: number;
   /** Consecutive downstream failures observed while closed. */
   consecutive: number;
-  /** True while the single half-open probe is out. */
-  probing: boolean;
+  /** The single half-open probe while it is out, else null. */
+  probe: ReqLike | null;
   /** Ejections since sim start. */
   trips: number;
 }
@@ -889,7 +889,7 @@ const sidecar: ComponentBehaviour = {
     phase: 'closed',
     openedAtMs: 0,
     consecutive: 0,
-    probing: false,
+    probe: null,
     trips: 0,
   }),
 
@@ -900,16 +900,21 @@ const sidecar: ComponentBehaviour = {
     // ejection has served its openMs, so the next request may probe.
     if (st.phase === 'open' && ctx.now - st.openedAtMs >= sidecarOpenMs(state)) {
       st.phase = 'half-open';
-      st.probing = false;
+      st.probe = null;
     }
 
-    if (st.phase === 'open' || (st.phase === 'half-open' && st.probing)) {
+    if (st.phase === 'open' || (st.phase === 'half-open' && st.probe !== null)) {
       ctx.countCustom(state, 'rejected', 1);
       ctx.reject(state, req, 'rejected');
       return 'handled';
     }
 
-    if (st.phase === 'half-open') st.probing = true;
+    if (st.phase === 'half-open') {
+      // The probe holds a pool slot so that however it ends, with an answer
+      // or without one, the proxy hears of it.
+      if (!ctx.holdPool(state, req)) return 'handled';
+      st.probe = req;
+    }
     // The latency tax: real slots, real serviceMs, on every request.
     return 'serve';
   },
@@ -919,12 +924,17 @@ const sidecar: ComponentBehaviour = {
     state: NodeStateLike,
     _req: ReqLike,
     ok: boolean,
+    _reason: FailureReason,
+    call: ReqLike,
   ) {
     const st = sidecarExt(state);
     if (!ok) ctx.countCustom(state, 'upstreamFail', 1);
 
     if (st.phase === 'half-open') {
-      st.probing = false;
+      // Only the probe's answer decides; a call admitted before the ejection
+      // can still answer now.
+      if (st.probe !== call || !ctx.releasePool(call)) return;
+      st.probe = null;
       if (ok) {
         st.phase = 'closed';
         st.consecutive = 0;
@@ -948,6 +958,13 @@ const sidecar: ComponentBehaviour = {
       st.consecutive = 0;
       st.trips += 1;
     }
+  },
+
+  // The probe ended without its upstream answering (its own error roll, a
+  // crash, a full queue): it proved nothing, so the next call may probe.
+  onPoolRelease(_ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike) {
+    const st = state.ext as SidecarExt | null;
+    if (st !== null && st.probe === req) st.probe = null;
   },
 
   edgeStateFor(ctx, state, _edge, _index) {

@@ -523,21 +523,26 @@ function searchClassify(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike): 
   // replica set uses for read vs write.
   const isWrite = ctx.roll() >= clamp01(num(state.config.readFraction, 0.9));
   ctx.markWrite(req, isWrite);
-  if (isWrite) {
-    // Writes pay the indexing surcharge on top of the drawn serviceMs.
-    ctx.addServiceDelay(req, Math.max(0, num(state.config.indexMs, 0)));
-    ctx.countCustom(state, 'indexWrite', 1);
-    // Claim a lower-bound searchability deadline immediately: a zero-ms
-    // service completes synchronously inside serveWithin, so waiting for
-    // the commit alone would let a same-instant search read a write that
-    // has not even been acknowledged yet. Pushed to its true value (commit
-    // time + lag) in the onServed hook above.
-    const ext = state.ext as SearchExt;
-    const lag = Math.max(0, num(state.config.indexLagMs, 0));
-    const key = req.key % KEYSPACE;
-    const visible = ctx.now + lag;
-    if (visible > ext.visibleAt[key]) ext.visibleAt[key] = visible;
-  }
+  // Writes pay the indexing surcharge on top of the drawn serviceMs.
+  if (isWrite) ctx.addServiceDelay(req, Math.max(0, num(state.config.indexMs, 0)));
+}
+
+/**
+ * A write the index took, in service or in its line: counted, and its key
+ * claimed. Not run for a write that was shed, which never reached the index.
+ */
+function searchTakeWrite(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike): void {
+  ctx.countCustom(state, 'indexWrite', 1);
+  // Claim a lower-bound searchability deadline immediately: a zero-ms
+  // service completes synchronously inside serveWithin, so waiting for
+  // the commit alone would let a same-instant search read a write that
+  // has not even been acknowledged yet. Pushed to its true value (commit
+  // time + lag) in the onServed hook above.
+  const ext = state.ext as SearchExt;
+  const lag = Math.max(0, num(state.config.indexLagMs, 0));
+  const key = req.key % KEYSPACE;
+  const visible = ctx.now + lag;
+  if (visible > ext.visibleAt[key]) ext.visibleAt[key] = visible;
 }
 
 const searchindex: ComponentBehaviour = {
@@ -565,7 +570,16 @@ const searchindex: ComponentBehaviour = {
 
   onDiscard: discardPool,
   onAdmit(ctx, state, req): AdmitAction {
-    return poolAdmit(ctx, state, req, searchClassify, searchStart, searchDrained);
+    const action = poolAdmit(
+      ctx,
+      state,
+      req,
+      searchClassify,
+      searchStart,
+      searchDrained,
+    );
+    if (action !== 'shed' && req.isWrite) searchTakeWrite(ctx, state, req);
+    return action;
   },
 
   onTick: reportPool,

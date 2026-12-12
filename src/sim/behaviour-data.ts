@@ -81,6 +81,14 @@ function instanceScratch(n: number): number[] {
 interface ReplicaExt {
   /** Visibility deadline per key; -Infinity means "never written". */
   visibleAt: Float64Array;
+  /**
+   * Lower bound on the deadline per key while writes to it are in service,
+   * and how many are. Kept apart from `visibleAt` so a write that fails gives
+   * its claim back instead of leaving the key stale for a write that never
+   * landed.
+   */
+  claimAt: Float64Array;
+  claims: Int32Array;
   /** Read slots in use across the whole replica set. */
   readBusy: number;
   /** Write slots in use on the primary. */
@@ -96,6 +104,12 @@ interface ReplicaExt {
 
 function replicaExt(state: NodeStateLike): ReplicaExt {
   return state.ext as ReplicaExt;
+}
+
+/** When the replicas have caught up on a key: its landed writes and those in service. */
+function visibleOf(ext: ReplicaExt, key: number): number {
+  const landed = ext.visibleAt[key];
+  return ext.claims[key] > 0 && ext.claimAt[key] > landed ? ext.claimAt[key] : landed;
 }
 
 /** Total read slots: every replica serves reads in parallel. */
@@ -152,8 +166,12 @@ const replica: ComponentBehaviour = {
   initState(_state: NodeStateLike): ReplicaExt {
     const visibleAt = new Float64Array(KEYSPACE);
     visibleAt.fill(-Infinity);
+    const claimAt = new Float64Array(KEYSPACE);
+    claimAt.fill(-Infinity);
     return {
       visibleAt,
+      claimAt,
+      claims: new Int32Array(KEYSPACE),
       readBusy: 0,
       writeBusy: 0,
       readQueue: [],
@@ -161,6 +179,19 @@ const replica: ComponentBehaviour = {
       readHead: 0,
       writeHead: 0,
     };
+  },
+
+  // The write has committed on the primary: it passed the node's error rolls.
+  // Replication starts from here, so this is the moment the real visibility
+  // deadline is known. A write that failed never gets here.
+  onServiceComplete(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike) {
+    if (!req.isWrite || req.fromPrimary) return 'downstream';
+    const ext = replicaExt(state);
+    const lag = state.config.replicationLagMs;
+    const key = req.key % KEYSPACE;
+    const visible = ctx.now + (lag > 0 ? lag : 0);
+    if (visible > ext.visibleAt[key]) ext.visibleAt[key] = visible;
+    return 'downstream';
   },
 
   onAdmit(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike): AdmitAction {
@@ -174,7 +205,7 @@ const replica: ComponentBehaviour = {
     // when the set is told to. It waits for and holds a write slot.
     const primary =
       isWrite ||
-      (state.config.freshReads === 1 && ctx.now < ext.visibleAt[req.key % KEYSPACE]);
+      (state.config.freshReads === 1 && ctx.now < visibleOf(ext, req.key % KEYSPACE));
     if (primary && !isWrite) ctx.markFromPrimary(req);
 
     const queue = primary ? ext.writeQueue : ext.readQueue;
@@ -298,7 +329,7 @@ function startReplicaService(
     // Judge staleness at service time: the replica answers from whatever it
     // holds right now. `visibleAt` is the write's arrival deadline on the
     // replicas, so "not yet visible" is exactly a stale read.
-    const stale = ctx.now < ext.visibleAt[key];
+    const stale = ctx.now < visibleOf(ext, key);
     ctx.countCustom(state, stale ? 'staleRead' : 'freshRead', 1);
   }
 
@@ -308,10 +339,12 @@ function startReplicaService(
     // serveWithin(), so anything written afterwards would be set after the
     // request had already drained. The deadline is a lower bound here (it
     // ignores this write's own service time) and is pushed to its true value
-    // when the write actually lands, in onReplicaDrained.
+    // when the write actually lands, in onServiceComplete. A write that fails
+    // before then gives the claim back in onReplicaDrained.
     const lag = state.config.replicationLagMs;
     const visible = ctx.now + (lag > 0 ? lag : 0);
-    if (visible > ext.visibleAt[key]) ext.visibleAt[key] = visible;
+    if (ext.claims[key]++ === 0 || visible > ext.claimAt[key])
+      ext.claimAt[key] = visible;
   }
 
   ctx.serveWithin(state, req, onReplicaDrained);
@@ -324,12 +357,10 @@ function onReplicaDrained(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike)
     if (ext.writeBusy > 0) ext.writeBusy--;
   } else if (req.isWrite) {
     if (ext.writeBusy > 0) ext.writeBusy--;
-    // The write has now committed on the primary. Replication starts from
-    // here, so this is the moment the real visibility deadline is known.
-    const lag = state.config.replicationLagMs;
-    const key = req.key % KEYSPACE;
-    const visible = ctx.now + (lag > 0 ? lag : 0);
-    if (visible > ext.visibleAt[key]) ext.visibleAt[key] = visible;
+    // Its service time is up. The claim made when it started is given back;
+    // whether it landed is known only once the node's error rolls have been
+    // passed, in onServiceComplete.
+    ext.claims[req.key % KEYSPACE]--;
   } else if (ext.readBusy > 0) {
     ext.readBusy--;
   }
