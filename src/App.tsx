@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type {
-  AnimationEvent,
   ChangeEvent,
   PointerEvent as ReactPointerEvent,
   CSSProperties,
@@ -187,7 +186,7 @@ import { getDesign, saveDesign } from './savedDesigns';
 import { downloadBackup, restoreBackup } from './backup';
 import { PanelResizer } from './components/PanelResizer';
 import { applyTheme } from './theme/applyTheme';
-import { usePresence } from './components/presence';
+import { presenceEnd, usePresence } from './components/presence';
 import { SessionHistory, syncEngine } from './history';
 import type { FaultApplier, HistoryEntry, HistorySnapshot } from './history';
 import { ShareLinkTooLargeError, decodeTopology, hasShareHash } from './share';
@@ -443,7 +442,7 @@ function PanelGlyph({ edge }: { edge: 'left' | 'right' | 'bottom' }) {
  * conditionally, so a closing panel was out of the DOM a frame before any
  * transition could run; there was literally nothing left to animate. This
  * wrapper keeps the panel mounted through its exit (usePresence), and the
- * panel slides from its own edge via TRANSFORM keyframes in App.css.
+ * panel slides from its own edge via a TRANSFORM transition in App.css.
  *
  * Why transform, not an animated width or grid track: the canvas's
  * world-to-screen maths reads its viewport rect, so a layout that changes on
@@ -455,7 +454,7 @@ function PanelGlyph({ edge }: { edge: 'left' | 'right' | 'bottom' }) {
  * a pure transform that invalidates no layout at all.
  *
  * While closing the slot is `inert`: the leaving panel cannot take focus and
- * is invisible to a screen reader, and at animationend it unmounts outright,
+ * is invisible to a screen reader, and at transitionend it unmounts outright,
  * so nothing hidden lingers in the DOM and an idle shell pays nothing.
  *
  * Children are FROZEN during the exit: the last element rendered while open
@@ -463,10 +462,11 @@ function PanelGlyph({ edge }: { edge: 'left' | 'right' | 'bottom' }) {
  * selection that justified its content is often already gone by the time it
  * slides out, and re-rendering it empty mid-exit would flash a blank panel.
  *
- * The entrance animation is skipped on the slot's very first appearance at
- * app boot (a panel restored from the saved layout is simply present, and
- * content that is simply present does not get an entrance), and plays on
- * every toggle after that.
+ * The entrance is skipped on the slot's very first appearance at app boot (a
+ * panel restored from the saved layout is simply present, and content that is
+ * simply present does not get an entrance), and plays on every toggle after
+ * that. Entrance and exit are one CSS transition between two states, so a
+ * toggle halfway through either turns around from where the panel is.
  */
 function PanelSlot({
   open,
@@ -564,20 +564,9 @@ function PanelSlot({
   const [toggled, setToggled] = useState(false);
   if (!toggled && open !== bootOpen) setToggled(true);
 
-  // The entrance class is REMOVED once its animation completes, symmetric
-  // with the exit handler. A finished keyframe replays nothing, so leaving
-  // the class cost little at runtime, but any remount (HMR, a key change)
-  // would replay the slide on content that was simply present.
-  const [entered, setEntered] = useState(false);
-  const prevOpen = useRef(open);
-  if (prevOpen.current !== open) {
-    prevOpen.current = open;
-    if (open) setEntered(false);
-  }
-
   if (!mounted) return null;
 
-  const state = closing ? ' is-closing' : toggled && !entered ? ' is-entering' : '';
+  const state = closing ? ' is-closing' : toggled ? ' is-entering' : '';
 
   return (
     <>
@@ -598,13 +587,7 @@ function PanelSlot({
         /* Following the finger is a transform, like the slide itself, so it
            invalidates no layout and cannot move the canvas underneath. */
         style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
-        onAnimationEnd={(e: AnimationEvent<HTMLDivElement>) => {
-          // Only the slot's own animations count. Animations on children (a
-          // chart transition, a button) bubble through here too.
-          if (e.target !== e.currentTarget) return;
-          if (closing) unmount();
-          else setEntered(true);
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         {onDismiss ? (
           <div
@@ -1073,12 +1056,11 @@ export default function App() {
   }, []);
 
   /**
-   * The share dialog, and which opening of it this is. The dialog keeps
-   * the links it built; a new key on each opening forgets them, so a link
-   * built for an earlier version of the design is never offered again.
+   * The share dialog. It keeps the links it built and forgets them on each
+   * opening (Share.tsx), so a link built for an earlier version of the
+   * design is never offered again.
    */
   const [shareOpen, setShareOpen] = useState(false);
-  const [shareSession, setShareSession] = useState(0);
   /** The dialog was opened to hand in the brief on the canvas. */
   const [shareHandIn, setShareHandIn] = useState(false);
   /**
@@ -3898,7 +3880,6 @@ export default function App() {
   const handleOpenShare = useCallback(() => {
     setShareRun(null);
     setShareHandIn(false);
-    setShareSession((n) => n + 1);
     setShareOpen(true);
   }, []);
 
@@ -3909,7 +3890,6 @@ export default function App() {
   const handleOpenHandIn = useCallback(() => {
     setShareRun(null);
     setShareHandIn(true);
-    setShareSession((n) => n + 1);
     setShareOpen(true);
   }, []);
 
@@ -4381,7 +4361,6 @@ export default function App() {
     const r = breakReplay();
     if (!r) return;
     setShareRun(r.replay);
-    setShareSession((n) => n + 1);
     setShareOpen(true);
   }, [breakReplay]);
 
@@ -6237,8 +6216,6 @@ export default function App() {
       />
       <Shortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <Share
-        // Prefixed: the toast above is a keyed sibling with its own counter.
-        key={`share-${shareSession}`}
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         replayable={shareRun !== null || hasReplay(topology)}

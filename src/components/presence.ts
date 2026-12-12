@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type TransitionEvent } from 'react';
+
+import './presence.css';
 
 /**
  * Exit presence for a panel that slides out before it unmounts.
@@ -10,12 +12,21 @@ import { useCallback, useEffect, useState } from 'react';
  * to apply the exit animation class and to mark the panel `inert` so a
  * leaving panel is never focusable or readable mid-flight.
  *
- * Unmounting is driven by the caller reporting `animationend` via `unmount`,
- * with a timeout as the safety net: if the exit animation never fires (a
- * stylesheet that sets `animation: none`, a display: none ancestor), the
+ * The motion itself is a CSS TRANSITION between two states (open, and the
+ * `.is-closing` end state), never a keyframe. A transition always starts from
+ * the value the element has right now, so closing a panel that is still
+ * opening turns it around where it is, and reopening one that is closing
+ * does the same. Keyframes restart from their first frame, which is the jump
+ * this replaced.
+ *
+ * Unmounting is driven by the caller reporting `transitionend` via `unmount`
+ * (see `presenceEnd`), with a timeout as the safety net: if the exit
+ * transition never fires (a display: none ancestor, a suspended tab), the
  * panel still leaves the DOM instead of lingering forever. The timeout is
  * deliberately longer than the longest motion token (200ms), so under normal
- * conditions `animationend` always wins.
+ * conditions `transitionend` always wins. It is cancelled the moment the
+ * panel reopens, and `unmount` itself refuses while `open` is true, so a
+ * stale event or timer can never remove a panel the reader just reopened.
  *
  * Costs nothing while idle: a closed panel is fully unmounted, and an open
  * one carries no timers and no listeners.
@@ -40,7 +51,28 @@ export function usePresence(
     return () => window.clearTimeout(t);
   }, [closing, timeoutMs]);
 
-  const unmount = useCallback(() => setMounted(false), []);
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  const unmount = useCallback(() => {
+    if (!openRef.current) setMounted(false);
+  }, []);
 
   return { mounted, closing, unmount };
+}
+
+/**
+ * The `onTransitionEnd` handler for the element whose exit transition ends
+ * the panel's life. Only the element's own transitions count: a transition
+ * on a child (a hover, a chart) bubbles through here too.
+ */
+export function presenceEnd(
+  closing: boolean,
+  unmount: () => void,
+): (e: TransitionEvent<HTMLElement>) => void {
+  return (e) => {
+    if (closing && e.target === e.currentTarget) unmount();
+  };
 }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Challenge } from '../sim/challenge';
 import type { ChallengeBadge } from '../challengeWorkspace';
 import { inPickerOrder } from '../challengeWorkspace';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import './Examples.css';
 import './Challenge.css';
 import { CloseButton } from './CloseButton';
@@ -89,9 +89,7 @@ export function Challenges({
           }
           trapTab(e, cardRef.current);
         }}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="ex-head">
           <div>

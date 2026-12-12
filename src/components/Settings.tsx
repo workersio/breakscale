@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import { useCoarsePointer } from '../useCoarsePointer';
 import {
   setPreference,
@@ -194,9 +194,7 @@ export function Settings({
           }
           trapTab(e, cardRef.current);
         }}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="st-head">
           <h2 id="st-title" className="st-title">

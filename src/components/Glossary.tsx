@@ -9,7 +9,7 @@ import {
   type GlossaryEntry,
 } from '../content/glossary';
 import { closeTooltip } from './Tooltip';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import { isCoarsePointer } from '../useCoarsePointer';
 import './Glossary.css';
 import { CloseButton } from './CloseButton';
@@ -350,11 +350,7 @@ export function Glossary({ open, onClose, focusId, onSeeIt }: GlossaryProps) {
         aria-modal="true"
         aria-labelledby="gl-title"
         onKeyDown={onKeyDown}
-        onAnimationEnd={(e) => {
-          // The SHEET drives unmount, not the scrim: both animate on close,
-          // and unmounting on whichever ended first would cut the other off.
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="gl-head">
           <div className="gl-head-row">

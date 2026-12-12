@@ -56,10 +56,21 @@ describe('dialogs on a phone', () => {
       expect(card).toMatch(/width:\s*100%/);
       expect(card).toMatch(/border-radius:\s*var\(--r-lg\) var\(--r-lg\) 0 0/);
       expect(card).toMatch(/safe-area-inset-bottom/);
-      expect(card).toMatch(/animation:\s*app-sheet-in/);
-      expect(ruleBody(phone, `${s.root}.is-closing ${s.card}`)).toMatch(
-        /animation:\s*app-sheet-out/,
+    });
+
+    /* The sheet rises and leaves by a transition (presence.css), so closing
+       it halfway up turns it around where it is. */
+    it(`slides ${s.name} by a transition, not a keyframe`, () => {
+      const phone = phoneBlock(read('./presence.css'));
+      const cardSel = s.card.slice(1);
+      expect(phone).toMatch(
+        new RegExp(`\\${s.card}[\\s\\S]*?transition:\\s*transform`),
       );
+      expect(phone).toContain(`.is-closing > ${s.card}`);
+      const closing = phone.slice(phone.indexOf(`.is-closing > ${s.card}`));
+      expect(closing).toMatch(/transform:\s*translateY\(100%\)/);
+      expect(read(s.file)).not.toMatch(new RegExp(`animation:[^;]*${cardSel}`));
+      expect(read(s.file)).not.toMatch(/animation:\s*app-sheet/);
     });
   }
 });

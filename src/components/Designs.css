@@ -20,7 +20,6 @@
   inset: 0;
   background: var(--scrim);
   cursor: default;
-  animation: dz-scrim-in var(--dur-slow) var(--ease-out);
 }
 
 .dz-card {
@@ -35,54 +34,6 @@
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
   outline: none;
-  animation: dz-card-in var(--dur-slow) var(--ease-out);
-}
-
-.dz-root.is-closing .dz-card {
-  animation: dz-card-out var(--dur-base) var(--ease) forwards;
-}
-
-.dz-root.is-closing .dz-scrim {
-  animation: dz-scrim-out var(--dur-base) var(--ease) forwards;
-}
-
-@keyframes dz-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes dz-card-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-@keyframes dz-scrim-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes dz-scrim-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
 }
 
 .dz-head {
@@ -268,8 +219,7 @@
 }
 
 /* On a phone the card becomes a bottom sheet, the same as Share and
-   Settings. The list in .dz-body is the part that scrolls.
-   app-sheet-in / app-sheet-out are declared in App.css. */
+   Settings. The list in .dz-body is the part that scrolls. The slide is in presence.css. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .dz-root {
     place-items: end stretch;
@@ -282,11 +232,6 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
     border-bottom: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
-    animation: app-sheet-in var(--dur-base) var(--ease-out);
-  }
-
-  .dz-root.is-closing .dz-card {
-    animation: app-sheet-out var(--dur-base) var(--ease) forwards;
   }
 }
 

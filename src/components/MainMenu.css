@@ -21,7 +21,10 @@
   border-radius: var(--r-md);
   box-shadow: var(--shadow-lg);
   transform-origin: top right;
-  animation: mn-in var(--dur-base) var(--ease-out);
+  opacity: 1;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
   /* A phone on its side is about 390px tall and the menu is over 500, so it
      scrolls inside the window rather than running off the bottom with its
      last items out of reach. 96px is the bar plus the gap it hangs in. */
@@ -37,35 +40,24 @@
 }
 
 .mn.is-closing {
-  animation: mn-out var(--dur-fast) var(--ease) forwards;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease);
 }
 
 /* Grows from the top-right corner it hangs off, which is where the button
    is, so the menu reads as coming OUT of the control that opened it rather
    than fading in over the page. The scale is slight: a menu that visibly
-   zooms is a menu you wait for. */
-@keyframes mn-in {
-  from {
+   zooms is a menu you wait for. A transition, so closing it halfway through
+   opening turns it around where it is. Leaves faster than it arrives, and
+   without the scale: a dismissal should feel finished the moment it is
+   asked for. */
+@starting-style {
+  .mn {
     opacity: 0;
     transform: translateY(-6px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Leaves faster than it arrives, and without the scale. A dismissal should
-   feel finished the moment it is asked for; only the entrance is worth
-   animating fully. */
-@keyframes mn-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-4px);
   }
 }
 

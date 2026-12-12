@@ -242,9 +242,9 @@ describe('motion in the stylesheets', () => {
   const inspector = read('./Inspector.css');
   const metrics = read('./Metrics.css');
 
-  it('declares each sheet keyframe once', () => {
+  it('moves the sheets by a transition, so a keyframe cannot restart them', () => {
     for (const name of ['app-sheet-in', 'app-sheet-out']) {
-      expect(app.split(`@keyframes ${name} `).length - 1).toBe(1);
+      expect(app).not.toContain(`@keyframes ${name} `);
     }
   });
 

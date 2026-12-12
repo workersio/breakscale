@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import {
   MAX_NAME,
   MAX_SAVED,
@@ -121,9 +121,7 @@ export function Designs({
           }
           trapTab(e, cardRef.current);
         }}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) unmount();
-        }}
+        onTransitionEnd={presenceEnd(closing, unmount)}
       >
         <div className="dz-head">
           <h2 id="dz-title" className="dz-title">

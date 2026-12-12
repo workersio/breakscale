@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useId, useRef } from 'react';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import './MainMenu.css';
 
 /* ==========================================================================
@@ -122,9 +122,7 @@ export function MainMenu({ open, onClose, items }: MainMenuProps) {
       role="menu"
       aria-labelledby={id}
       onKeyDown={onKeyDown}
-      onAnimationEnd={(e) => {
-        if (closing && e.target === e.currentTarget) unmount();
-      }}
+      onTransitionEnd={presenceEnd(closing, unmount)}
     >
       {items.map((item) => (
         <Fragment key={item.label}>

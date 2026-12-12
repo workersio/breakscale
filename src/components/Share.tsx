@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { usePresence } from './presence';
+import { presenceEnd, usePresence } from './presence';
 import { hasStore } from '../share/store';
 import './Share.css';
 import { CloseButton } from './CloseButton';
@@ -173,6 +173,17 @@ export function Share({
   onExport,
 }: Props) {
   const presence = usePresence(open);
+  /*
+   * Which opening of the dialog this is. A new opening forgets the links the
+   * last one built, so a link built for an earlier version of the design is
+   * never offered again. It is done here, not by giving the dialog a new key
+   * on every opening, because a new key remounts it: reopening it while it
+   * is still closing would then restart from invisible instead of turning
+   * around where it is. An upload still in flight from an earlier opening
+   * checks it before writing its result.
+   */
+  const session = useRef(0);
+  const [wasOpen, setWasOpen] = useState(open);
   const [links, setLinks] = useState<Record<ShareKind, LinkState>>({
     design: IDLE,
     run: IDLE,
@@ -186,6 +197,19 @@ export function Share({
   // dialog announces nothing beyond the dialog itself.
   const [status, setStatus] = useState('');
   const fieldRefs = useRef<Partial<Record<ShareKind, HTMLInputElement | null>>>({});
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setLinks({ design: IDLE, run: IDLE, handin: IDLE });
+      setCopiedUrl(null);
+      setStatus('');
+    }
+  }
+
+  useEffect(() => {
+    if (open) session.current += 1;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -228,10 +252,13 @@ export function Share({
 
   const copy = async (kind: ShareKind) => {
     const link = links[kind];
+    const mine = session.current;
     if (link.status === 'working') return;
     if (link.status === 'ready') {
       // Already built: copy it again rather than storing a second copy.
-      if (await writeNow(link.url)) {
+      const ok = await writeNow(link.url);
+      if (mine !== session.current) return;
+      if (ok) {
         setCopiedUrl(link.url);
         setStatus('Link copied');
       } else manual(kind);
@@ -242,6 +269,7 @@ export function Share({
     const built = onBuild(kind);
     const early = writeLater(built.then((r) => (r.ok ? r.url : null)));
     const result = await built;
+    if (mine !== session.current) return;
     if (!result.ok) {
       setLink(kind, { status: 'failed', message: result.message });
       setStatus(result.message);
@@ -249,6 +277,7 @@ export function Share({
     }
     setLink(kind, { status: 'ready', url: result.url });
     const copied = (early !== null && (await early)) || (await writeNow(result.url));
+    if (mine !== session.current) return;
     if (copied) {
       setCopiedUrl(result.url);
       setStatus('Link copied');
@@ -263,7 +292,10 @@ export function Share({
         : OPTIONS.slice(0, 1);
 
   return createPortal(
-    <div className={'sh-root' + (presence.closing ? ' is-closing' : '')}>
+    <div
+      className={'sh-root' + (presence.closing ? ' is-closing' : '')}
+      inert={presence.closing || undefined}
+    >
       <div className="sh-scrim" onPointerDown={onClose} />
       <div
         ref={cardRef}
@@ -273,6 +305,7 @@ export function Share({
         aria-labelledby="sh-title"
         tabIndex={-1}
         onKeyDown={(e) => trapTab(e, cardRef.current)}
+        onTransitionEnd={presenceEnd(presence.closing, presence.unmount)}
       >
         <div className="sh-head">
           <h2 id="sh-title" className="sh-title">
