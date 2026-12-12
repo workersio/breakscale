@@ -333,7 +333,7 @@
 /* Same 44px floor the shared .btn takes under a coarse pointer (index.css):
    a professor picking components at a smartboard taps these rows with a
    finger, and 40px is under the floor. Width is already full-rail. */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 720px) {
   .pal-row {
     min-height: 44px;
   }
