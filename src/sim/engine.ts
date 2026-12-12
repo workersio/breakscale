@@ -199,6 +199,12 @@ interface LoopBudget {
   next: LoopBudget | null;
 }
 
+/** A write a write-behind cache acked, and whether the tally has it landed yet. */
+interface AckedWrite {
+  readonly tally: Tally;
+  landed: boolean;
+}
+
 interface Req {
   /** Unique-per-incarnation id; bumped on every reuse so stale timers die. */
   token: number;
@@ -281,10 +287,12 @@ interface Req {
   detached: boolean;
   /**
    * The tally a write-behind cache acked this detached copy under, so its
-   * landing is counted there even after the tally stops. Null on every
-   * request but those copies, and on them too when no tally ran.
+   * landing is counted there even after the tally stops. Shared with the
+   * flush calls the copy makes, so a flush the cache stopped waiting for
+   * still counts when it lands, and counts the write once. Null on every
+   * request but those, and on them too when no tally ran.
    */
-  ackedIn: Tally | null;
+  ackedIn: AckedWrite | null;
   /**
    * The tally a queue accepted this buffered message under, so a job that
    * fails behind the ack is counted there, past the tally's stop too. Null on
@@ -3459,6 +3467,10 @@ export class Engine implements BehaviourCtx {
         log.flushSent(parent.opBuf, child.rid);
       }
     }
+    // A flush of a write the cache acked is one try at landing it: if it is
+    // answered after the cache gave up waiting, it still saved the write.
+    if (parent.ackedIn !== null && parent.parent === null)
+      child.ackedIn = parent.ackedIn;
 
     const counter = this.edgeFlow.get(edge.id);
     if (counter) counter.add(this.now, 1);
@@ -3487,6 +3499,7 @@ export class Engine implements BehaviourCtx {
       twin.isWrite = child.isWrite;
       twin.rid = child.rid;
       twin.path = child.path;
+      twin.ackedIn = child.ackedIn;
       this.shareBudget(parent, twin);
       if (log !== null) {
         log.duplicate(this.now, twin.rid, parentState.id, target.id, edge.id, attempt);
@@ -3811,7 +3824,7 @@ export class Engine implements BehaviourCtx {
       const tally = this.tally;
       if (tally !== null) {
         tally.writesAcked++;
-        msg.ackedIn = tally;
+        msg.ackedIn = { tally, landed: false };
       }
       const log = this.opLog;
       if (log !== null) msg.opBuf = log.buffer(this.now, req.rid, req.path, state.id);
@@ -4424,7 +4437,11 @@ export class Engine implements BehaviourCtx {
       if (req.detached || req.abandoned) {
         // Either a queue message that finished its worker path, or work the
         // caller already timed out on. Nobody is waiting for this result.
-        if (ok && req.ackedIn !== null) req.ackedIn.writesLanded++;
+        const acked = req.ackedIn;
+        if (ok && acked !== null && !acked.landed) {
+          acked.landed = true;
+          acked.tally.writesLanded++;
+        }
         if (!ok && req.queuedIn !== null) req.queuedIn.jobsFailed++;
         // A message stopped for going round a loop failed where no client
         // hears it, so it is booked at the part that sent it. Left out, a
