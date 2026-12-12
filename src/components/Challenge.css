@@ -73,9 +73,10 @@
 
 .chal-name {
   margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-med);
-  line-height: var(--lh-num);
+  font-size: var(--title-modal-size);
+  font-weight: var(--title-modal-weight);
+  line-height: var(--title-modal-lh);
+  letter-spacing: var(--title-modal-tr);
 }
 
 /* Focus lands here when a brief starts. It is a heading, not a control, so

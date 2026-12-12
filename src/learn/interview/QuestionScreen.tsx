@@ -64,7 +64,7 @@ export function QuestionScreen({
         </div>
 
         <div className="learn-block">
-          <p className="learn-headline num">{headline}</p>
+          <p className="learn-headline">{headline}</p>
           <p className="learn-note">A source&apos;s assumption, not measured here.</p>
         </div>
 

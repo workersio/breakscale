@@ -92,6 +92,17 @@
   --fs-lg: 22px;
   --fs-hero: 34px;
 
+  /* Two title roles. A floating card (lesson, task, tour) takes the card
+     title; a modal (examples, settings, share, ...) takes the modal title.
+     Every card and modal heading reads these, never its own size. */
+  --title-card-size: var(--fs-num);
+  --title-card-weight: var(--fw-med);
+  --title-card-lh: var(--lh-sm);
+  --title-modal-size: var(--fs-lg);
+  --title-modal-weight: var(--fw-med);
+  --title-modal-lh: var(--lh-num);
+  --title-modal-tr: var(--tr-lg);
+
   /* Tracking paired to each step. Small text opens up, large text tightens. */
   --tr-label: 0.06em;
   --tr-sm: 0;
@@ -1306,9 +1317,9 @@ h4 {
 
 .card-float-title {
   margin: 0;
-  font-size: var(--fs-num);
-  font-weight: var(--fw-med);
-  line-height: var(--lh-sm);
+  font-size: var(--title-card-size);
+  font-weight: var(--title-card-weight);
+  line-height: var(--title-card-lh);
   color: var(--text);
   text-wrap: balance;
 }

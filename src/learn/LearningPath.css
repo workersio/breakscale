@@ -108,7 +108,7 @@
 
 .lp-next-here {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--fw-med);
   color: var(--text);
 }
 

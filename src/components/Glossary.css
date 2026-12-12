@@ -99,10 +99,10 @@
 
 .gl-title {
   margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-med);
-  line-height: var(--lh-num);
-  letter-spacing: var(--tr-lg);
+  font-size: var(--title-modal-size);
+  font-weight: var(--title-modal-weight);
+  line-height: var(--title-modal-lh);
+  letter-spacing: var(--title-modal-tr);
   color: var(--text);
 }
 
