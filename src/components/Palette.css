@@ -333,7 +333,25 @@
 /* Same 44px floor the shared .btn takes under a coarse pointer (index.css):
    a professor picking components at a smartboard taps these rows with a
    finger, and 40px is under the floor. Width is already full-rail. */
-@media (pointer: coarse), (max-width: 720px) {
+@media (pointer: coarse) {
+  .pal-row {
+    min-height: 44px;
+  }
+
+  .pal-search-input {
+    height: 44px;
+    padding-right: 44px;
+  }
+
+  .pal-search-clear {
+    width: 44px;
+    height: 44px;
+    right: 0;
+  }
+}
+
+/* The same floor by width, for a phone-sized window with a fine pointer. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .pal-row {
     min-height: 44px;
   }

@@ -118,7 +118,7 @@ describe('the lesson footer', () => {
 describe('the components list on a phone', () => {
   it('takes the 44px floor by width, as the shared buttons do', () => {
     expect(read('./Palette.css')).toMatch(
-      /@media \(pointer: coarse\), \(max-width: 720px\) \{\s*\.pal-row \{\s*min-height: 44px/,
+      /@media \(max-width: 720px\), \(pointer: coarse\) and \(max-height: 500px\) \{\s*\.pal-row \{\s*min-height: 44px/,
     );
   });
 });
