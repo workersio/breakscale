@@ -33,6 +33,8 @@ export type Phase =
   | 'do'
   /** The change is made; the engine is being watched. */
   | 'watch'
+  /** The Can you break it? search is running, from a Prove it button. */
+  | 'prove'
   /** The step ticked and its sentence is said. */
   | 'why'
   /** A what-if is running. */
@@ -50,26 +52,51 @@ export interface Session {
   readonly peaks: Readonly<Record<string, number>>;
   /** Highest value seen of each `before` fact while the student read, before the button. */
   readonly lead: Readonly<Record<string, number>>;
+  /** The figures handed on from the step before, kept so starting the step again keeps them. */
+  readonly carry: Readonly<Record<string, number>>;
   /** The step's sentence, written when it ticked. */
   readonly why: string | null;
   /** The what-if's sentence, written when it ticked. */
   readonly said: string | null;
+  /** Where the break the search found bites, drawn on the canvas with the sentence. */
+  readonly found: { readonly node: string; readonly text: string } | null;
 }
 
 /** A step opened, ready for the student. */
-export function enter(q: Question, step: number): Session {
+export function enter(q: Question, step: number, prev?: Session): Session {
   const s = q.steps[step];
-  const phase: Phase = s?.predict ? 'predict' : s?.act ? 'do' : 'watch';
+  const carry = carried(s, prev, step);
+  const phase: Phase = s?.predict ? 'predict' : s?.act || s?.prove ? 'do' : 'watch';
   return {
     step,
     phase,
     pick: null,
     progress: TASK_START,
     peaks: {},
-    lead: {},
+    lead: carry,
+    carry,
     why: null,
     said: null,
+    found: null,
   };
+}
+
+/** The figures the step just before ended on, for the `before` facts that name them. */
+function carried(
+  s: LearnStep | undefined,
+  prev: Session | undefined,
+  step: number,
+): Readonly<Record<string, number>> {
+  if (!s || !prev) return {};
+  if (prev.step === step) return prev.carry;
+  if (prev.step !== step - 1) return {};
+  const out: Record<string, number> = {};
+  for (const [name, fact] of Object.entries(s.facts)) {
+    if ('first' in fact || !fact.before || !fact.carry) continue;
+    const v = prev.peaks[fact.carry];
+    if (v !== undefined) out[name] = v;
+  }
+  return out;
 }
 
 /** The student chose an answer. Choosing again before pressing the button is allowed. */
@@ -83,6 +110,22 @@ export function acted(s: Session): Session {
   if (s.phase !== 'do' && s.phase !== 'predict') return s;
   // What was seen while the student read carries into the sentence, as `before` facts.
   return { ...s, phase: 'watch', progress: TASK_START, peaks: s.lead };
+}
+
+/** The Prove it button was pressed: the search runs, and the engine is not watched. */
+export function proving(s: Session): Session {
+  if (s.phase !== 'do' && s.phase !== 'predict') return s;
+  return { ...s, phase: 'prove', progress: TASK_START, peaks: {} };
+}
+
+/** The search finished: the step ticks, and its sentence is the measured result. */
+export function proved(
+  s: Session,
+  line: string,
+  found: Session['found'] = null,
+): Session {
+  if (s.phase !== 'prove') return s;
+  return { ...s, phase: 'why', why: line, found };
 }
 
 /** The what-if was pressed. */
@@ -117,6 +160,11 @@ export function designAt(q: Question, step: number): Topology {
     if (!s) break;
     if (s.setup) t = s.setup(t);
     if (j < step && s.act) t = applyChange(t, s.act.change);
+  }
+  // A verification lesson shows its own marks. The example's written note names the answer.
+  if (q.course === 'verify' && t.annotations) {
+    const { annotations: _notes, ...rest } = t;
+    return rest;
   }
   return t;
 }

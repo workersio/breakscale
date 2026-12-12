@@ -300,7 +300,7 @@ describe('every hotel step holds its lesson, at seeds 1 to 5', () => {
       // The stale probe agrees that copies were behind.
       expect(r.snap.nodes.db!.staleReadRate ?? 0).toBeGreaterThan(0);
       const marks = oldReadMarks(Q.steps[5]!, 'why', found)!;
-      expect(marks.get('db')).toMatch(/^Old read: k\d+$/);
+      expect(marks.get('db')).toMatch(/^Old read: \d+$/);
       expect(numberAfter(`x ${r.session.why}`, /x/)).toBe(found.count);
       expect(r.session.why).toMatch(/^\d+ recent lookups showed an old answer/);
       if (seed === 1) console.log('[6 seed 1]', r.session.why, marks.get('db'));

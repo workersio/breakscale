@@ -6,6 +6,8 @@ import { incidentById } from '../sim/incidents';
 import type { Topology } from '../sim/types';
 import type { ChallengeBadge } from '../challengeWorkspace';
 import { LEARNING_PATH, type PathStep } from '../content/learningPath';
+import { hasStarted, isFinished } from './interview/progress';
+import { questionById } from './interview/questions';
 
 /* ------------------------------------------------------------------ *
  * Progress along the learning path.
@@ -128,7 +130,7 @@ export type StepStatus = 'done' | 'started' | 'todo';
  * outage hands over to with Fix it. Null for an example.
  */
 export function briefIdOf(step: PathStep): string | null {
-  if (step.kind === 'example') return null;
+  if (step.kind === 'example' || step.kind === 'lesson') return null;
   if (step.kind === 'challenge') return step.id;
   return incidentById(step.id)?.brief.id ?? null;
 }
@@ -137,7 +139,7 @@ export function briefIdOf(step: PathStep): string | null {
 export function stepOfBrief(briefId: string): PathStep | null {
   for (const track of LEARNING_PATH) {
     for (const step of track.steps) {
-      if (step.kind !== 'example' && briefIdOf(step) === briefId) return step;
+      if (briefIdOf(step) === briefId) return step;
     }
   }
   return null;
@@ -152,6 +154,8 @@ export function stepName(step: PathStep): string {
       return challengeById(step.id)?.name ?? step.id;
     case 'incident':
       return incidentById(step.id)?.name ?? step.id;
+    case 'lesson':
+      return questionById(step.id)?.name ?? step.id;
   }
 }
 
@@ -161,6 +165,10 @@ export function stepStatus(
   badgeOf: (id: string) => ChallengeBadge,
 ): StepStatus {
   if (step.kind === 'example') return explored.has(step.id) ? 'done' : 'todo';
+  // A lesson is done when its last step's Finish was pressed, as the picker counts it.
+  if (step.kind === 'lesson') {
+    return isFinished(step.id) ? 'done' : hasStarted(step.id) ? 'started' : 'todo';
+  }
   const brief = briefIdOf(step);
   const badge = brief === null ? null : badgeOf(brief);
   return badge === 'passed' ? 'done' : badge === 'in-progress' ? 'started' : 'todo';

@@ -23,6 +23,32 @@
   overscroll-behavior: contain;
 }
 
+/* One course of the learn list: its heading, its own progress, its rows. */
+.lp-course {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  scroll-margin-top: var(--sp-1);
+}
+
+.lp-course + .lp-course {
+  padding-top: var(--sp-4);
+  border-top: var(--bw) solid var(--border);
+}
+
+.lp-course-title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-med);
+  line-height: var(--lh-num);
+  color: var(--text);
+}
+
+.lp-course > .ex-sub,
+.lp-course > .lp-progress {
+  margin: 0;
+}
+
 /* A count in a sentence: sans, with figures that do not shift as it grows. */
 .lp-progress {
   margin: var(--sp-1) 0 0;

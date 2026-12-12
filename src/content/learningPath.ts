@@ -14,13 +14,14 @@
    or outage fails the suite until it is given a place here.
    ========================================================================== */
 
-export type StepKind = 'example' | 'challenge' | 'incident';
+export type StepKind = 'example' | 'challenge' | 'incident' | 'lesson';
 
 export interface PathStep {
   readonly kind: StepKind;
   /**
    * A preset id for an example, a challenge id for a challenge, an incident
-   * id for a real outage. An outage is done when its brief is passed.
+   * id for a real outage, a question id for a lesson (src/learn/interview).
+   * An outage is done when its brief is passed; a lesson, when it is finished.
    */
   readonly id: string;
   /** What the student will learn, in one line. */
@@ -38,6 +39,12 @@ export interface PathTrack {
 const ex = (id: string, learn: string): PathStep => ({ kind: 'example', id, learn });
 const ch = (id: string, learn: string): PathStep => ({ kind: 'challenge', id, learn });
 const inc = (id: string, learn: string): PathStep => ({ kind: 'incident', id, learn });
+/** A guided lesson, placed before the challenge it prepares for. */
+export const les = (id: string, learn: string): PathStep => ({
+  kind: 'lesson',
+  id,
+  learn,
+});
 
 export const LEARNING_PATH: readonly PathTrack[] = [
   {
@@ -130,20 +137,43 @@ export const LEARNING_PATH: readonly PathTrack[] = [
     about: 'Fast and up is not enough. Check what happened to the data.',
     steps: [
       ex('checkout', 'Run Can you break it? and watch it find a double charge.'),
+      les('verify-charged-twice', 'Watch a retry charge a card twice, then stop it.'),
       ch('charged-twice', 'See why a retry after a timeout can charge a card twice.'),
+      les(
+        'verify-lost-on-the-way-back',
+        'Cut the answer, not the request, and see a double charge.',
+      ),
       ch('lost-on-the-way-back', 'Make a retry safe when only the answer was lost.'),
+      les(
+        'verify-sent-twice',
+        'Let the network repeat a request and catch the double charge.',
+      ),
       ch('sent-twice', 'Catch a request the network delivered twice.'),
+      les('verify-pause', 'Freeze a part for a second and see cards charged twice.'),
+      les('verify-saved-then-gone', 'Restart a store and see saved orders vanish.'),
       ch(
         'saved-then-gone',
         'See what "saved" means when a store answers before its disk.',
+      ),
+      les(
+        'verify-read-your-write',
+        'Read from a lagging copy and get an old value back.',
       ),
       ch(
         'read-your-own-write',
         'Give people their own writes back from copies that lag.',
       ),
+      les(
+        'verify-everyone-latest',
+        'Watch a second guest read what the first already changed.',
+      ),
       ch(
         'everyone-sees-the-latest',
         'Make every read show the latest write, whoever wrote it.',
+      ),
+      les(
+        'verify-find-the-break',
+        'Let the search find a break in a design that looks fine.',
       ),
     ],
   },

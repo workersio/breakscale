@@ -128,6 +128,12 @@ export type Probe =
    * null without one.
    */
   | { readonly of: 'oldReads' }
+  /**
+   * Writes a client was told were saved that were lost before they were safe,
+   * among recent writes. Needs a reader set by the host (see
+   * `setLostAckedReader`); null without one.
+   */
+  | { readonly of: 'lostAcked' }
   /** Writes a store said were saved that its last restart lost, as the part reports. */
   | { readonly of: 'lostInLastCrash'; readonly node: string }
   /** A setting, as the inspector edits it. */
@@ -266,6 +272,16 @@ export function setOldReadReader(reader: DoubleChargeReader | null): void {
   oldReadReader = reader;
 }
 
+let lostAckedReader: DoubleChargeReader | null = null;
+
+/**
+ * Like the double charge reader: only the operation log knows which saved
+ * writes were lost (see `interview/lostWrites.ts`). Pass null to clear it.
+ */
+export function setLostAckedReader(reader: DoubleChargeReader | null): void {
+  lostAckedReader = reader;
+}
+
 /** A probe's value now, or null when the part is gone or has not reported. */
 export function probeValue(
   probe: Probe,
@@ -294,6 +310,8 @@ export function probeValue(
       return doubleChargeReader ? doubleChargeReader(snapshot) : null;
     case 'oldReads':
       return oldReadReader ? oldReadReader(snapshot) : null;
+    case 'lostAcked':
+      return lostAckedReader ? lostAckedReader(snapshot) : null;
     case 'fault':
       return snapshot.activeFailures.some(
         (f) => f.nodeId === probe.node && f.kind === probe.kind,

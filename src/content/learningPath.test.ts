@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../sim/presets';
 import { CHALLENGES } from '../sim/challenges';
 import { INCIDENTS } from '../sim/incidents';
-import { LEARNING_PATH } from './learningPath';
+import { LEARNING_PATH, les } from './learningPath';
+import { questionById } from '../learn/interview/questions';
 
 const steps = LEARNING_PATH.flatMap((t) => t.steps);
 
@@ -54,5 +55,36 @@ describe('the learning path', () => {
   it('gives each track a unique id', () => {
     const ids = LEARNING_PATH.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('a lesson step', () => {
+  it('is its own kind, with a question id and a line of what it teaches', () => {
+    expect(les('some-question', 'Catch a charge made twice.')).toEqual({
+      kind: 'lesson',
+      id: 'some-question',
+      learn: 'Catch a charge made twice.',
+    });
+  });
+
+  it('names a registered question, once, in the verification course', () => {
+    const lessons = steps.filter((s) => s.kind === 'lesson');
+    const ids = lessons.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) {
+      const q = questionById(id);
+      expect(q, id).toBeDefined();
+      expect(q?.course, id).toBe('verify');
+    }
+  });
+
+  it('comes before a challenge, unless it ends the track', () => {
+    LEARNING_PATH.forEach((track) => {
+      track.steps.forEach((s, i) => {
+        if (s.kind !== 'lesson' || i === track.steps.length - 1) return;
+        const after = track.steps.slice(i + 1).some((x) => x.kind === 'challenge');
+        expect(after, `${s.id} has no challenge after it in ${track.id}`).toBe(true);
+      });
+    });
   });
 });

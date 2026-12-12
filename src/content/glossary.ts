@@ -398,7 +398,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     category: 'failure',
     aliases: ['effectively once', 'once only'],
     see: ['at-least-once', 'idempotency-key', 'at-most-once'],
-    seeIt: { question: 'payment-system', step: 'keys' },
+    seeIt: { question: 'verify-sent-twice', step: 'keys' },
   },
   {
     id: 'linearizable',
@@ -408,7 +408,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     category: 'failure',
     aliases: ['strong consistency', 'strongly consistent', 'consistent reads'],
     see: ['stale-read', 'read-your-writes', 'replication-lag'],
-    seeIt: { question: 'hotel-reservation', step: 'race' },
+    seeIt: { question: 'verify-everyone-latest', step: 'old-read' },
   },
   {
     id: 'read-your-writes',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTIONS, questionAfter, questionById } from './questions';
+import { QUESTIONS, courseOf, questionAfter, questionById } from './questions';
 import type { Question } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -19,6 +19,14 @@ const ORDER = [
   'payment-system',
   'message-queue',
   'hotel-reservation',
+  'verify-charged-twice',
+  'verify-lost-on-the-way-back',
+  'verify-sent-twice',
+  'verify-pause',
+  'verify-saved-then-gone',
+  'verify-read-your-write',
+  'verify-everyone-latest',
+  'verify-find-the-break',
 ];
 
 const textOf = (q: Question): string[] => [
@@ -33,6 +41,7 @@ const textOf = (q: Question): string[] => [
     s.predict?.ask ?? '',
     ...(s.predict?.choices ?? []),
     s.act?.label ?? '',
+    s.prove?.label ?? '',
     s.interviewers?.ask ?? '',
     s.interviewers?.hint ?? '',
     ...(s.wrapUp?.cannotShow.map((c) => c.say) ?? []),
@@ -68,9 +77,10 @@ describe('the course', () => {
 describe.each(QUESTIONS.map((q) => [q.id, q] as const))('copy of %s', (_id, q) => {
   it('has a blurb, an intro screen and a wrap-up on the last step', () => {
     expect(q.blurb.length).toBeGreaterThan(10);
-    expect(q.intro).toBeDefined();
+    // A verification lesson goes straight to the canvas: no intro screen.
+    if (courseOf(q) === 'design') expect(q.intro).toBeDefined();
     expect(q.steps.at(-1)?.wrapUp).toBeDefined();
-    expect(q.steps.length).toBeGreaterThanOrEqual(5);
+    expect(q.steps.length).toBeGreaterThanOrEqual(courseOf(q) === 'design' ? 5 : 4);
   });
 
   it('has no em dash or en dash', () => {
@@ -98,18 +108,20 @@ describe.each(QUESTIONS.map((q) => [q.id, q] as const))('copy of %s', (_id, q) =
   });
 
   it('labels every quoted figure as a source assumption, with an https link', () => {
-    for (const x of q.intro!.quoted) {
+    if (!q.intro) return;
+    for (const x of q.intro.quoted) {
       expect(x.by).toMatch(/ (assumes|shows)$/);
       expect(x.ref.href).toMatch(/^https:\/\//);
     }
-    expect(q.intro!.how.by.href).toMatch(/^https:\/\//);
-    expect(q.intro!.framing.ref.href).toMatch(/^https:\/\//);
+    expect(q.intro.how.by.href).toMatch(/^https:\/\//);
+    expect(q.intro.framing.ref.href).toMatch(/^https:\/\//);
   });
 
   it('links to https pages only, with limits and 3 to 5 readings in the wrap-up', () => {
     const w = q.steps.at(-1)!.wrapUp!;
-    expect(w.cannotShow.length).toBeGreaterThanOrEqual(3);
-    expect(w.reading.length).toBeGreaterThanOrEqual(3);
+    const least = courseOf(q) === 'design' ? 3 : 1;
+    expect(w.cannotShow.length).toBeGreaterThanOrEqual(least);
+    expect(w.reading.length).toBeGreaterThanOrEqual(least);
     expect(w.reading.length).toBeLessThanOrEqual(5);
     for (const h of [
       ...w.cannotShow.map((c) => c.ref.href),
@@ -119,6 +131,7 @@ describe.each(QUESTIONS.map((q) => [q.id, q] as const))('copy of %s', (_id, q) =
   });
 
   it('gives every step but the wrap-up an interviewer line with a hint', () => {
+    if (courseOf(q) !== 'design') return;
     for (const s of q.steps.slice(0, -1)) {
       expect(s.interviewers?.ask.length ?? 0).toBeGreaterThan(10);
       expect(s.interviewers?.hint.length ?? 0).toBeGreaterThan(10);

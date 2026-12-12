@@ -7,6 +7,8 @@ import type { Learn, LearnState } from './useLearn';
 import { breaksThings, cheerFor, pickedRight } from './session';
 import { scoreOf } from './progress';
 import { Disclosure } from './Disclosure';
+import { namesOf, proveOptions } from './prove';
+import { ProveProgress } from './ProveProgress';
 import { questionAfter } from './questions';
 import { ExtLink } from './ExtLink';
 import { QuestionScreen } from './QuestionScreen';
@@ -72,7 +74,8 @@ export function LearnCard({
      into view, so the student does not have to hunt for what just ticked. */
   const liveRef = useRef<HTMLDivElement | null>(null);
   const spoken = session.said ?? session.why;
-  const waiting = session.phase === 'watch' || session.phase === 'ask';
+  const waiting =
+    session.phase === 'watch' || session.phase === 'ask' || session.phase === 'prove';
   useEffect(() => {
     if (spoken || waiting) liveRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [spoken, waiting]);
@@ -199,7 +202,7 @@ export function LearnCard({
           </fieldset>
         ) : null}
 
-        {step.act && (phase === 'predict' || phase === 'do') ? (
+        {(step.act ?? step.prove) && (phase === 'predict' || phase === 'do') ? (
           <div className="card-float-actions">
             <button
               type="button"
@@ -208,9 +211,9 @@ export function LearnCard({
               aria-describedby={
                 predict && session.pick === null ? 'learn-guess-hint' : undefined
               }
-              onClick={press(learn.act)}
+              onClick={press(step.prove ? learn.prove : learn.act)}
             >
-              {step.act.label}
+              {(step.act ?? step.prove)?.label}
             </button>
             {predict && session.pick === null ? (
               <span id="learn-guess-hint" className="learn-hint">
@@ -218,6 +221,14 @@ export function LearnCard({
               </span>
             ) : null}
           </div>
+        ) : null}
+
+        {phase === 'prove' && step.prove ? (
+          <ProveProgress
+            progress={state.progress}
+            budget={proveOptions(step.prove).budget}
+            names={namesOf(topology)}
+          />
         ) : null}
 
         {figs.length > 0 ? (

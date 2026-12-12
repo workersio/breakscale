@@ -155,21 +155,29 @@ import type { PathStep } from './content/learningPath';
 import type { NodeFault } from './learn/interview/types';
 import { PassStrip } from './learn/PassStrip';
 import { useExampleTask } from './learn/useExampleTask';
-import { setDoubleChargeReader, setOldReadReader } from './learn/exampleTask';
+import {
+  setDoubleChargeReader,
+  setLostAckedReader,
+  setOldReadReader,
+} from './learn/exampleTask';
 import { doubleChargesAt } from './learn/interview/doubleCharges';
 import { TaskCard } from './learn/TaskCard';
 import { Tour } from './learn/Tour';
 import { LearnCard } from './learn/interview/LearnCard';
 import {
   doubleChargeMarks,
+  lostWriteMarks,
+  measuresLostWrites,
   measuresOldReads,
   oldReadMarks,
 } from './learn/interview/learnMarks';
+import { lostAckedAt, lostAckedFound } from './learn/interview/lostWrites';
 import { oldReadsFound } from './learn/interview/oldReads';
 import { StartHere } from './learn/interview/StartHere';
 import { LearnPicker } from './learn/interview/LearnPicker';
 import { dismissStart, startDismissed } from './learn/interview/progress';
-import { QUESTIONS, questionById } from './learn/interview/questions';
+import { courseOf, questionById, questionsIn } from './learn/interview/questions';
+import type { Course } from './learn/interview/types';
 import { ringOf } from './learn/interview/session';
 import { useLearn } from './learn/interview/useLearn';
 import { useTour } from './learn/useTour';
@@ -1176,8 +1184,16 @@ export default function App() {
   /** The real incident whose panel is open, by id. Only in the reader's own workspace. */
   const [incidentId, setIncidentId] = useState<string | null>(null);
   const [pathOpen, setPathOpen] = useState(false);
+  /** The design course's questions, for the counts the welcome card and the path quote. */
+  const designQuestions = questionsIn('design');
   /** The list of interview questions. */
   const [learnPickerOpen, setLearnPickerOpen] = useState(false);
+  /** The course the list opens on. */
+  const [learnCourse, setLearnCourse] = useState<Course>('design');
+  const openLearnPicker = useCallback((course: Course = 'design') => {
+    setLearnCourse(course);
+    setLearnPickerOpen(true);
+  }, []);
 
   /**
    * The challenge being attempted, by id, or null for the reader's own
@@ -1472,7 +1488,12 @@ export default function App() {
       {
         label: 'Learn system design',
         icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
-        onSelect: () => setLearnPickerOpen(true),
+        onSelect: () => openLearnPicker('design'),
+      },
+      {
+        label: 'Learn verification',
+        icon: 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM9 12l2 2 4-4',
+        onSelect: () => openLearnPicker('verify'),
       },
       {
         label: 'Learning path',
@@ -1545,7 +1566,7 @@ export default function App() {
           ]
         : []),
     ],
-    [openGlossary, coarse, phone, barCompact],
+    [openGlossary, openLearnPicker, coarse, phone, barCompact],
   );
 
   /**
@@ -1583,9 +1604,14 @@ export default function App() {
       if (engine.readOpLog() === null) engine.startOpLog();
       return oldReadsFound(engine, s.system.timeMs)?.count ?? null;
     });
+    setLostAckedReader((s) => {
+      if (engine.readOpLog() === null) engine.startOpLog();
+      return lostAckedAt(engine, s.system.timeMs);
+    });
     return () => {
       setDoubleChargeReader(null);
       setOldReadReader(null);
+      setLostAckedReader(null);
     };
   }, [engine]);
 
@@ -3954,6 +3980,10 @@ export default function App() {
      was when it closes. Hidden, not ended: its first step says to break it
      on purpose, and that is not a reason to lose it. An incident's panel
      takes the same room. */
+  /** The course of the question on the card, so "All questions" opens that course's list. */
+  const activeCourse: Course = learn.active
+    ? courseOf(learn.active.question)
+    : 'design';
   const learnOpen = learn.active !== null && !breakShown && !incident;
   const learnShown = learnOpen && !(phone && inspectorVisible);
   /* A first-time visitor is asked what they came for before the tour is
@@ -4186,15 +4216,31 @@ export default function App() {
   const learnMarks = useMemo(() => {
     if (!learnShown || !learn.active || !snapshot) return undefined;
     const { step, question, session } = learn.active;
+    // The part where the break the search found bites, lit with the sentence that names it.
+    if (step.prove && session.phase === 'why' && session.found)
+      return new Map([[session.found.node, session.found.text]]);
     const twice = doubleChargeMarks(step, topology, snapshot, question.twiceLabel);
-    if (twice || !measuresOldReads(step)) return twice;
+    if (twice) return twice;
     // The same mark a replay puts on the store that served an old read.
-    if (engine.readOpLog() === null) engine.startOpLog();
-    return oldReadMarks(
-      step,
-      session.phase,
-      oldReadsFound(engine, snapshot.system.timeMs),
-    );
+    if (measuresOldReads(step)) {
+      if (engine.readOpLog() === null) engine.startOpLog();
+      return oldReadMarks(
+        step,
+        session.phase,
+        oldReadsFound(engine, snapshot.system.timeMs),
+      );
+    }
+    // And the one a replay puts on the store that lost a saved write.
+    if (measuresLostWrites(step)) {
+      if (engine.readOpLog() === null) engine.startOpLog();
+      return lostWriteMarks(
+        step,
+        session.phase,
+        lostAckedFound(engine, snapshot.system.timeMs),
+        topology,
+      );
+    }
+    return undefined;
   }, [learnShown, learn.active, topology, snapshot, engine]);
 
   /** The reader's design under a replay, and the replay as it went on. */
@@ -5812,10 +5858,11 @@ export default function App() {
             ) : null}
             {startShown ? (
               <StartHere
-                questionName={QUESTIONS[0]!.name}
-                questionCount={QUESTIONS.length}
-                onStart={() => startLearn(QUESTIONS[0]!.id)}
-                onBrowse={() => setLearnPickerOpen(true)}
+                questionName={designQuestions[0]!.name}
+                questionCount={designQuestions.length}
+                onStart={() => startLearn(designQuestions[0]!.id)}
+                onBrowse={() => openLearnPicker('design')}
+                onVerify={() => openLearnPicker('verify')}
                 onSkip={() => {
                   dismissStart();
                   setStartDone(true);
@@ -5828,7 +5875,7 @@ export default function App() {
                 learn={learn}
                 topology={topology}
                 snapshot={snapshot}
-                onOpenPicker={() => setLearnPickerOpen(true)}
+                onOpenPicker={() => openLearnPicker(activeCourse)}
                 onSheetResize={handleLearnSheetResize}
               />
             ) : null}
@@ -6308,12 +6355,17 @@ export default function App() {
         onLoadExample={handlePathExample}
         onStartChallenge={handleStartChallenge}
         onOpenIncident={handleOpenPathIncident}
-        learn={{ count: QUESTIONS.length, onOpen: () => setLearnPickerOpen(true) }}
+        onStartLesson={startLearn}
+        learn={{
+          count: designQuestions.length,
+          onOpen: () => openLearnPicker('design'),
+        }}
       />
       <LearnPicker
         open={learnPickerOpen}
         onClose={() => setLearnPickerOpen(false)}
         onOpenQuestion={startLearn}
+        course={learnCourse}
       />
     </div>
   );

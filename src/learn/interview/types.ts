@@ -1,3 +1,5 @@
+import type { BreakOptions } from '../../sim/breakit';
+import type { Goal } from '../../sim/challenge';
 import type { FailureKind, FailureOpts, NodeConfig, Topology } from '../../sim/types';
 import type { Cond, Fig, Probe } from '../exampleTask';
 
@@ -29,6 +31,11 @@ export type Fact =
       readonly as: FactFormat;
       readonly peak?: boolean;
       readonly before?: boolean;
+      /**
+       * With `before`: the name of a `peak` fact in the step just before. Its final
+       * value starts this one, so the "from" figure is the one the student was just shown.
+       */
+      readonly carry?: string;
       /** Name of another fact this one may not exceed, such as served against sent. */
       readonly cap?: string;
     }
@@ -129,6 +136,22 @@ export interface Intro {
   readonly framing: { readonly say: string; readonly ref: Ref };
 }
 
+/**
+ * A "Prove it" button: runs the real Can you break it? search on the design as
+ * it stands, for one correctness goal, and says what it measured. A step that
+ * has one sets `watch: []`, `figs: []`, `facts: {}` and `why: ''`: the card
+ * shows the search's own progress while it runs, and the step ticks, with the
+ * result line as its sentence, when the search finishes.
+ */
+export interface Prove {
+  /** The button: "Try to break it". */
+  readonly label: string;
+  /** What must hold, such as `{ metric: 'doubleCharges', max: 0 }`. */
+  readonly goal: Goal;
+  /** Search settings over `LESSON_PROVE_OPTIONS`, such as a smaller budget or fewer kinds of fault. */
+  readonly options?: Partial<BreakOptions>;
+}
+
 export interface LearnStep {
   readonly id: string;
   /** Two or three words, for the step strip. */
@@ -140,6 +163,8 @@ export interface LearnStep {
   /** The part to ring, when the first reading's part is not the story. */
   readonly ring?: string;
   readonly predict?: Predict;
+  /** The one button, when the step runs the search instead of changing the design. */
+  readonly prove?: Prove;
   /** The one button. A step without one starts watching as soon as it opens. */
   readonly act?: { readonly label: string; readonly change: Change };
   readonly watch: readonly Stage[];
@@ -154,8 +179,13 @@ export interface LearnStep {
   readonly wrapUp?: WrapUp;
 }
 
+/** The two courses the picker offers. */
+export type Course = 'design' | 'verify';
+
 export interface Question {
   readonly id: string;
+  /** Which course it belongs to. 'design' when absent. */
+  readonly course?: Course;
   /** "Design a URL shortener" */
   readonly name: string;
   /** One line under the name. */
