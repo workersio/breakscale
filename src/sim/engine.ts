@@ -3739,6 +3739,8 @@ export class Engine implements BehaviourCtx {
     msg.enterMs = this.now;
     msg.hop = req.hop;
     msg.detached = true;
+    msg.key = req.key;
+    msg.isWrite = req.isWrite;
     msg.rid = req.rid;
     msg.path = req.path;
     this.shareBudget(req, msg);
