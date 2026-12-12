@@ -3355,8 +3355,16 @@ export default function App() {
      even at the lowest zoom a card still says what it is at. The rail folds
      for this design and the fit runs again; the reader is told, once, how
      to get it back. A phone's rail is a sheet that starts closed. */
+  const phoneAutoFoldRef = useRef<() => void>(() => {});
   const handleFitClipped = useCallback(() => {
-    if (phone || !libraryOpen) return;
+    if (phone) {
+      // Two frames: the fit has been written and painted before it is measured.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => phoneAutoFoldRef.current()),
+      );
+      return;
+    }
+    if (!libraryOpen) return;
     setRailMadeRoom(true);
     setFitNonce((n) => n + 1);
     say(
@@ -4017,15 +4025,50 @@ export default function App() {
     !breakShown &&
     !incident &&
     !learn.active;
-  const taskOpen = taskShown && !taskView.hidden && !(phone && inspectorVisible);
+  /* A phone's card that still sits over the diagram once it is framed as far
+     out as the cards read at folds itself, once for each design and step.
+     The reader can open it again (see phoneAutoFoldRef). */
+  const [taskAutoFold, setTaskAutoFold] = useState<string | null>(null);
+  const autoFoldedRef = useRef(new Set<string>());
+  const taskKey =
+    taskView.kind !== 'none' ? `task:${taskView.task.presetId}:${exampleRun}` : '';
+  const taskAutoFolded = phone && taskShown && taskAutoFold === taskKey;
+  const taskOpen =
+    taskShown && !taskView.hidden && !taskAutoFolded && !(phone && inspectorVisible);
   /* A phone's lesson or task card folds to one line, on request or while a
      sheet is open over the foot of the screen, and the diagram is framed in
      what that frees (see .has-peek in App.phone.css). */
   const sheetOpen = phone && (libraryOpen || (layout.metrics && snapshot !== null));
   const [learnFolded, setLearnFolded] = useState(false);
   const learnPeeked = learnShown && phone && (learnFolded || sheetOpen);
-  const taskPeeked = taskShown && phone && (taskView.hidden || sheetOpen);
+  const taskPeeked =
+    taskShown && phone && (taskView.hidden || taskAutoFolded || sheetOpen);
   const hasPeek = learnPeeked || taskPeeked;
+  const learnKey = learn.active
+    ? `learn:${learn.active.question.id}:${learn.active.session.step}`
+    : '';
+  useEffect(() => {
+    phoneAutoFoldRef.current = () => {
+      const open =
+        (learnShown && !learnPeeked && !learn.active?.intro) ||
+        (taskOpen && !taskPeeked);
+      const key = learnShown ? learnKey : taskKey;
+      if (!phone || !open || autoFoldedRef.current.has(key)) return;
+      const card = document.querySelector('.app-body .card-float.task-card');
+      if (!card) return;
+      const c = card.getBoundingClientRect();
+      const under = [...document.querySelectorAll('[data-hit="node"]')].some((n) => {
+        const r = n.getBoundingClientRect();
+        return (
+          r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top
+        );
+      });
+      if (!under) return;
+      autoFoldedRef.current.add(key);
+      if (learnShown) setLearnFolded(true);
+      else setTaskAutoFold(key);
+    };
+  });
   /* A brief, an outage or a task card takes a corner of the canvas as it
      opens, so the diagram is framed again in what is left. Loading a design
      frames it already; this is for the card that comes after, as the task
@@ -5931,13 +5974,14 @@ export default function App() {
                 topology={topology}
                 snapshot={snapshot}
                 selectedId={tourSubject}
-                squeezed={phone && (inspectorVisible || sheetOpen)}
+                squeezed={phone && (inspectorVisible || sheetOpen || taskAutoFolded)}
                 onSheetResize={handleTaskCardResize}
                 next={taskNext}
                 onSetLoad={handleRpsChange}
                 onSelect={(id) => setSelectedIds(new Set([id]))}
                 onHide={(hide) => {
                   exampleTask.setHidden(taskView.task.presetId, hide);
+                  if (!hide) setTaskAutoFold(null);
                   // On a phone the settings sheet is what folded it, so
                   // showing the task again puts that sheet away.
                   if (!hide && phone && inspectorVisible) setSelectedIds(new Set());

@@ -35,6 +35,12 @@
     );
   }
 
+  /* "Find the problem" is a 44px button at the canvas's top left, so the
+     frame starts under it and the first row of nodes is never beneath it. */
+  .app-body:has(.fp) .stage-canvas > .stage-safe {
+    top: calc(var(--sp-3) + 44px + var(--sp-2));
+  }
+
   /* A lesson or task card folded to its one line (see LearnCard and
      TaskCard) sits on the tab bar, and a sheet that opens stands on it:
      the card says where the student is while the sheet does its work, and
