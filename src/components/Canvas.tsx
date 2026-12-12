@@ -104,12 +104,16 @@ import {
   DETAIL_ZOOM,
   FIT_MIN_EXPLICIT,
   MINIMAL_ZOOM,
-  clearOfChrome,
+  easeOut,
+  fitRoom,
+  lerpView,
+  mayRefit,
+  REFIT_MS,
   detailBand,
   fitClips,
   fitViewport,
 } from './fit';
-import type { FitRect } from './fit';
+import type { FitHow, FitRect } from './fit';
 import { REVEAL_PAD, revealPan } from './reveal';
 import type { RevealBox, RevealPan } from './reveal';
 import { TITLE_GAP, keepsInView, titleClearPan } from './titleClear';
@@ -2288,6 +2292,25 @@ const NOTE_HANDLES = [
 const SEC_LABEL_STYLE: TextStyle = { size: 12, weight: 550, family: 'sans' };
 const SEC_LABEL_PAD_X = 10;
 const SEC_LABEL_H = 24;
+
+/** Does `bounds`, drawn with `view`, sit wholly inside `room`? */
+function boundsInRoom(
+  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  view: { k: number; x: number; y: number },
+  room: { left: number; top: number; width: number; height: number },
+  surface: { left: number; top: number },
+): boolean {
+  const l = view.x + bounds.minX * view.k + surface.left;
+  const r = view.x + bounds.maxX * view.k + surface.left;
+  const t = view.y + bounds.minY * view.k + surface.top;
+  const b = view.y + bounds.maxY * view.k + surface.top;
+  return (
+    l >= room.left - 0.5 &&
+    r <= room.left + room.width + 0.5 &&
+    t >= room.top - 0.5 &&
+    b <= room.top + room.height + 0.5
+  );
+}
 
 /** Controls floating over the canvas that a fit keeps the diagram clear of
  *  (see clearOfChrome in fit.ts). */
@@ -6368,8 +6391,48 @@ export default function Canvas({
     explicit: boolean;
     whole: boolean;
   } | null>(null);
+  /**
+   * The glide of a panel-driven refit: the camera eases to the new frame
+   * instead of jumping, so the diagram visibly makes room for the panel.
+   * `frame` is the last view the glide set; if the camera is anywhere else
+   * the reader has taken it, and the glide lets go.
+   */
+  const glideRef = useRef<{ raf: number; frame: Viewport | null } | null>(null);
+  const stopGlide = useCallback(() => {
+    if (glideRef.current) cancelAnimationFrame(glideRef.current.raf);
+    glideRef.current = null;
+  }, []);
+  const glideTo = useCallback(
+    (to: Viewport) => {
+      stopGlide();
+      const from = viewRef.current;
+      if (reducedMotion || (from.k === to.k && from.x === to.x && from.y === to.y)) {
+        setView(to);
+        return;
+      }
+      const t0 = performance.now();
+      const state: { raf: number; frame: Viewport | null } = { raf: 0, frame: null };
+      glideRef.current = state;
+      const step = (now: number) => {
+        if (glideRef.current !== state) return;
+        if (state.frame && viewRef.current !== state.frame) {
+          glideRef.current = null;
+          return;
+        }
+        const t = Math.min(1, (now - t0) / REFIT_MS);
+        const v = t >= 1 ? to : lerpView(from, to, easeOut(t));
+        state.frame = v;
+        setView(v);
+        if (t >= 1) glideRef.current = null;
+        else state.raf = requestAnimationFrame(step);
+      };
+      state.raf = requestAnimationFrame(step);
+    },
+    [reducedMotion, stopGlide],
+  );
+  useEffect(() => stopGlide, [stopGlide]);
   const fitTo = useCallback(
-    (nodes: readonly SimNode[], explicit = false): boolean => {
+    (nodes: readonly SimNode[], explicit = false, glide = false): boolean => {
       const rects = visibleRect();
       if (!rects || nodes.length === 0) return false;
       // Scale and centring both use the VISIBLE rect (see fitViewport), so a
@@ -6416,21 +6479,42 @@ export default function Canvas({
         const chrome = [...document.querySelectorAll(FIT_CLEAR)].map((el) =>
           el.getBoundingClientRect(),
         );
-        room = clearOfChrome(rects.view, chrome, {
-          w: all.maxX - all.minX,
-          h: all.maxY - all.minY,
-        });
+        room = fitRoom(
+          rects.view,
+          chrome,
+          { w: all.maxX - all.minX, h: all.maxY - all.minY },
+          rects.surface.width,
+        );
       }
-      const how = { explicit, narrow: narrowFit };
+      let how: FitHow = { explicit, narrow: narrowFit };
+      const deepHow: FitHow = { ...how, deep: true };
       let next = fitViewport(bounds, rects.surface, room, how);
       if (!next) return false;
-      // Clearing the controls must not push cards off the screen: a card
-      // under the ledger can still be seen, one past the edge cannot.
-      if (room !== rects.view && fitClips(bounds, room, next.k)) {
+      // What the shell hears: the diagram runs past the room even at the
+      // lowest zoom a card still reads at, so it may fold a rail.
+      let clipped = fitClips(bounds, room, next.k);
+      // Clearing the controls must not push cards off the screen. Before a
+      // card goes under one, go further out: it still names itself there.
+      // Only a diagram that clips even then falls back to the whole view.
+      if (room !== rects.view && clipped) {
         const plain = fitViewport(bounds, rects.surface, rects.view, how);
-        if (plain && !fitClips(bounds, rects.view, plain.k)) {
+        const plainClips = !plain || fitClips(bounds, rects.view, plain.k);
+        const deep = fitViewport(bounds, rects.surface, room, deepHow);
+        if (deep && !fitClips(bounds, room, deep.k)) {
+          next = deep;
+          how = deepHow;
+          clipped = plainClips;
+        } else if (plain && !plainClips) {
           room = rects.view;
           next = plain;
+          clipped = false;
+        }
+      }
+      if (clipped) {
+        const deep = fitViewport(bounds, rects.surface, room, deepHow);
+        if (deep && !fitClips(bounds, room, deep.k)) {
+          next = deep;
+          how = deepHow;
         }
       }
       if (
@@ -6440,17 +6524,34 @@ export default function Canvas({
         all.maxY !== bounds.maxY
       ) {
         const withNotes = fitViewport(all, rects.surface, room, how);
-        if (withNotes && detailBand(withNotes.k) === detailBand(next.k))
+        /* A note is only worth framing while the cards stay inside the room.
+           At the floor the notes' frame can run past it, and the cards ride
+           out with it: full-stack had its last column under the task card. */
+        if (
+          withNotes &&
+          detailBand(withNotes.k) === detailBand(next.k) &&
+          boundsInRoom(bounds, withNotes, room, rects.surface)
+        )
           next = withNotes;
       }
       // The surface size this fit was framed for, so the resize observer can
       // tell a real resize from the size it was already fitted to.
       fittedSizeRef.current = { w: rects.surface.width, h: rects.surface.height };
       lastFitRef.current = { view: next, explicit, whole };
-      setView(next);
-      return fitClips(bounds, room, next.k);
+      if (glide) glideTo(next);
+      else {
+        stopGlide();
+        // The ref is synced only after the next render, and effects that run
+        // in this same commit read it (a task's spotlight pans the ringed
+        // part into view). Left stale they panned from the OLD view and
+        // overwrote this fit: multi-region opened at 100% with its left edge
+        // under the components rail.
+        viewRef.current = next;
+        setView(next);
+      }
+      return clipped;
     },
-    [visibleRect, narrowFit],
+    [visibleRect, narrowFit, glideTo, stopGlide],
   );
 
   /**
@@ -6720,6 +6821,49 @@ export default function Canvas({
       ro.disconnect();
     };
   }, []);
+
+  const fitToRef = useRef(fitTo);
+  useEffect(() => {
+    fitToRef.current = fitTo;
+  }, [fitTo]);
+
+  /**
+   * A panel opened or closed (the uncovered-canvas sentinel changed size
+   * while the surface did not): glide the whole-diagram fit to the room it
+   * now has, so the diagram never sits under a panel that arrived after it
+   * and does not leave a gap where one went. Skipped as soon as the reader
+   * has panned or zoomed (see mayRefit), and while a gesture is in flight.
+   * A resize of the window is the surface observer's, not this one's.
+   */
+  useEffect(() => {
+    const el = visibleRef?.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let raf = 0;
+    let seen: string | null = null;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      const key = `${r.left}|${r.top}|${r.width}|${r.height}`;
+      const first = seen === null;
+      seen = key;
+      if (first) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (pendingRef.current) return;
+        const box = surfaceRef.current?.getBoundingClientRect();
+        const fitted = fittedSizeRef.current;
+        if (!box || (fitted && (fitted.w !== box.width || fitted.h !== box.height)))
+          return;
+        const last = lastFitRef.current;
+        if (!mayRefit(last, viewRef.current, glideRef.current?.frame ?? null)) return;
+        fitToRef.current(topoRef.current.nodes, last?.explicit ?? false, true);
+      });
+    });
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [visibleRef]);
 
   const zoomBy = useCallback(
     (factor: number) => zoomCentered((k) => k * factor),

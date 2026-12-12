@@ -285,7 +285,7 @@ interface LayoutPrefs {
 export const PANEL_LIMITS = {
   railW: { min: 180, max: 420, base: 224 },
   insW: { min: 260, max: 520, base: 320 },
-  stripH: { min: 140, max: 420, base: 220 },
+  stripH: { min: 140, max: 420, base: 351 },
 } as const;
 
 export type PanelKey = keyof typeof PANEL_LIMITS;
@@ -357,6 +357,8 @@ function isPhoneServer(): boolean {
   return false;
 }
 
+const LEGACY_STRIP_BASE = 220;
+
 const DEFAULT_LAYOUT: LayoutPrefs = {
   library: true,
   metrics: false,
@@ -394,7 +396,13 @@ function loadLayout(): LayoutPrefs {
       metrics: typeof p.metrics === 'boolean' ? p.metrics : base.metrics,
       railW: clampPanel('railW', p.railW),
       insW: clampPanel('insW', p.insW),
-      stripH: clampPanel('stripH', p.stripH),
+      /* 220 was the old default and is what every layout saved before the
+         strip was sized to its charts carries. Nobody chose it, so it moves
+         to the new default instead of keeping the charts scrolling. */
+      stripH:
+        p.stripH === LEGACY_STRIP_BASE
+          ? PANEL_LIMITS.stripH.base
+          : clampPanel('stripH', p.stripH),
     };
   } catch {
     // Blocked or corrupt storage: the default layout, never a crash.

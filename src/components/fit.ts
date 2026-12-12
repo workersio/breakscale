@@ -119,6 +119,13 @@ export interface FitHow {
    * phone, so the shell says so.
    */
   narrow?: boolean;
+  /**
+   * Go as far out as the phone does (FIT_MIN_NARROW) to fit. Asked for only
+   * when the usual floor would leave part of the diagram under a panel or a
+   * control: a card out there still names itself and shows its number (see
+   * FIT_MIN_NARROW), and that beats a card hidden under a button.
+   */
+  deep?: boolean;
 }
 
 /**
@@ -165,6 +172,7 @@ export function fitViewport(
       raw = rawFit(bw, bh, view, margin);
     }
   }
+  if (how.deep) floor = Math.min(floor, FIT_MIN_NARROW);
   if (how.explicit) floor = Math.min(floor, FIT_MIN_EXPLICIT);
   const k = Math.min(FIT_MAX, Math.max(floor, raw));
   // Past the view itself, not merely into the margin: a diagram that only
@@ -254,6 +262,89 @@ export function clearOfChrome(
   }
   if (r - l < view.width / 2 || b - t < view.height / 2) return view;
   return { left: l, top: t, width: r - l, height: b - t };
+}
+
+/**
+ * Below this surface width the controls along the canvas's foot (the Key,
+ * the ledger and the zoom row) stop sharing a line and stack, and the
+ * diagram has no spare corner to tuck them into. The fit gives that whole
+ * band up instead of clearing each control on its own.
+ */
+export const BAND_BREAKPOINT = 900;
+
+/**
+ * `view` with the foot band taken out: everything from the top of the
+ * highest control in the lower half of `view` down, plus the usual air.
+ * Controls above the midline are left to clearOfChrome. A band that would
+ * leave less than half the height returns `view` as it was.
+ */
+export function reserveBottomBand(
+  view: FitRect,
+  chrome: readonly ScreenBox[],
+): FitRect {
+  const mid = view.top + view.height / 2;
+  const bottom = view.top + view.height;
+  let top = bottom;
+  for (const c of chrome) {
+    if (c.right <= c.left || c.bottom <= c.top) continue;
+    if (c.right <= view.left || c.left >= view.left + view.width) continue;
+    if (c.bottom <= mid || c.top >= bottom) continue;
+    // A control that straddles the midline belongs to the top: it is
+    // cleared by clearOfChrome, which can also push a side in.
+    if ((c.top + c.bottom) / 2 < mid) continue;
+    top = Math.min(top, c.top);
+  }
+  if (top >= bottom) return view;
+  const height = top - CHROME_GAP - view.top;
+  if (height < view.height / 2) return view;
+  return { left: view.left, top: view.top, width: view.width, height };
+}
+
+/**
+ * The room a fit frames the diagram in: `view` less the foot band on a
+ * surface narrower than BAND_BREAKPOINT, less each control still over it.
+ * A phone (`narrow`) frames its own, in fit.ts and the shell's sheets.
+ */
+export function fitRoom(
+  view: FitRect,
+  chrome: readonly ScreenBox[],
+  size: { w: number; h: number },
+  surfaceWidth: number,
+): FitRect {
+  const base = surfaceWidth < BAND_BREAKPOINT ? reserveBottomBand(view, chrome) : view;
+  return clearOfChrome(base, chrome, size);
+}
+
+/** How long a panel-driven refit takes. */
+export const REFIT_MS = 180;
+
+/** Ease-out cubic: fast off the mark, settling into the frame. */
+export function easeOut(t: number): number {
+  const u = 1 - Math.min(1, Math.max(0, t));
+  return 1 - u * u * u;
+}
+
+/** The view part-way from `a` to `b`; `t` is already eased. */
+export function lerpView(a: FitView, b: FitView, t: number): FitView {
+  return {
+    k: a.k + (b.k - a.k) * t,
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+  };
+}
+
+/**
+ * May a panel opening or closing re-aim the camera? Only when the reader
+ * has not moved it since the last whole-diagram fit: `current` is still the
+ * view that fit set, or a frame of the glide toward it (`frame`).
+ */
+export function mayRefit(
+  last: { view: FitView; whole: boolean } | null,
+  current: FitView,
+  frame: FitView | null,
+): boolean {
+  if (!last || !last.whole) return false;
+  return current === last.view || (frame !== null && current === frame);
 }
 
 /** How much a card shows at zoom `k`: 2 everything, 1 a glance line, 0 its name. */
