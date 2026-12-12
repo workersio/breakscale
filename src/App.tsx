@@ -2014,15 +2014,28 @@ export default function App() {
     const stage = stageSafeRef.current?.parentElement;
     if (height === null) {
       stage?.style.removeProperty('--learn-sheet-h');
+      stage?.style.removeProperty('--task-card-h');
       learnSheetRef.current = null;
       return;
     }
     stage?.style.setProperty('--learn-sheet-h', `${height}px`);
+    stage?.style.setProperty('--task-card-h', `${height}px`);
     const was = learnSheetRef.current;
     learnSheetRef.current = height;
     if (phoneRef.current && (was === null || Math.abs(was - height) >= 8)) {
       setFitNonce((n) => n + 1);
     }
+  }, []);
+
+  /**
+   * The task card's size, kept on the stage the same way. A portrait tablet
+   * frames the diagram below the card and a phone above it, and both read
+   * its real height rather than the tallest it could be.
+   */
+  const handleTaskCardResize = useCallback((height: number | null) => {
+    const stage = stageSafeRef.current?.parentElement;
+    if (height === null) stage?.style.removeProperty('--task-card-h');
+    else stage?.style.setProperty('--task-card-h', `${height}px`);
   }, []);
 
   /**
@@ -4004,6 +4017,14 @@ export default function App() {
     !incident &&
     !learn.active;
   const taskOpen = taskShown && !taskView.hidden && !(phone && inspectorVisible);
+  /* A phone's lesson or task card folds to one line, on request or while a
+     sheet is open over the foot of the screen, and the diagram is framed in
+     what that frees (see .has-peek in App.phone.css). */
+  const sheetOpen = phone && (libraryOpen || (layout.metrics && snapshot !== null));
+  const [learnFolded, setLearnFolded] = useState(false);
+  const learnPeeked = learnShown && phone && (learnFolded || sheetOpen);
+  const taskPeeked = taskShown && phone && (taskView.hidden || sheetOpen);
+  const hasPeek = learnPeeked || taskPeeked;
   /* A brief, an outage or a task card takes a corner of the canvas as it
      opens, so the diagram is framed again in what is left. Loading a design
      frames it already; this is for the card that comes after, as the task
@@ -5715,7 +5736,8 @@ export default function App() {
           (metricsVisible ? ' has-metrics' : '') +
           (challenge || breakShown || incident ? ' has-challenge' : '') +
           (taskOpen || learnShown ? ' has-task' : '') +
-          (learnShown ? ' has-learn' : '')
+          (learnShown ? ' has-learn' : '') +
+          (hasPeek ? ' has-peek' : '')
         }
         /* The three panel sizes, written here because .app-body is where the
            slots and the strip's insets all read them from. A drag rewrites
@@ -5877,6 +5899,13 @@ export default function App() {
                 snapshot={snapshot}
                 onOpenPicker={() => openLearnPicker(activeCourse)}
                 onSheetResize={handleLearnSheetResize}
+                folded={learnPeeked}
+                onFold={(fold, byHand) => {
+                  setLearnFolded(fold);
+                  // Opened by hand over a sheet: the sheet goes, the card is read.
+                  if (!fold && byHand && sheetOpen)
+                    setLayout((l) => ({ ...l, library: false, metrics: false }));
+                }}
               />
             ) : null}
             {tourShown ? (
@@ -5901,7 +5930,8 @@ export default function App() {
                 topology={topology}
                 snapshot={snapshot}
                 selectedId={tourSubject}
-                squeezed={phone && inspectorVisible}
+                squeezed={phone && (inspectorVisible || sheetOpen)}
+                onSheetResize={handleTaskCardResize}
                 next={taskNext}
                 onSetLoad={handleRpsChange}
                 onSelect={(id) => setSelectedIds(new Set([id]))}
@@ -5910,6 +5940,8 @@ export default function App() {
                   // On a phone the settings sheet is what folded it, so
                   // showing the task again puts that sheet away.
                   if (!hide && phone && inspectorVisible) setSelectedIds(new Set());
+                  if (!hide && sheetOpen)
+                    setLayout((l) => ({ ...l, library: false, metrics: false }));
                 }}
                 onReload={() => {
                   const p = PRESETS.find((x) => x.id === taskView.task.presetId);

@@ -56,6 +56,12 @@
 }
 
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .cv-cues {
+    --cue-fit-w: 44px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .cv-cue-fit {
     display: inline-flex;
   }

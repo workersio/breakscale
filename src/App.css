@@ -1439,7 +1439,7 @@
     flex: 1 1 100%;
     max-width: none;
     border-top: var(--bw) solid var(--border);
-    padding-block: var(--sp-2);
+    padding-block: var(--sp-1);
   }
 
   .app-tagline,

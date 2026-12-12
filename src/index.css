@@ -190,6 +190,8 @@
   --shadow-sm: 0 1px 2px rgba(60, 50, 40, 0.16);
   --shadow-md: 0 1px 2px rgba(60, 50, 40, 0.05), 0 4px 10px rgba(60, 50, 40, 0.07);
   --shadow-lg: 0 2px 4px rgba(60, 50, 40, 0.05), 0 12px 28px rgba(60, 50, 40, 0.1);
+  /* Cast upward: for a row stuck to the foot of a scrolling card. */
+  --shadow-up: 0 -6px 8px -6px rgba(60, 50, 40, 0.22);
 
   /* The highlight a light sweep carries across a surface. Warm-neutral like
      the shadows, and a DARK wash here because the light theme's chrome is
@@ -799,6 +801,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.44);
   --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.36), 0 12px 28px rgba(0, 0, 0, 0.52);
+  --shadow-up: 0 -6px 8px -6px rgba(0, 0, 0, 0.6);
   --scrim: rgba(0, 0, 0, 0.56);
   /* Inverted for the dark ground: a light wash, where the light theme uses
      a dark one. */
@@ -1010,6 +1013,7 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.44);
     --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.36), 0 12px 28px rgba(0, 0, 0, 0.52);
+    --shadow-up: 0 -6px 8px -6px rgba(0, 0, 0, 0.6);
     --scrim: rgba(0, 0, 0, 0.56);
     --sheen: rgba(255, 255, 255, 0.16);
 
@@ -1898,6 +1902,13 @@ h4 {
   }
 }
 
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 /* Disabled. Opacity alone would drag the label under 4.5:1, so the disabled
    state is expressed with real tokens and keeps its contrast. */
 .btn:disabled {
@@ -1970,6 +1981,12 @@ h4 {
    shared coarse block it lost to that rule's 32px by source order and never
    applied. */
 @media (pointer: coarse) {
+  .slider {
+    height: 44px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .slider {
     height: 44px;
   }

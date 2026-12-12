@@ -1384,7 +1384,8 @@ button.traffic-multiple[aria-expanded='true'] {
      entire lesson of this control, and the slider is directly beneath the
      figure it changes. */
   .traffic {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--sp-1) var(--sp-3);
   }
@@ -1403,12 +1404,11 @@ button.traffic-multiple[aria-expanded='true'] {
   }
 
   .traffic-load-head {
-    flex: 0 1 auto;
+    grid-area: 1 / 1;
     flex-direction: row;
     align-items: baseline;
     gap: var(--sp-2);
     min-width: 0;
-    order: 0;
   }
 
   /* The caption is the one thing that goes. "OFFERED LOAD" above a slider
@@ -1434,14 +1434,20 @@ button.traffic-multiple[aria-expanded='true'] {
      right. With the transport on the value line the three no longer fit
      beside the load and p99, so they wrapped onto a line of their own and
      the control stood 162px tall. Paired with the slider it is about 100. */
+  /* The second line is the slider and the transport, 44px tall and no
+     more: four 44px buttons and a slider with its scale marks beneath it.
+     A grid, because the old flex-basis arithmetic wrapped the transport onto
+     a third line when the speed button joined it (162px tall). */
   .traffic-load-track {
-    /* The width left once the transport (a 48px play button, two 44px touch
-       buttons, two 4px gaps) and one column gap are taken, plus 4px of
-       slack. A basis this wide can never fit beside the readouts, so the
-       track always starts the second line. */
-    flex: 1 1 calc(100% - 164px);
+    grid-area: 2 / 1;
     min-width: 0;
-    order: 1;
+    /* The scale marks sit in the slider's own 44px, under the thumb, so the
+       line is 48px and not 56. */
+    padding-bottom: 4px;
+  }
+
+  .traffic-scale {
+    bottom: 0;
   }
 
   /* p99 shares the load figure's line, pushed right. */
@@ -1451,7 +1457,7 @@ button.traffic-multiple[aria-expanded='true'] {
     gap: var(--sp-3);
     min-width: 0;
     margin-left: auto;
-    order: 0;
+    grid-area: 1 / 2;
   }
 
   .traffic-metric {
@@ -1465,9 +1471,15 @@ button.traffic-multiple[aria-expanded='true'] {
   }
 
   .traffic-actions {
-    flex: none;
-    order: 1;
+    grid-area: 2 / 2;
     gap: var(--sp-1);
+  }
+
+  /* The load line is 24px of text; the 44px buttons in it (the multiplier
+     and the step buttons) lend their reach to the line above and below
+     instead of making it taller. */
+  .traffic-load-readout .btn {
+    margin-block: -8px;
   }
 
   .traffic-actions .btn {
@@ -1757,6 +1769,18 @@ button.traffic-multiple[aria-expanded='true'] {
 /* Touch targets: the name field, number boxes and fault selects were 32 to
    36px tall. */
 @media (pointer: coarse) {
+  .ins-title,
+  .ins-number,
+  .ins-stepper {
+    min-height: 44px;
+  }
+
+  .ins-step {
+    width: 44px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .ins-title,
   .ins-number,
   .ins-stepper {

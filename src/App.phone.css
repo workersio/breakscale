@@ -30,7 +30,25 @@
   }
 
   .app-body.has-inspector .stage-canvas > .stage-safe {
-    bottom: calc(var(--ins-sheet-h) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(
+      var(--ins-sheet-h) + env(safe-area-inset-bottom, 0px) + var(--peek-h, 0px)
+    );
+  }
+
+  /* A lesson or task card folded to its one line (see LearnCard and
+     TaskCard) sits on the tab bar, and a sheet that opens stands on it:
+     the card says where the student is while the sheet does its work, and
+     neither covers the other. 44px of line, 8px of air, 4px under it. */
+  .app-body.has-peek {
+    --peek-h: 56px;
+  }
+
+  .app-slot-left,
+  .app-slot-right,
+  .app-slot-bottom {
+    bottom: calc(
+      var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + var(--peek-h, 0px)
+    );
   }
 
   /* Toasts drop from under the header, a row down so they clear "Find the
@@ -107,6 +125,7 @@
      over its caption, as on a desktop, so both stay named in the width of
      the figure and the slider keeps the rest. */
   .traffic {
+    display: flex;
     flex-wrap: nowrap;
   }
 

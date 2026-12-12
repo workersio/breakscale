@@ -586,6 +586,11 @@
   }
 }
 
+/* The fold's button is for a phone; a desktop card has the room. */
+.learn-collapse {
+  display: none;
+}
+
 /* A phone's card scrolls, so what moves the student on stays in reach: the
    head and strip stay at the top, the buttons at the bottom. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
@@ -616,6 +621,57 @@
     z-index: 1;
     padding-block: var(--sp-2);
     background: var(--surface);
+    /* A hairline and a soft edge above it, so the row reads as floating
+       over the text it covers instead of as the last line of it. */
+    border-top: var(--bw) solid var(--border);
+    box-shadow: var(--shadow-up);
+  }
+
+  /* The fold: the card down to its line, so the diagram has the room. */
+  .learn-collapse {
+    display: inline-flex;
+  }
+
+  .learn-card.learn-peek {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .learn-peek-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--sp-4);
+    font: inherit;
+    color: var(--text);
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .learn-peek-step {
+    flex: none;
+    font-size: var(--fs-sm);
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .learn-peek-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--fw-med);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .learn-peek-btn svg {
+    flex: none;
+    color: var(--text-dim);
   }
 }
 
@@ -623,6 +679,8 @@
 .learn-card .btn {
   max-width: 100%;
   height: auto;
+  /* 44 on a phone, where index.css sets the touch floor; this rule has the
+     higher specificity and would otherwise take it back. */
   min-height: 32px;
   white-space: normal;
   text-align: left;
@@ -674,5 +732,40 @@
 
   .start-here .start-here-text {
     font-size: var(--fs-md, var(--fs-base));
+  }
+}
+
+@media (pointer: coarse) {
+  .learn-card .btn-primary,
+  .learn-card .btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .learn-card .btn-primary,
+  .learn-card .btn {
+    min-height: 44px;
+  }
+}
+
+/* A link inside a sentence keeps its line, and lends the 44px a finger
+   needs above and below it: padding for the reach, an equal negative margin
+   so the line does not grow. */
+@media (pointer: coarse) {
+  .learn-link,
+  .start-here-link {
+    display: inline-block;
+    padding-block: 15px;
+    margin-block: -15px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .learn-link,
+  .start-here-link {
+    display: inline-block;
+    padding-block: 15px;
+    margin-block: -15px;
   }
 }

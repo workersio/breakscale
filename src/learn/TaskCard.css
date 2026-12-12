@@ -67,18 +67,37 @@
 /* A tablet held upright has height to spare and little width. Beside the
    card the fit had about 440px of an 820px screen, and the part a step was
    about sat under the card or under the off-screen cue. There the diagram
-   is framed below the card instead, across the whole width. The card's
-   height is its tallest at that width (measured 312 to 420px), so the
-   frame does not move as steps tick. */
+   is framed below the card instead, across the whole width. The card's own
+   measured height (--task-card-h, App.tsx) sets where the frame starts, with
+   440px as the stand-in until it lands: framed under the tallest the card
+   can be, a 760x800 screen left the diagram a 140px band. */
 @media (min-width: 721px) and (max-width: 1100px) and (orientation: portrait) {
   .app-body {
     --task-tablet-h: 440px;
   }
 
+  /* The card takes the width of the screen, so its sentences run two lines
+     where 340px made them four, and it keeps only the step in hand, as a
+     phone's does (the count in its head says where that is). Both take
+     about a third off its height, and that is height the diagram gets back. */
+  .app-body:not(.has-inspector) .task {
+    left: var(--sp-3);
+    align-items: stretch;
+  }
+
+  .app-body:not(.has-inspector) .task-card {
+    width: auto;
+  }
+
+  .app-body:not(.has-inspector) .task-step:not([data-at='now']) {
+    display: none;
+  }
+
   .app-body.has-task:not(.has-inspector) .stage-safe {
     right: 0;
     top: calc(
-      var(--bar-clear) + 32px + var(--sp-2) + var(--task-tablet-h) + var(--sp-3)
+      var(--bar-clear) + 32px + var(--sp-2) + var(--task-card-h, var(--task-tablet-h)) +
+        var(--sp-3)
     );
   }
 }
@@ -250,8 +269,28 @@
   }
 
   /* Right, clear of the sheet's own buttons, which sit at its left. */
+  /* Folded, the card is one line: its name and where the student is in
+     it, across the foot, as tall as a finger. */
   .task-chip {
-    align-self: flex-end;
+    align-self: stretch;
+    justify-content: flex-start;
+    gap: var(--sp-3);
+    width: 100%;
+    min-height: 44px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* The goal, from the attribute, so the chip's text stays what it says. */
+  .task-chip::after {
+    content: attr(data-goal);
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-dim);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .task-card {
@@ -281,7 +320,13 @@
   /* The canvas fit leaves the card's room free, as it does for a brief on
      a desktop: the diagram sits above it, not under it. */
   .app-body.has-task .stage-safe {
-    bottom: calc(var(--task-phone-h) + var(--sp-2));
+    bottom: calc(var(--task-card-h, var(--task-phone-h)) + var(--sp-2) * 2);
+  }
+
+  /* Folded to its line, or put aside by a sheet: the frame keeps only that
+     line (--peek-h). */
+  .app-body.has-peek:not(.has-task):not(.has-inspector) .stage-safe {
+    bottom: var(--peek-h);
   }
 
   .task-fig-v {
@@ -290,6 +335,25 @@
 
   .app-body:has(.task-card) .wh {
     display: none;
+  }
+
+  /* The first-visit card is a bottom sheet, as Share and Settings are:
+     flush to both edges, square at the foot where it meets the tab bar, and
+     rounded only where it meets the diagram. Floating with a margin all
+     round it read as a dialog stuck on the canvas. */
+  .task.start-welcome,
+  .app-body.has-inspector .task.start-welcome {
+    left: 0;
+    right: 0;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+    max-height: 62dvh;
+  }
+
+  .start-here {
+    border-bottom: 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    padding-bottom: var(--sp-4);
+    box-shadow: var(--shadow-lg);
   }
 }
 
