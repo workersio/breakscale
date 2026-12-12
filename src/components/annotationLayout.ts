@@ -40,7 +40,7 @@ export interface NoteSizeSpec {
 }
 
 /** The weight a bolded note takes, whatever its size sets otherwise. */
-export const NOTE_BOLD_WEIGHT = 650;
+export const NOTE_BOLD_WEIGHT = 700;
 
 export const NOTE_SIZES: Record<Note['size'], NoteSizeSpec> = {
   sm: { font: 12, line: 17, weight: 450 },

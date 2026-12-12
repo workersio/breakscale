@@ -67,7 +67,13 @@ describe('title roles', () => {
       'components/Canvas.css',
       'components/Share.css',
     ]) {
-      expect(read(f), f).not.toMatch(/font-weight:\s*(500|600|700)\b/);
+      // A bold note is the user's own bold, measured by NOTE_BOLD_WEIGHT in
+      // annotationLayout.ts, so it stays a literal 700 that matches it.
+      const css = read(f).replace(
+        /\.(cv-format-bold|cv-note\.is-bold \.cv-note-text) \{\n  font-weight: 700;/g,
+        '',
+      );
+      expect(css, f).not.toMatch(/font-weight:\s*(500|600|700)\b/);
     }
   });
 

@@ -313,7 +313,7 @@ describe('textWysiwyg: geometry', () => {
     expect(el.className).toContain('is-bold');
     expect(el.dataset.font).toBe('hand');
     expect(el.dataset.tone).toBe('3');
-    expect(el.style.font).toContain('650');
+    expect(el.style.font).toContain('700');
     expect(el.style.lineHeight).toBe(`${NOTE_SIZES.lg.line}px`);
   });
 });

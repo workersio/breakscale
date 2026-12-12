@@ -1314,7 +1314,7 @@
 }
 
 .cv-format-bold {
-  font-weight: var(--fw-num);
+  font-weight: 700;
 }
 
 .cv-format-italic {
@@ -2032,7 +2032,7 @@
 /* Bold. Set here as well as in the measurement, or the paint and the wrap
    disagree and the text overruns the box it was wrapped to. */
 .cv-note.is-bold .cv-note-text {
-  font-weight: var(--fw-num);
+  font-weight: 700;
 }
 
 .cv-note.is-italic .cv-note-text {
