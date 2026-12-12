@@ -4,6 +4,7 @@ import type { SimSnapshot, Topology } from '../sim/types';
 import { toneClass } from '../components/format';
 import { figViews, probeValue, type TaskAction, type TaskStep } from './exampleTask';
 import type { TaskView } from './useExampleTask';
+import { useSheetHeight } from './interview/useSheetHeight';
 import './TaskCard.css';
 
 /* ==========================================================================
@@ -42,6 +43,8 @@ export interface TaskCardProps {
    */
   takeFocus: boolean;
   onFocusTaken: () => void;
+  /** The card's height as it changes, null once it is folded or gone. */
+  onSheetResize?: (height: number | null) => void;
 }
 
 /** "Set it to 560", "Select Database": a step's button, or null when it is moot. */
@@ -87,6 +90,7 @@ export function TaskCard({
   onOpenPath,
   takeFocus,
   onFocusTaken,
+  onSheetResize,
 }: TaskCardProps) {
   const { task } = view;
   const ringRef = useRef<Element | null>(null);
@@ -146,6 +150,7 @@ export function TaskCard({
     } else if (!cardRef.current?.contains(at)) refocusRef.current = false;
   });
   const hiddenNow = view.hidden || squeezed;
+  useSheetHeight(cardRef, onSheetResize, hiddenNow);
   useEffect(() => {
     if (!takeFocus) return;
     (hiddenNow ? chipRef.current : cardRef.current)?.focus({ preventScroll: true });
@@ -166,6 +171,7 @@ export function TaskCard({
           ref={chipRef}
           type="button"
           className="btn btn-sm task-chip"
+          data-goal={task.goal}
           aria-label={`Show your task, ${countText}`}
           onClick={(e) => {
             refocusRef.current = e.detail === 0;

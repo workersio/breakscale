@@ -69,10 +69,10 @@
 
 .st-title {
   margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-med);
-  line-height: var(--lh-num);
-  letter-spacing: var(--tr-lg);
+  font-size: var(--title-modal-size);
+  font-weight: var(--title-modal-weight);
+  line-height: var(--title-modal-lh);
+  letter-spacing: var(--title-modal-tr);
   color: var(--text);
 }
 
@@ -152,8 +152,10 @@
     color var(--dur-fast) var(--ease);
 }
 
-.st-seg:hover:not(.is-active) {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .st-seg:hover:not(.is-active) {
+    color: var(--text);
+  }
 }
 
 .st-seg.is-active {
@@ -197,8 +199,10 @@
   cursor: pointer;
 }
 
-.st-switch:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .st-switch:hover {
+    background: var(--surface-2);
+  }
 }
 
 .st-switch:focus-visible {
@@ -278,8 +282,10 @@
   transition: background-color var(--dur-fast) var(--ease);
 }
 
-.st-action:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .st-action:hover {
+    background: var(--surface-2);
+  }
 }
 
 .st-action:focus-visible {
@@ -295,8 +301,10 @@
   color: var(--text-dim);
 }
 
-.st-action:hover .st-action-icon {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .st-action:hover .st-action-icon {
+    color: var(--accent);
+  }
 }
 
 .st-action-text {

@@ -78,8 +78,10 @@
   cursor: pointer;
 }
 
-.mn-item:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .mn-item:hover {
+    background: var(--surface-2);
+  }
 }
 
 .mn-item:focus-visible {
@@ -92,8 +94,10 @@
   color: var(--text-dim);
 }
 
-.mn-item:hover svg {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .mn-item:hover svg {
+    color: var(--accent);
+  }
 }
 
 .mn-label {

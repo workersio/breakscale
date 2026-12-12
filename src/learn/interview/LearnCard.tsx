@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import type { SimSnapshot, Topology } from '../../sim/types';
 import { toneClass } from '../../components/format';
 import { figViews } from '../exampleTask';
@@ -38,6 +38,14 @@ export interface LearnCardProps {
   onOpenPicker: () => void;
   /** The card's height as it changes, null once it is gone. */
   onSheetResize?: (height: number | null) => void;
+  /**
+   * Folded to one line (the student asked, or a sheet is open over the
+   * foot of the screen): the step and its name, and the diagram gets the
+   * rest. Only a phone folds; see LearnCard.css.
+   */
+  folded?: boolean;
+  /** The fold button, and the line when folded. */
+  onFold?: (fold: boolean, byHand?: boolean) => void;
 }
 
 export function LearnCard({
@@ -47,6 +55,8 @@ export function LearnCard({
   snapshot,
   onOpenPicker,
   onSheetResize,
+  folded = false,
+  onFold,
 }: LearnCardProps) {
   const { question, session, step } = state;
   const intro = state.intro ? question.intro : undefined;
@@ -54,7 +64,13 @@ export function LearnCard({
   const n = session.step;
   const lastStep = n === total - 1;
   const cardRef = useRef<HTMLElement | null>(null);
-  useSheetHeight(cardRef, onSheetResize, !!intro);
+  useSheetHeight(cardRef, onSheetResize, `${!!intro}${folded}`);
+  /* A new step opens the card, whatever it was folded to. */
+  useEffect(() => {
+    onFold?.(false);
+    // The step is the trigger; the callback is stable enough not to matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n, question.id]);
 
   /* A step opened from the keyboard keeps the keyboard's place: focus goes to
      the card, so a screen reader starts the new step at its title. A press
@@ -104,6 +120,31 @@ export function LearnCard({
     fn();
   };
 
+  if (folded && !intro)
+    return (
+      <div className="task learn is-folded" data-chrome="learn">
+        <section
+          ref={cardRef}
+          className="card-float task-card learn-card learn-peek"
+          data-spot-avoid
+          aria-label="Lesson"
+        >
+          <button
+            type="button"
+            className="learn-peek-btn"
+            aria-expanded={false}
+            onClick={() => onFold?.(false, true)}
+          >
+            <span className="learn-peek-step">
+              step {n + 1} of {total}
+            </span>
+            <span className="learn-peek-title">{step.name}</span>
+            <ChevronUp size={18} aria-hidden="true" />
+          </button>
+        </section>
+      </div>
+    );
+
   if (intro)
     return (
       <QuestionScreen
@@ -137,6 +178,17 @@ export function LearnCard({
               >
                 {score.right}/{score.made} first try
               </p>
+            ) : null}
+            {onFold ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost btn-icon learn-collapse"
+                aria-label="Fold the lesson card"
+                aria-expanded
+                onClick={() => onFold(true)}
+              >
+                <ChevronDown size={18} aria-hidden="true" />
+              </button>
             ) : null}
             <button type="button" className="btn btn-sm btn-ghost" onClick={learn.exit}>
               Leave lesson

@@ -47,10 +47,10 @@
 
 .dz-title {
   margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-med);
-  line-height: var(--lh-num);
-  letter-spacing: var(--tr-lg);
+  font-size: var(--title-modal-size);
+  font-weight: var(--title-modal-weight);
+  line-height: var(--title-modal-lh);
+  letter-spacing: var(--title-modal-tr);
   color: var(--text);
 }
 
@@ -133,8 +133,10 @@
   border-radius: var(--r-btn);
 }
 
-.dz-item:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .dz-item:hover {
+    background: var(--surface-2);
+  }
 }
 
 /* The whole row opens the design, so the name and its details are both part
@@ -184,13 +186,28 @@
   transition: opacity var(--dur-fast) var(--ease);
 }
 
-.dz-item:hover .dz-actions,
 .dz-item:focus-within .dz-actions {
   opacity: 1;
 }
 
-.dz-delete:hover {
-  color: var(--danger);
+/* No hover on touch, so the row's controls stay visible rather than hidden
+   behind a hover that never comes. */
+@media (hover: none) {
+  .dz-actions {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dz-item:hover .dz-actions {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dz-delete:hover {
+    color: var(--danger);
+  }
 }
 
 .dz-rename {
@@ -208,7 +225,6 @@
 /* Save on an empty canvas. aria-disabled keeps it focusable, so the look of
    .btn:disabled is restated here, hover and press included. */
 .dz-card .btn[aria-disabled='true'],
-.dz-card .btn[aria-disabled='true']:hover,
 .dz-card .btn[aria-disabled='true']:active {
   background: var(--surface-2);
   border-color: var(--border);
@@ -216,6 +232,17 @@
   box-shadow: none;
   cursor: not-allowed;
   transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dz-card .btn[aria-disabled='true']:hover {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text-faint);
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+  }
 }
 
 /* On a phone the card becomes a bottom sheet, the same as Share and

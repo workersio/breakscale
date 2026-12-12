@@ -92,6 +92,17 @@
   --fs-lg: 22px;
   --fs-hero: 34px;
 
+  /* Two title roles. A floating card (lesson, task, tour) takes the card
+     title; a modal (examples, settings, share, ...) takes the modal title.
+     Every card and modal heading reads these, never its own size. */
+  --title-card-size: var(--fs-num);
+  --title-card-weight: var(--fw-med);
+  --title-card-lh: var(--lh-sm);
+  --title-modal-size: var(--fs-lg);
+  --title-modal-weight: var(--fw-med);
+  --title-modal-lh: var(--lh-num);
+  --title-modal-tr: var(--tr-lg);
+
   /* Tracking paired to each step. Small text opens up, large text tightens. */
   --tr-label: 0.06em;
   --tr-sm: 0;
@@ -190,6 +201,8 @@
   --shadow-sm: 0 1px 2px rgba(60, 50, 40, 0.16);
   --shadow-md: 0 1px 2px rgba(60, 50, 40, 0.05), 0 4px 10px rgba(60, 50, 40, 0.07);
   --shadow-lg: 0 2px 4px rgba(60, 50, 40, 0.05), 0 12px 28px rgba(60, 50, 40, 0.1);
+  /* Cast upward: for a row stuck to the foot of a scrolling card. */
+  --shadow-up: 0 -6px 8px -6px rgba(60, 50, 40, 0.22);
 
   /* The highlight a light sweep carries across a surface. Warm-neutral like
      the shadows, and a DARK wash here because the light theme's chrome is
@@ -799,6 +812,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.44);
   --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.36), 0 12px 28px rgba(0, 0, 0, 0.52);
+  --shadow-up: 0 -6px 8px -6px rgba(0, 0, 0, 0.6);
   --scrim: rgba(0, 0, 0, 0.56);
   /* Inverted for the dark ground: a light wash, where the light theme uses
      a dark one. */
@@ -1010,6 +1024,7 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.44);
     --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.36), 0 12px 28px rgba(0, 0, 0, 0.52);
+    --shadow-up: 0 -6px 8px -6px rgba(0, 0, 0, 0.6);
     --scrim: rgba(0, 0, 0, 0.56);
     --sheen: rgba(255, 255, 255, 0.16);
 
@@ -1302,9 +1317,9 @@ h4 {
 
 .card-float-title {
   margin: 0;
-  font-size: var(--fs-num);
-  font-weight: var(--fw-med);
-  line-height: var(--lh-sm);
+  font-size: var(--title-card-size);
+  font-weight: var(--title-card-weight);
+  line-height: var(--title-card-lh);
   color: var(--text);
   text-wrap: balance;
 }
@@ -1765,16 +1780,18 @@ h4 {
     transform var(--dur-fast) var(--ease);
 }
 
-.btn:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: var(--line-2);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--line-2);
+  }
 }
 
 .btn:active:not(:disabled) {
   background: var(--surface-3);
   border-color: var(--line-2);
   box-shadow: none;
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 .btn:focus-visible {
@@ -1795,16 +1812,18 @@ h4 {
     inset 0 1px 0 var(--bevel-on-accent);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
 }
 
 .btn-primary:active:not(:disabled) {
   background: var(--accent-press);
   border-color: var(--accent-press);
   box-shadow: none;
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 /* Secondary is the .btn default above; this alias exists so a call site can
@@ -1822,17 +1841,19 @@ h4 {
   box-shadow: none;
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: transparent;
-  color: var(--text);
-  box-shadow: none;
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: transparent;
+    color: var(--text);
+    box-shadow: none;
+  }
 }
 
 .btn-ghost:active:not(:disabled) {
   background: var(--surface-3);
   box-shadow: none;
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 /* Destructive. Outlined at rest so a delete never looks like the happy path;
@@ -1843,10 +1864,12 @@ h4 {
   color: var(--danger);
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--text-on-fill);
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--text-on-fill);
+  }
 }
 
 .btn-danger:active:not(:disabled) {
@@ -1854,7 +1877,7 @@ h4 {
   border-color: var(--danger-press);
   color: var(--text-on-fill);
   box-shadow: none;
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 .btn-danger:focus-visible {
@@ -1891,7 +1914,48 @@ h4 {
    them. Wall displays are used at arm's length, where 44px is the floor
    rather than the target; padding and typography are untouched, so the
    buttons grow, they do not rescale. */
+/* Fine pointers: the small icon buttons keep their drawn size and get a 40px
+   target from an invisible extension. coarse pointers already get 44px above. */
+@media (pointer: fine) {
+  :where(.btn-icon, .btn-sm, .btn-ghost, .transport-speed, .app-share-btn) {
+    position: relative;
+  }
+
+  .btn-icon::before,
+  .btn-sm::before,
+  .btn-ghost::before,
+  .transport-speed::before,
+  .app-share-btn::before {
+    content: '';
+    position: absolute;
+    /* Measured from the padding box, so the border is added back. */
+    inset: calc(-4px - var(--bw));
+  }
+
+  /* 22px tall: 9px up and down reaches 40px. */
+  button.traffic-multiple::before {
+    content: '';
+    position: absolute;
+    inset: calc(-9px - var(--bw)) calc(-2px - var(--bw));
+  }
+
+  /* In the load control the extension only reaches up and down. Reaching
+     sideways, the speed button's poked 5px past the control, and useBarFit
+     read that overflow as a row that does not fit: the bar went compact at
+     1920 wide and the GitHub link went into the menu. */
+  .traffic .btn::before {
+    inset-inline: 0;
+  }
+}
+
 @media (pointer: coarse) {
+  .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .btn {
     min-width: 44px;
     min-height: 44px;
@@ -1923,9 +1987,11 @@ h4 {
   box-shadow: none;
 }
 
-.btn[aria-pressed='true']:hover:not(:disabled),
-.btn[data-active='true']:hover:not(:disabled) {
-  background: var(--accent-soft-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn[aria-pressed='true']:hover:not(:disabled),
+  .btn[data-active='true']:hover:not(:disabled) {
+    background: var(--accent-soft-hover);
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -1975,6 +2041,12 @@ h4 {
   }
 }
 
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .slider {
+    height: 44px;
+  }
+}
+
 .slider:active {
   cursor: grabbing;
 }
@@ -2013,9 +2085,11 @@ h4 {
     transform var(--dur-fast) var(--ease);
 }
 
-.slider:hover::-webkit-slider-thumb {
-  border-color: var(--accent-hover);
-  transform: scale(1.08);
+@media (hover: hover) and (pointer: fine) {
+  .slider:hover::-webkit-slider-thumb {
+    border-color: var(--accent-hover);
+    transform: scale(1.08);
+  }
 }
 
 .slider:active::-webkit-slider-thumb {
@@ -2056,9 +2130,11 @@ h4 {
     transform var(--dur-fast) var(--ease);
 }
 
-.slider:hover::-moz-range-thumb {
-  border-color: var(--accent-hover);
-  transform: scale(1.08);
+@media (hover: hover) and (pointer: fine) {
+  .slider:hover::-moz-range-thumb {
+    border-color: var(--accent-hover);
+    transform: scale(1.08);
+  }
 }
 
 .slider:active::-moz-range-thumb {
@@ -2155,11 +2231,13 @@ select option {
   color: var(--text);
 }
 
-input[type='text']:hover:not(:disabled),
-input[type='number']:hover:not(:disabled),
-select:hover:not(:disabled),
-textarea:not(.cv-note-editor):hover:not(:disabled) {
-  border-color: var(--line-2);
+@media (hover: hover) and (pointer: fine) {
+  input[type='text']:hover:not(:disabled),
+  input[type='number']:hover:not(:disabled),
+  select:hover:not(:disabled),
+  textarea:not(.cv-note-editor):hover:not(:disabled) {
+    border-color: var(--line-2);
+  }
 }
 
 input[type='text']:focus,
@@ -2336,9 +2414,11 @@ input[type='radio'] {
   border-radius: var(--r-pill);
 }
 
-.scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--line-2);
-  background-clip: content-box;
+@media (hover: hover) and (pointer: fine) {
+  .scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--line-2);
+    background-clip: content-box;
+  }
 }
 
 .scroll::-webkit-scrollbar-corner {

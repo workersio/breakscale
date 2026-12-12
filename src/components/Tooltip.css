@@ -66,10 +66,16 @@
 /* Engaged: hovered, or holding the open tooltip. The tint is the same
    --accent-soft the rest of the system uses for an active chip, and --text on
    it measures 13.23:1. */
-.term:hover,
 .term[data-open='true'] {
   text-decoration-color: var(--accent);
   background: var(--accent-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .term:hover {
+    text-decoration-color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 /* The shared focus ring. Not `:focus`, so a mouse user who clicks a term does
@@ -239,8 +245,10 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.tip-see-link:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .tip-see-link:hover {
+    color: var(--accent);
+  }
 }
 
 .tip-see-link:focus-visible {

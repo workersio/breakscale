@@ -107,8 +107,10 @@
   text-decoration: none;
 }
 
-.app-source-link:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .app-source-link:hover {
+    color: var(--text);
+  }
 }
 
 /* A pill wide enough for the mark, a star and four digits ("1.2k" is the
@@ -207,8 +209,10 @@
   transition: transform var(--dur-slow) var(--ease-out);
 }
 
-.app-source-link.has-stars:hover::after {
-  transform: translateX(190px) skewX(-20deg);
+@media (hover: hover) and (pointer: fine) {
+  .app-source-link.has-stars:hover::after {
+    transform: translateX(190px) skewX(-20deg);
+  }
 }
 
 @keyframes app-stars-in {
@@ -679,8 +683,10 @@
     transform var(--dur-fast) var(--ease);
 }
 
-.stage-toggle:hover:not(:disabled) {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .stage-toggle:hover:not(:disabled) {
+    color: var(--text);
+  }
 }
 
 .stage-toggle-library {
@@ -963,9 +969,11 @@
   background-clip: content-box;
 }
 
-.app-slot-bottom > .mx::-webkit-scrollbar-thumb:hover {
-  background: var(--line-2);
-  background-clip: content-box;
+@media (hover: hover) and (pointer: fine) {
+  .app-slot-bottom > .mx::-webkit-scrollbar-thumb:hover {
+    background: var(--line-2);
+    background-clip: content-box;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -1439,7 +1447,7 @@
     flex: 1 1 100%;
     max-width: none;
     border-top: var(--bw) solid var(--border);
-    padding-block: var(--sp-2);
+    padding-block: var(--sp-1);
   }
 
   .app-tagline,

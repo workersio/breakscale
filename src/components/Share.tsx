@@ -348,7 +348,7 @@ export function Share({
                 )}
                 <button
                   type="button"
-                  className={'sh-btn sh-btn-go sh-copy' + (copied ? ' is-copied' : '')}
+                  className={'btn btn-primary sh-copy' + (copied ? ' is-copied' : '')}
                   onClick={() => void copy(o.kind)}
                   // Not `disabled`: that would drop keyboard focus to the page
                   // in the middle of the one thing the reader is waiting on.
@@ -377,7 +377,7 @@ export function Share({
               ? 'Encrypted in your browser before it is stored. The store cannot read it.'
               : 'The design travels inside the link itself.'}
           </p>
-          <button type="button" className="sh-btn sh-btn-quiet" onClick={onExport}>
+          <button type="button" className="btn btn-secondary" onClick={onExport}>
             Save to a file
           </button>
         </div>

@@ -62,6 +62,8 @@
   cursor: default;
 }
 
-.cm-item[aria-disabled='true']:hover {
-  background: none;
+@media (hover: hover) and (pointer: fine) {
+  .cm-item[aria-disabled='true']:hover {
+    background: none;
+  }
 }

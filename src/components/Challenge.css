@@ -73,9 +73,10 @@
 
 .chal-name {
   margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-med);
-  line-height: var(--lh-num);
+  font-size: var(--title-modal-size);
+  font-weight: var(--title-modal-weight);
+  line-height: var(--title-modal-lh);
+  letter-spacing: var(--title-modal-tr);
 }
 
 /* Focus lands here when a brief starts. It is a heading, not a control, so
@@ -374,7 +375,6 @@
 }
 
 .chal-actions .btn[aria-disabled='true'],
-.chal-actions .btn[aria-disabled='true']:hover,
 .chal-actions .btn[aria-disabled='true']:active {
   background: transparent;
   border-color: transparent;
@@ -382,6 +382,17 @@
   box-shadow: none;
   cursor: not-allowed;
   transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chal-actions .btn[aria-disabled='true']:hover {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-faint);
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+  }
 }
 
 .chal-more {

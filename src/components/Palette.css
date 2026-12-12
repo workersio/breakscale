@@ -78,9 +78,11 @@
     color var(--dur-fast) var(--ease);
 }
 
-.pal-toggle:hover {
-  background: var(--surface-2);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .pal-toggle:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
 }
 
 /* Pressed. A disclosure that opens a section is one of the most-clicked
@@ -108,8 +110,10 @@
     color var(--dur-fast) var(--ease);
 }
 
-.pal-toggle:hover .pal-chev {
-  color: var(--text-dim);
+@media (hover: hover) and (pointer: fine) {
+  .pal-toggle:hover .pal-chev {
+    color: var(--text-dim);
+  }
 }
 
 .pal-toggle[aria-expanded='true'] .pal-chev {
@@ -240,9 +244,11 @@
   cursor: pointer;
 }
 
-.pal-search-clear:hover {
-  background: var(--surface-3);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .pal-search-clear:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
 }
 
 .pal-search-clear:focus-visible {
@@ -344,8 +350,28 @@
   }
 }
 
-.pal-row:hover {
-  background: var(--surface-2);
+/* The same floor by width, for a phone-sized window with a fine pointer. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  .pal-row {
+    min-height: 44px;
+  }
+
+  .pal-search-input {
+    height: 44px;
+    padding-right: 44px;
+  }
+
+  .pal-search-clear {
+    width: 44px;
+    height: 44px;
+    right: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pal-row:hover {
+    background: var(--surface-2);
+  }
 }
 
 .pal-row:active {
@@ -562,8 +588,10 @@
   color: var(--text-faint);
 }
 
-.pal-row-preset:hover .pal-note {
-  color: var(--text-dim);
+@media (hover: hover) and (pointer: fine) {
+  .pal-row-preset:hover .pal-note {
+    color: var(--text-dim);
+  }
 }
 
 /* --------------------------------------------------------------------------

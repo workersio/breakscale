@@ -19,7 +19,7 @@ import { DETAIL_ZOOM, FIT_MIN_NARROW } from './fit';
 /** Screen px of the three pieces of the glance line. */
 export const GLANCE_NAME_PX = 11;
 export const GLANCE_VALUE_PX = 12;
-export const GLANCE_CAP_PX = 10;
+export const GLANCE_CAP_PX = 11;
 
 /** The card's world height above its meter, which the two lines share. */
 const TOP = 8;
@@ -30,13 +30,14 @@ const METER_Y = 80;
  *
  * Clamped at the phone fit floor: further out than that the two lines no
  * longer fit above the meter, so they shrink with the zoom like everything
- * else. Quantised to 0.05 so a pinch re-renders the cards at a few dozen
+ * else. Quantised up to 0.05 so a pinch re-renders the cards at a few dozen
  * steps rather than on every frame.
  */
 export function glanceScale(k: number): number {
   if (!(k > 0) || k >= DETAIL_ZOOM) return 0;
   const s = 1 / Math.max(k, FIT_MIN_NARROW);
-  return Math.round(s * 20) / 20;
+  // Rounded UP: a line asked to be 11 screen px must never land at 10.9.
+  return Math.ceil(s * 20 - 1e-9) / 20;
 }
 
 export interface GlanceLayout {

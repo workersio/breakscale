@@ -3584,7 +3584,13 @@ export const NodeView = memo(function NodeView({
             rx={NODE_R + RING_GAP * 3}
             ry={NODE_R + RING_GAP * 3}
           />
-          <text className="cv-violation-text" x={0} y={-RING_GAP * 3 - 6}>
+          {/* Counter-scaled like the glance line, so "Charged twice: 34" is
+              still 12 screen px when the whole diagram is zoomed out to fit
+              a phone. At the 0.38 floor it was under 5. */}
+          <text
+            className="cv-violation-text"
+            transform={`translate(0 ${-RING_GAP * 3 - 6}) scale(${glance > 0 ? glance : 1})`}
+          >
             {violationMark}
           </text>
         </g>
