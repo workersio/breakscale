@@ -1009,6 +1009,8 @@ interface NodeState {
   unflushed: UnflushedWrites<Tally> | null;
   /** Writes lost from memory the last time the whole store went down. */
   lostInLastCrash: number;
+  /** When the node last lost everything it held; -1 if it never has. */
+  killedAtMs: number;
 }
 
 /* ------------------------------------------------------------------ *
@@ -1532,6 +1534,8 @@ export class Engine implements BehaviourCtx {
     state.instancesDown = 0;
     // A healed node may have callers' work waiting on it right now.
     this.pumpQueue(state);
+    // So may a consumer whose queue was cut off or whose own crash ended.
+    this.pumpConsumers();
   }
 
   /**
@@ -1686,6 +1690,7 @@ export class Engine implements BehaviourCtx {
   restoreEdge(edgeId: string): boolean {
     if (!this.severed.delete(edgeId)) return false;
     this.rebuildCutEdges();
+    this.pumpConsumers();
     return true;
   }
 
@@ -2069,6 +2074,7 @@ export class Engine implements BehaviourCtx {
   private killInFlight(nodeId: string): void {
     const state = this.nodes.get(nodeId);
     if (!state) return;
+    state.killedAtMs = this.now;
 
     // A store that answered before its writes reached disk loses the ones
     // still in memory. Only here, where the whole store goes down: one
@@ -2082,6 +2088,8 @@ export class Engine implements BehaviourCtx {
     // What the process held in memory is gone with it: a cache comes back
     // cold, and every read it would have answered goes to the store.
     state.behaviour.onMemoryLost?.(state);
+    // A store that keeps its own line loses it with the process.
+    state.behaviour.onKill?.(this, state);
 
     const waiting: Req[] = [];
     for (let i = state.waitHead; i < state.waiting.length; i++) {
@@ -4055,6 +4063,8 @@ export class Engine implements BehaviourCtx {
   private pumpWorker(state: NodeState): void {
     if (state.discarded) return;
     if (this.pausedCount > 0 && this.isPaused(state.id)) return;
+    // A crashed worker pulls nothing; the jobs stay buffered until it is back.
+    if (this.faults.size > 0 && this.isCrashed(state.id)) return;
     const capacity = this.effectiveCapacity(state);
     // A call wired straight into a consumer, not through a queue, waits in
     // the consumer's own line when every slot is taken. Its caller is waiting
@@ -4085,6 +4095,7 @@ export class Engine implements BehaviourCtx {
     for (let i = 0; i < state.sources.length; i++) {
       const q = this.nodes.get(state.sources[i]);
       if (!q || q.waitHead >= q.waiting.length) continue;
+      if (this.cutEdges.size > 0 && this.pullPathCut(state, q)) continue;
       const head = q.waiting[q.waitHead];
       if (head.enterMs < bestTime) {
         bestTime = head.enterMs;
@@ -4097,6 +4108,29 @@ export class Engine implements BehaviourCtx {
     best.waitHead++;
     this.compactWaiting(best);
     return msg;
+  }
+
+  /** Every edge joining a consumer and the buffer it pulls from is cut. */
+  private pullPathCut(consumer: NodeState, buffer: NodeState): boolean {
+    let found = false;
+    for (const e of buffer.out) {
+      if (e.to !== consumer.id) continue;
+      if (!this.cutEdges.has(e.id)) return false;
+      found = true;
+    }
+    for (const e of consumer.out) {
+      if (e.to !== buffer.id) continue;
+      if (!this.cutEdges.has(e.id)) return false;
+      found = true;
+    }
+    return found;
+  }
+
+  /** Let every consumer pull again after a crash or a cut healed. */
+  private pumpConsumers(): void {
+    for (const state of this.nodes.values()) {
+      if (state.behaviour.pump === 'sources') this.pumpWorker(state);
+    }
   }
 
   private compactWaiting(state: NodeState): void {
@@ -4117,7 +4151,12 @@ export class Engine implements BehaviourCtx {
     // The node died while this request was in service. Its work is lost; the
     // slot it held has already been released by the normal path above, so the
     // accounting stays in one place.
-    if (fault && this.downBy(fault, state)) {
+    // Work that began before the node was last killed died with it, even
+    // when the node is back by the time its service time ends.
+    if (
+      (fault && this.downBy(fault, state)) ||
+      (state.killedAtMs >= 0 && req.enterMs <= state.killedAtMs)
+    ) {
       state.errors.add(this.now, 1);
       state.totalFailed++;
       this.resolve(req, false, 'crashed', req.ownMs);
@@ -4269,7 +4308,10 @@ export class Engine implements BehaviourCtx {
   private onTimeout(call: Req): void {
     // A call whose answer was lost on the way back is done, but its caller
     // is still waiting for it, so this is where that wait ends.
-    if (call.resolved && !call.replyLost) return;
+    // An answer a paused caller has not read yet does not count as arrived:
+    // a deadline that passed before it came due first.
+    if (call.resolved && !call.replyLost && !this.pausedAnswers.has(call)) return;
+    this.pausedAnswers.delete(call);
 
     // Attribute the timeout to the caller that gave up.
     const parent = call.parent;
@@ -5254,6 +5296,8 @@ export class Engine implements BehaviourCtx {
   private runTicks(dtMs: number): void {
     for (let i = 0; i < this.tickNodes.length; i++) {
       const state = this.tickNodes[i];
+      // A crashed controller or scheduler does nothing until it recovers.
+      if (this.faults.size > 0 && this.isCrashed(state.id)) continue;
       state.behaviour.onTick!(this, state, dtMs);
     }
   }
@@ -5713,6 +5757,7 @@ function createNodeState(node: SimNode): NodeState {
     dedupe: node.config.idempotencyKeys === 1 ? new IdempotencyKeys() : null,
     unflushed: null,
     lostInLastCrash: 0,
+    killedAtMs: -1,
   };
 }
 
