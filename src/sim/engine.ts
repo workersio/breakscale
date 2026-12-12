@@ -3401,6 +3401,23 @@ export class Engine implements BehaviourCtx {
       if (dup !== null && target.loop && !this.chargeLoopCall(parent)) dup = null;
     }
 
+    // The ceiling covers every request, not only the ones a client starts: a
+    // fan-out multiplies children without any client asking. A call that
+    // would cross it is shed at the target and fails at the caller, as a
+    // full queue's would, so the memory bound holds however wide it fans.
+    if (this.liveRequests >= MAX_LIVE_REQUESTS) {
+      target.arrivals.add(this.now, 1);
+      target.sheds.add(this.now, 1);
+      target.totalFailed++;
+      const stub = this.acquireReq();
+      stub.attempt = attempt;
+      stub.retryTarget = edge.id;
+      stub.resolved = true;
+      this.childResolvedFrom(stub, parent, false, 'shed', 0);
+      this.recycle(stub);
+      return;
+    }
+
     const child = this.acquireReq();
     child.nodeId = target.id;
     child.parent = parent;
