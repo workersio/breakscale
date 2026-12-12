@@ -4535,7 +4535,7 @@ export class Engine implements BehaviourCtx {
     // cannot change what happens next.
     const caller = this.nodes.get(parent.nodeId);
     if (caller && caller.behaviour.observesOutcome) {
-      caller.behaviour.onDownstreamResult!(this, caller, child, ok, reason);
+      caller.behaviour.onDownstreamResult!(this, caller, child, ok, reason, parent);
     }
 
     if (!ok) {

@@ -253,6 +253,8 @@ interface BreakerState {
   probesSent: number;
   /** Probes that came back successful in the current HALF-OPEN attempt. */
   probesOk: number;
+  /** Probes of the current HALF-OPEN attempt still waiting for their answer. */
+  probes: Set<ReqLike>;
   /** Rolling window of downstream outcomes: total calls per bucket. */
   total: Float64Array;
   /** Rolling window of downstream outcomes: failed calls per bucket. */
@@ -388,6 +390,7 @@ const breaker: ComponentBehaviour = {
     openedAtMs: 0,
     probesSent: 0,
     probesOk: 0,
+    probes: new Set(),
     total: new Float64Array(BREAKER_BUCKETS),
     failed: new Float64Array(BREAKER_BUCKETS),
     stamps: new Float64Array(BREAKER_BUCKETS).fill(-1),
@@ -402,6 +405,7 @@ const breaker: ComponentBehaviour = {
       b.phase = 'half-open';
       b.probesSent = 0;
       b.probesOk = 0;
+      b.probes.clear();
     }
 
     if (b.phase === 'open') {
@@ -423,6 +427,10 @@ const breaker: ComponentBehaviour = {
         ctx.reject(state, req, 'rejected');
         return 'handled';
       }
+      // The probe holds a pool slot so that however it ends, with an answer
+      // or without one, the breaker hears of it.
+      if (!ctx.holdPool(state, req)) return 'handled';
+      b.probes.add(req);
       b.probesSent++;
     }
 
@@ -430,10 +438,15 @@ const breaker: ComponentBehaviour = {
     return 'passthru';
   },
 
-  onDownstreamResult: (ctx, state, _req, ok, _reason) => {
+  onDownstreamResult: (ctx, state, _req, ok, _reason, call) => {
     const b = state.ext as BreakerState;
 
     if (b.phase === 'half-open') {
+      // Only an answer to a probe counts. A call admitted before the circuit
+      // opened can still answer now, and says nothing about the dependency's
+      // health after the wait.
+      if (!ctx.releasePool(call)) return;
+      b.probes.delete(call);
       if (!ok) {
         // One failed probe is enough: the dependency is still sick. Back to
         // OPEN for another full openMs.
@@ -466,6 +479,16 @@ const breaker: ComponentBehaviour = {
       // re-trip instantly on its first probe failure's stale company.
       clearWindow(b);
     }
+  },
+
+  // A probe ended without its downstream answering: it failed here on the
+  // node's own error roll, under a crash, or at the hop ceiling. It proved
+  // nothing about the dependency, so its place goes back and the next call
+  // may probe in its stead; otherwise the gate stays shut for good.
+  onPoolRelease: (_ctx, state, req) => {
+    const b = state.ext as BreakerState | null;
+    if (b === null || b.phase !== 'half-open' || !b.probes.delete(req)) return;
+    b.probesSent--;
   },
 
   /**
