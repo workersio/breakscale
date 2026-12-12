@@ -348,6 +348,18 @@ function discardPool(ctx: BehaviourCtx, state: NodeStateLike): void {
   }
 }
 
+/** The process died: the line it kept in memory fails with it. */
+function killPool(ctx: BehaviourCtx, state: NodeStateLike): void {
+  const ext = poolExt(state);
+  const q = ext.queue;
+  const head = ext.head;
+  ext.queue = [];
+  ext.head = 0;
+  for (let i = head; i < q.length; i++) {
+    if (q[i]) ctx.reject(state, q[i], 'crashed');
+  }
+}
+
 /** Occupancy publishing shared by every pooled kind (see replica for why). */
 function reportPool(ctx: BehaviourCtx, state: NodeStateLike): void {
   ctx.reportOccupancy(state, poolExt(state).busy, ctx.effectiveCapacity(state));
@@ -453,6 +465,7 @@ const db: ComponentBehaviour = {
   initState: (): DbExt => ({ ...initPool(), writers: 0 }),
 
   onDiscard: discardPool,
+  onKill: killPool,
   onAdmit(ctx, state, req): AdmitAction {
     return poolAdmit(ctx, state, req, dbClassify, dbStart, dbDrained);
   },
@@ -564,6 +577,7 @@ const searchindex: ComponentBehaviour = {
   },
 
   onDiscard: discardPool,
+  onKill: killPool,
   onAdmit(ctx, state, req): AdmitAction {
     return poolAdmit(ctx, state, req, searchClassify, searchStart, searchDrained);
   },
@@ -628,6 +642,7 @@ const timeseriesdb: ComponentBehaviour = {
   initState: initPool,
 
   onDiscard: discardPool,
+  onKill: killPool,
   onAdmit(ctx, state, req): AdmitAction {
     return poolAdmit(ctx, state, req, tsdbClassify, tsdbStart, tsdbDrained);
   },
@@ -683,6 +698,7 @@ const graphdb: ComponentBehaviour = {
   initState: initPool,
 
   onDiscard: discardPool,
+  onKill: killPool,
   onAdmit(ctx, state, req): AdmitAction {
     return poolAdmit(ctx, state, req, graphClassify, null, graphDrained);
   },
@@ -738,6 +754,7 @@ const vectordb: ComponentBehaviour = {
   initState: initPool,
 
   onDiscard: discardPool,
+  onKill: killPool,
   onAdmit(ctx, state, req): AdmitAction {
     return poolAdmit(ctx, state, req, vectorClassify, null, vectorDrained);
   },
