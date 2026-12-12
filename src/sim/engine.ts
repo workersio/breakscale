@@ -416,6 +416,13 @@ const IDEMPOTENCY_KEYS = 65536;
 const KEY_NEW = 0;
 const KEY_RUNNING = 1;
 const KEY_DONE = 2;
+/**
+ * The call did its own work and then failed (its downstream did). The work
+ * stays done: a repeat does not do it again, and only calls downstream.
+ */
+const KEY_APPLIED = 3;
+/** A repeat of an APPLIED call is running: refused like any call still running. */
+const KEY_RESUMED = 4;
 
 /**
  * The keys of the calls a node that honours idempotency keys has taken on.
@@ -432,7 +439,10 @@ class IdempotencyKeys {
   private stateA = new Uint8Array(IDEMPOTENCY_KEYS);
   private stateB = new Uint8Array(IDEMPOTENCY_KEYS);
 
-  /** KEY_RUNNING or KEY_DONE for a call already taken on, else KEY_NEW, and it is now taken. */
+  /**
+   * KEY_RUNNING, KEY_DONE or KEY_APPLIED for a call already taken on, else
+   * KEY_NEW, and it is now taken. KEY_APPLIED is also taken again by this.
+   */
   claim(rid: number, path: number): number {
     const i = rid & (IDEMPOTENCY_KEYS - 1);
     if (this.rid[i] !== rid) {
@@ -442,8 +452,10 @@ class IdempotencyKeys {
       this.stateB[i] = KEY_NEW;
       return KEY_NEW;
     }
-    if (this.stateA[i] !== KEY_NEW && this.pathA[i] === path) return this.stateA[i];
-    if (this.stateB[i] !== KEY_NEW && this.pathB[i] === path) return this.stateB[i];
+    if (this.stateA[i] !== KEY_NEW && this.pathA[i] === path)
+      return this.seen(this.stateA, i);
+    if (this.stateB[i] !== KEY_NEW && this.pathB[i] === path)
+      return this.seen(this.stateB, i);
     if (this.stateA[i] === KEY_NEW) {
       this.pathA[i] = path;
       this.stateA[i] = KEY_RUNNING;
@@ -454,14 +466,31 @@ class IdempotencyKeys {
     return KEY_NEW;
   }
 
-  /** The call answered: keep a success to answer repeats with, forget a failure. */
+  /** What a repeat finds in one slot. A failed call's work is picked up by this repeat. */
+  private seen(states: Uint8Array, i: number): number {
+    const s = states[i]!;
+    if (s === KEY_APPLIED) {
+      states[i] = KEY_RESUMED;
+      return KEY_APPLIED;
+    }
+    return s === KEY_RESUMED ? KEY_RUNNING : s;
+  }
+
+  /**
+   * The call answered: keep a success to answer repeats with. A failure
+   * keeps the work it did, since a key is only held once the work is done.
+   */
   settle(rid: number, path: number, ok: boolean): void {
     const i = rid & (IDEMPOTENCY_KEYS - 1);
     if (this.rid[i] !== rid) return;
-    const to = ok ? KEY_DONE : KEY_NEW;
-    if (this.stateA[i] === KEY_RUNNING && this.pathA[i] === path) this.stateA[i] = to;
-    else if (this.stateB[i] === KEY_RUNNING && this.pathB[i] === path)
+    const to = ok ? KEY_DONE : KEY_APPLIED;
+    if (this.isRunning(this.stateA[i]!) && this.pathA[i] === path) this.stateA[i] = to;
+    else if (this.isRunning(this.stateB[i]!) && this.pathB[i] === path)
       this.stateB[i] = to;
+  }
+
+  private isRunning(state: number): boolean {
+    return state === KEY_RUNNING || state === KEY_RESUMED;
   }
 }
 
@@ -4155,7 +4184,12 @@ export class Engine implements BehaviourCtx {
         if (log !== null) {
           log.dedupe(this.now, req.rid, state.id, req.attempt, seen === KEY_RUNNING);
         }
-        if (seen === KEY_DONE) {
+        if (seen === KEY_APPLIED) {
+          // The work was done by an earlier try whose downstream failed. It
+          // is not done again; only the calls downstream are.
+          req.idemAt = state;
+          this.afterOwnWork(state, req);
+        } else if (seen === KEY_DONE) {
           this.completeNode(state, req, req.ownMs);
         } else {
           state.errors.add(this.now, 1);
@@ -4204,6 +4238,11 @@ export class Engine implements BehaviourCtx {
       }
     }
 
+    this.afterOwnWork(state, req);
+  }
+
+  /** The node's own work is done, now or on an earlier try: finish or call downstream. */
+  private afterOwnWork(state: NodeState, req: Req): void {
     const hook = state.behaviour.onServiceComplete;
     if (hook && hook(this, state, req) === 'complete') {
       this.completeNode(state, req, req.ownMs);
