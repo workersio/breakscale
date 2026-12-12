@@ -508,7 +508,8 @@ const shard: ComponentBehaviour = {
    * draw any partitioned kind without knowing the word "shard".
    */
   reportInstances(ctx: BehaviourCtx, state: NodeStateLike): void {
-    const ext = ensureSized(state, shardExt(state));
+    // Not ensureSized(): a snapshot is a pure read.
+    const ext = shardExt(state);
     const out = instanceScratch(ext.sized);
     for (let i = 0; i < ext.sized; i++) out[i] = ext.utilization[i];
     ctx.reportInstances(state, out, 0);
@@ -575,7 +576,9 @@ const shard: ComponentBehaviour = {
   },
 
   decorateStats(ctx: BehaviourCtx, state: NodeStateLike, stats: NodeStats): void {
-    const ext = ensureSized(state, shardExt(state));
+    // Not ensureSized(): a snapshot is a pure read. A pending resize is
+    // applied on the next tick, whether or not anyone looked.
+    const ext = shardExt(state);
     const n = ext.sized;
     let max = 0;
     let min = Infinity;
