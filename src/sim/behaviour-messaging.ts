@@ -419,6 +419,12 @@ const streambroker: ComponentBehaviour = {
   // what the consumers are doing. That decoupling IS the product.
   onAdmit: () => 'passthru',
 
+  // Structure edits land here, on the engine's clock, so they take effect
+  // at the same moment whether or not a snapshot was taken in between.
+  onTick(ctx: BehaviourCtx, state: NodeStateLike): void {
+    ensureBroker(state, brokerExt(state), ctx.now);
+  },
+
   onServiceComplete(ctx: BehaviourCtx, state: NodeStateLike, req: ReqLike) {
     const ext = ensureBroker(state, brokerExt(state), ctx.now);
     const p = ((req.key % ext.partitions) + ext.partitions) % ext.partitions;
@@ -471,7 +477,9 @@ const streambroker: ComponentBehaviour = {
    * in the keyspace the slow consumer is drowning.
    */
   reportInstances(ctx: BehaviourCtx, state: NodeStateLike): void {
-    const ext = ensureBroker(state, brokerExt(state), ctx.now);
+    // Not ensureBroker(): a snapshot is a pure read, and a repartition clears
+    // the log, so it must happen at the same moment whether or not anyone looked.
+    const ext = brokerExt(state);
     const out = ext.report;
     out.length = ext.partitions;
     for (let p = 0; p < ext.partitions; p++) {
@@ -486,7 +494,7 @@ const streambroker: ComponentBehaviour = {
   },
 
   decorateStats(ctx: BehaviourCtx, state: NodeStateLike, stats: NodeStats): void {
-    const ext = ensureBroker(state, brokerExt(state), ctx.now);
+    const ext = brokerExt(state);
     let maxLag = 0;
     let inflight = 0;
     const byGroup: number[] = [];

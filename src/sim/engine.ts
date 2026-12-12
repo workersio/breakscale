@@ -2408,7 +2408,14 @@ export class Engine implements BehaviourCtx {
         minShardUtilization: 0,
         shardUtilization: EMPTY_SHARDS,
       };
-      nodeOut[state.id] = entry;
+      // defineProperty, not assignment: a node called `__proto__` would
+      // otherwise swap the map's prototype instead of adding an entry.
+      Object.defineProperty(nodeOut, state.id, {
+        value: entry,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
 
       // Being served means working. A parked slot is held but idle, so it is
       // published apart, and only where it can happen: a blocking kind with
@@ -3399,6 +3406,23 @@ export class Engine implements BehaviourCtx {
       if (d !== undefined && this.rng.next() < d.rate) dup = d;
       // The second copy is a call too. Dropped, not refused: nobody waits on it.
       if (dup !== null && target.loop && !this.chargeLoopCall(parent)) dup = null;
+    }
+
+    // The ceiling covers every request, not only the ones a client starts: a
+    // fan-out multiplies children without any client asking. A call that
+    // would cross it is shed at the target and fails at the caller, as a
+    // full queue's would, so the memory bound holds however wide it fans.
+    if (this.liveRequests >= MAX_LIVE_REQUESTS) {
+      target.arrivals.add(this.now, 1);
+      target.sheds.add(this.now, 1);
+      target.totalFailed++;
+      const stub = this.acquireReq();
+      stub.attempt = attempt;
+      stub.retryTarget = edge.id;
+      stub.resolved = true;
+      this.childResolvedFrom(stub, parent, false, 'shed', 0);
+      this.recycle(stub);
+      return;
     }
 
     const child = this.acquireReq();
@@ -4866,7 +4890,9 @@ export class Engine implements BehaviourCtx {
     const field = state.behaviour.scaleField;
     if (field === undefined) return null;
     if (field === 'shardCapacity') {
-      return Math.max(1, Math.floor(state.config.shardCapacity));
+      // A config without the field reads as the shard's own floor of 1, not NaN.
+      const slots = Math.floor(state.config.shardCapacity);
+      return Number.isFinite(slots) ? Math.max(1, slots) : 1;
     }
     return this.effectiveInstances(state) - this.deadInstances(state);
   }
