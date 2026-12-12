@@ -683,3 +683,26 @@ describe('correctness settings', () => {
     }
   });
 });
+
+describe('unpackNode bounds (BS-H16)', () => {
+  it('rejects a huge label length before allocating for it', () => {
+    // 1 node, 0 edges, 0 annotations, kind 0, x 0, y 0, labelLen 1 MiB + 1.
+    const payload = new Uint8Array([1, 0, 0, 0, 0, 0, 0x81, 0x80, 0x40]);
+    let maxAlloc = 0;
+    const OrigU8 = globalThis.Uint8Array;
+    globalThis.Uint8Array = new Proxy(OrigU8, {
+      construct(target, args, newTarget) {
+        if (typeof args[0] === 'number' && args[0] > maxAlloc) maxAlloc = args[0];
+        return Reflect.construct(target, args, newTarget);
+      },
+    });
+    let decoded: unknown;
+    try {
+      decoded = unpackTopology(payload);
+    } finally {
+      globalThis.Uint8Array = OrigU8;
+    }
+    expect(decoded).toBeNull();
+    expect(maxAlloc).toBeLessThan(1024);
+  });
+});

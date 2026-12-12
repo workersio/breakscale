@@ -599,6 +599,11 @@ class Reader {
     return this.pos >= this.buf.length;
   }
 
+  /** Bytes not yet read. */
+  remaining(): number {
+    return this.buf.length - this.pos;
+  }
+
   byte(): number {
     if (this.pos >= this.buf.length) throw new WireError('truncated');
     return this.buf[this.pos++] ?? 0;
@@ -1088,6 +1093,9 @@ function unpackNode(r: Reader, perKind: Map<NodeKind, number>): SimNode {
   let label: string;
   if (labelLen === 0) label = LABELS[kind];
   else {
+    // The length is untrusted: check it against what is left before
+    // allocating, so a short payload cannot ask for megabytes.
+    if (labelLen - 1 > r.remaining()) throw new WireError('truncated');
     const bytes = new Uint8Array(labelLen - 1);
     for (let i = 0; i < bytes.length; i++) bytes[i] = r.byte();
     label = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
