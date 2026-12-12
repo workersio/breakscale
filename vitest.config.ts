@@ -11,7 +11,12 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     // mcp/src too: its tests import only the engine and this repo's own
     // modules, so they run on a clean checkout without mcp's dependencies.
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'mcp/src/**/*.test.ts'],
+    include: [
+      'src/**/*.test.ts',
+      'src/**/*.test.tsx',
+      'mcp/src/**/*.test.ts',
+      'worker/src/**/*.test.ts',
+    ],
     // Many component tests mount the whole App and run the engine for
     // simulated seconds; on a busy machine or runner that passes 5s.
     testTimeout: 30_000,

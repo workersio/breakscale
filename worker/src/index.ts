@@ -129,6 +129,36 @@ function json(
   });
 }
 
+/**
+ * The request body, or null once it passes `max` bytes. Reads chunk by
+ * chunk and cancels the stream at the cap, so an oversized upload is never
+ * buffered whole. Content-Length is a claim, not a limit: a chunked body
+ * carries none.
+ */
+async function readCapped(request: Request, max: number): Promise<Uint8Array | null> {
+  if (request.body === null) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get('origin');
@@ -147,16 +177,16 @@ export default {
       const { success } = await env.WRITE_LIMIT.limit({ key: ip });
       if (!success) return json({ error: 'rate limited' }, 429, cors);
 
-      const body = await request.arrayBuffer();
+      const declared = Number(request.headers.get('content-length'));
+      if (declared > MAX_BLOB_BYTES) return json({ error: 'too large' }, 413, cors);
+      const body = await readCapped(request, MAX_BLOB_BYTES);
+      if (body === null) return json({ error: 'too large' }, 413, cors);
       // Below the floor nothing sealed can be this small: a 12 byte IV
       // and a 16 byte GCM tag are present even for an empty payload. It
       // does not prove the body is one of ours, because the Worker cannot
       // read it, but it costs nothing and rejects the obvious junk.
       if (body.byteLength < MIN_BLOB_BYTES)
         return json({ error: 'too small' }, 400, cors);
-      if (body.byteLength > MAX_BLOB_BYTES) {
-        return json({ error: 'too large' }, 413, cors);
-      }
 
       const id = newId();
       await env.LINKS.put(id, body);
