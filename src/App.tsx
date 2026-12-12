@@ -3772,6 +3772,10 @@ export default function App() {
       : decodeTopology(window.location.hash);
     void opening.then((result) => {
       if (cancelled) return;
+      // The link was dealt with while it loaded: the reader edited the canvas
+      // or opened an example, which released `sharePending`. A late answer
+      // must not write over that.
+      if (!sharePendingRef.current) return;
       if (result.status === 'ok') {
         // A hand-in opens as the brief it attempts, with the design on the
         // brief's canvas, held so that nothing of the reader's is written
