@@ -696,8 +696,10 @@
   border-left: var(--bw) solid var(--border-strong);
 }
 
-.mx-seg-btn:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .mx-seg-btn:hover {
+    color: var(--text);
+  }
 }
 
 .mx-seg-btn[aria-pressed='true'] {

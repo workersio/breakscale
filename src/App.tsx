@@ -218,6 +218,7 @@ import { revealTarget } from './revealTarget';
 import './App.css';
 import './App.phone.css';
 import './App.present.css';
+import './press.css';
 
 /* ------------------------------------------------------------------ *
  * Persistence

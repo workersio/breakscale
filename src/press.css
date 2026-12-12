@@ -1,0 +1,20 @@
+/* Pressable rows and segments. Buttons press by scaling (index.css); a row is
+   long and scaling it would drag its text, so it steps to the pressed surface
+   (--surface-3) instead. Loaded after every component sheet so a press beats
+   the hover tint the same selector can carry. Motion-free, so no reduced-motion
+   guard is needed. */
+.mn-item:active,
+.ex-item:active,
+.dz-item:active,
+.gl-entry:active,
+.st-action:active,
+.cm-item:active:not([aria-disabled='true']) {
+  background: var(--surface-3);
+}
+
+.st-seg:active:not(.is-active),
+.ins-seg-opt:active:not(.is-active),
+.mx-seg-btn:active,
+.stage-toggle:active:not(:disabled) {
+  color: var(--text);
+}

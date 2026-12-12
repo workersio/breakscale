@@ -297,8 +297,10 @@
   cursor: pointer;
 }
 
-.start-here-link:hover {
-  color: var(--accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .start-here-link:hover {
+    color: var(--accent-hover);
+  }
 }
 
 .start-here-text {
@@ -370,9 +372,11 @@
   background: var(--surface-2);
 }
 
-.learn-disclosure-summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (hover: hover) and (pointer: fine) {
+  .learn-disclosure-summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 
 .learn-disclosure-body {

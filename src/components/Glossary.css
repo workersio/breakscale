@@ -182,9 +182,11 @@ input.gl-search-input {
     color var(--dur-fast) var(--ease);
 }
 
-.gl-search-clear:hover {
-  background: var(--surface-3);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .gl-search-clear:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
 }
 
 .gl-search-clear:focus-visible {
@@ -265,8 +267,10 @@ input.gl-search-input {
     border-left-color var(--dur-fast) var(--ease);
 }
 
-.gl-entry:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .gl-entry:hover {
+    background: var(--surface-2);
+  }
 }
 
 /* Where the arrow keys are. This is a selection, so it uses the accent tint
@@ -388,8 +392,10 @@ input.gl-search-input {
   transition: color var(--dur-fast) var(--ease);
 }
 
-.gl-see-link:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .gl-see-link:hover {
+    color: var(--accent);
+  }
 }
 
 .gl-see-link:focus-visible {

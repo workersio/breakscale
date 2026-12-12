@@ -52,10 +52,16 @@
   transform: translate(-50%, -50%);
 }
 
-.pr:hover::after,
 .pr:focus-visible::after {
   opacity: 1;
   background: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pr:hover::after {
+    opacity: 1;
+    background: var(--accent);
+  }
 }
 
 .pr:focus-visible {

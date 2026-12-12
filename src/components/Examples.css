@@ -156,9 +156,11 @@
     border-color var(--dur-fast) var(--ease);
 }
 
-.ex-item:hover {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .ex-item:hover {
+    background: var(--surface-3);
+    border-color: var(--border-strong);
+  }
 }
 
 .ex-item:focus-visible {

@@ -111,9 +111,11 @@
   text-overflow: ellipsis;
 }
 
-.ins-head .ins-title:hover:not(:focus) {
-  background: var(--surface-2);
-  border-color: var(--border);
+@media (hover: hover) and (pointer: fine) {
+  .ins-head .ins-title:hover:not(:focus) {
+    background: var(--surface-2);
+    border-color: var(--border);
+  }
 }
 
 .ins-head .ins-title:focus {
@@ -158,8 +160,10 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.ins-learn:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .ins-learn:hover {
+    color: var(--accent);
+  }
 }
 
 .ins-learn:focus-visible {
@@ -440,8 +444,10 @@
   transition: border-color var(--dur-fast) var(--ease);
 }
 
-.ins-stepper:hover:not([data-disabled]) {
-  border-color: var(--line-2);
+@media (hover: hover) and (pointer: fine) {
+  .ins-stepper:hover:not([data-disabled]) {
+    border-color: var(--line-2);
+  }
 }
 
 .ins-stepper:focus-within {
@@ -469,9 +475,11 @@
     color var(--dur-fast) var(--ease);
 }
 
-.ins-step:hover:not(:disabled) {
-  background: var(--surface-2);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .ins-step:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
 }
 
 .ins-step:active:not(:disabled) {
@@ -496,11 +504,17 @@
   text-align: center;
 }
 
-.ins-stepper .ins-number:hover:not(:disabled),
 .ins-stepper .ins-number:focus,
 .ins-stepper .ins-number:focus-visible {
   border: 0;
   box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ins-stepper .ins-number:hover:not(:disabled) {
+    border: 0;
+    box-shadow: none;
+  }
 }
 
 /* The figure box beside a select or elsewhere outside a stepper. */
@@ -537,9 +551,14 @@
   cursor: help;
 }
 
-.ins-more-btn:hover,
 .ins-more-btn:focus-visible {
   color: var(--text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ins-more-btn:hover {
+    color: var(--text);
+  }
 }
 
 .ins-more-pop {
@@ -565,11 +584,18 @@
     visibility 0s linear var(--dur-fast);
 }
 
-.ins-more:hover > .ins-more-pop,
 .ins-more-btn:focus + .ins-more-pop {
   visibility: visible;
   opacity: 1;
   transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ins-more:hover > .ins-more-pop {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
 }
 
 /* A choice worded in a phrase ("Before it answers") rather than a number
@@ -764,10 +790,12 @@ select.ins-number {
   color: var(--text-dim);
 }
 
-.ins-delete:hover:not(:disabled) {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-  color: var(--danger);
+@media (hover: hover) and (pointer: fine) {
+  .ins-delete:hover:not(:disabled) {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
 }
 
 .ins-delete:focus-visible {
@@ -946,9 +974,14 @@ button.traffic-multiple::after {
   inset: -11px -4px;
 }
 
-button.traffic-multiple:hover,
 button.traffic-multiple[aria-expanded='true'] {
   background: var(--surface-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.traffic-multiple:hover {
+    background: var(--surface-3);
+  }
 }
 
 .traffic-multiple.is-static {
@@ -1220,11 +1253,17 @@ button.traffic-multiple[aria-expanded='true'] {
 /* Collapsed borders are shared borders, so the hovered or focused button
    must climb above its neighbours or its highlighted edge and focus ring
    would be half-eaten by the button drawn after it. */
-.traffic-actions .btn:hover,
 .traffic-actions .btn:active,
 .traffic-actions .btn:focus-visible {
   position: relative;
   z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .traffic-actions .btn:hover {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 /* Play/pause is the primary action, and it says so by size and by ink:
@@ -1590,8 +1629,10 @@ button.traffic-multiple[aria-expanded='true'] {
     color var(--dur-fast) var(--ease);
 }
 
-.ins-seg-opt:hover:not(.is-active) {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .ins-seg-opt:hover:not(.is-active) {
+    color: var(--text);
+  }
 }
 
 .ins-seg-opt.is-active {
@@ -1731,7 +1772,6 @@ button.traffic-multiple[aria-expanded='true'] {
    does not throw keyboard focus back to the page; the look is the shared
    disabled state, held against hover and press as well. */
 .ins-fault .btn[aria-disabled='true'],
-.ins-fault .btn[aria-disabled='true']:hover,
 .ins-fault .btn[aria-disabled='true']:active {
   background: var(--surface-2);
   border-color: var(--border);
@@ -1741,10 +1781,20 @@ button.traffic-multiple[aria-expanded='true'] {
   transform: none;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .ins-fault .btn[aria-disabled='true']:hover {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text-faint);
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+  }
+}
+
 /* The fault in force: pressed, not unavailable. Danger ink on the soft
    danger fill (4.88:1 light, 5.24:1 dark) with a full danger border. */
 .ins-fault .btn[aria-pressed='true'],
-.ins-fault .btn[aria-pressed='true']:hover,
 .ins-fault .btn[aria-pressed='true']:active {
   background: var(--danger-soft);
   border-color: var(--danger);
@@ -1752,6 +1802,17 @@ button.traffic-multiple[aria-expanded='true'] {
   box-shadow: none;
   cursor: default;
   transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ins-fault .btn[aria-pressed='true']:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+    box-shadow: none;
+    cursor: default;
+    transform: none;
+  }
 }
 
 /* At the narrowest phones the step buttons need the room "requests" took;

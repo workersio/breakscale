@@ -151,12 +151,16 @@
   fill: var(--line-2);
 }
 
-.cv-edge:hover .cv-edge-line {
-  stroke: var(--line-3);
+@media (hover: hover) and (pointer: fine) {
+  .cv-edge:hover .cv-edge-line {
+    stroke: var(--line-3);
+  }
 }
 
-.cv-edge:hover .cv-edge-arrow {
-  fill: var(--line-3);
+@media (hover: hover) and (pointer: fine) {
+  .cv-edge:hover .cv-edge-arrow {
+    fill: var(--line-3);
+  }
 }
 
 /* A wire feeding a node that is losing traffic carries that state upstream to
@@ -234,8 +238,10 @@
   pointer-events: none;
 }
 
-.cv-edge.is-active:hover .cv-edge-label {
-  fill: var(--text-dim);
+@media (hover: hover) and (pointer: fine) {
+  .cv-edge.is-active:hover .cv-edge-label {
+    fill: var(--text-dim);
+  }
 }
 
 /* Delete affordance on a selected edge. Explicitly re-enabled: it carries its
@@ -268,12 +274,16 @@
   transition: stroke var(--dur-fast) var(--ease);
 }
 
-.cv-edge-del:hover rect {
-  stroke: var(--danger);
+@media (hover: hover) and (pointer: fine) {
+  .cv-edge-del:hover rect {
+    stroke: var(--danger);
+  }
 }
 
-.cv-edge-del:hover path {
-  stroke: var(--danger);
+@media (hover: hover) and (pointer: fine) {
+  .cv-edge-del:hover path {
+    stroke: var(--danger);
+  }
 }
 
 .cv-link-preview {
@@ -416,8 +426,10 @@
    for the kind's own colour, and health lives in one obvious place. */
 /* Hover deepens the node's OWN colour rather than swapping in a neutral. A
    grey hover on a coloured node reads as the colour being taken away. */
-.cv-node:hover .cv-node-body {
-  stroke-width: 2;
+@media (hover: hover) and (pointer: fine) {
+  .cv-node:hover .cv-node-body {
+    stroke-width: 2;
+  }
 }
 
 /* SELECTION.
@@ -624,9 +636,14 @@
   transition: stroke-opacity var(--dur-fast) var(--ease);
 }
 
-.cv-node:hover .cv-spark,
 .cv-node.is-selected .cv-spark {
   stroke-opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cv-node:hover .cv-spark {
+    stroke-opacity: 1;
+  }
 }
 
 .cv-spark-base {
@@ -717,11 +734,16 @@
 /* Ports are an editing affordance, so they appear on approach rather than
    sitting on every node permanently. They stay visible while a link is being
    drawn, otherwise there would be nothing to aim at. */
-.cv-node:hover .cv-port,
 .cv-node:focus-visible .cv-port,
 .cv-node.is-selected .cv-port,
 .cv-node.is-linking .cv-port {
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cv-node:hover .cv-port {
+    opacity: 1;
+  }
 }
 
 .cv-port-hit {
@@ -730,9 +752,11 @@
 
 /* Aiming at a port is a "you are about to act" moment, so it takes accent —
    one of the four permitted accent uses. */
-.cv-port-hit:hover + .cv-port {
-  fill: var(--accent);
-  stroke: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .cv-port-hit:hover + .cv-port {
+    fill: var(--accent);
+    stroke: var(--accent);
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -1325,8 +1349,10 @@
   cursor: pointer;
 }
 
-.cv-format-tone:hover {
-  border-color: var(--text-dim);
+@media (hover: hover) and (pointer: fine) {
+  .cv-format-tone:hover {
+    border-color: var(--text-dim);
+  }
 }
 
 .cv-format-tone.is-active {
@@ -1929,8 +1955,10 @@
   stroke-width: 2.5;
 }
 
-.cv-sec-tone:hover {
-  stroke-width: 2;
+@media (hover: hover) and (pointer: fine) {
+  .cv-sec-tone:hover {
+    stroke-width: 2;
+  }
 }
 
 /* A note's text colour, when it has been given one. Indices resolve through
