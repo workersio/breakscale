@@ -2408,7 +2408,14 @@ export class Engine implements BehaviourCtx {
         minShardUtilization: 0,
         shardUtilization: EMPTY_SHARDS,
       };
-      nodeOut[state.id] = entry;
+      // defineProperty, not assignment: a node called `__proto__` would
+      // otherwise swap the map's prototype instead of adding an entry.
+      Object.defineProperty(nodeOut, state.id, {
+        value: entry,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
 
       // Being served means working. A parked slot is held but idle, so it is
       // published apart, and only where it can happen: a blocking kind with
@@ -4883,7 +4890,9 @@ export class Engine implements BehaviourCtx {
     const field = state.behaviour.scaleField;
     if (field === undefined) return null;
     if (field === 'shardCapacity') {
-      return Math.max(1, Math.floor(state.config.shardCapacity));
+      // A config without the field reads as the shard's own floor of 1, not NaN.
+      const slots = Math.floor(state.config.shardCapacity);
+      return Number.isFinite(slots) ? Math.max(1, slots) : 1;
     }
     return this.effectiveInstances(state) - this.deadInstances(state);
   }
