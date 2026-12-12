@@ -611,8 +611,17 @@ export function* playBaselines(
 }
 
 function worstOf(runs: SeedRun[], goal: Goal): Baseline {
+  // A run that missed the goal outranks one that passed, whatever its backlog
+  // score, so an alreadyBroken verdict never cites a passing seed.
+  const rank = (r: SeedRun) => (r.outcome === 'passed' ? 0 : 1);
   let worst = runs[0];
-  for (const r of runs) if (scoreOf(r, goal) > scoreOf(worst, goal)) worst = r;
+  for (const r of runs) {
+    const better =
+      rank(r) !== rank(worst)
+        ? rank(r) > rank(worst)
+        : scoreOf(r, goal) > scoreOf(worst, goal);
+    if (better) worst = r;
+  }
   return { runs, worst };
 }
 
@@ -1289,7 +1298,8 @@ export function* searchBreak(
     .sort(
       (a, b) => (busy.get(b.id) ?? 0) - (busy.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1),
     );
-  const singleCap = Math.floor(opts.budget * 0.4);
+  // Floors to 0 for a budget of 1 or 2, which would try nothing at all.
+  const singleCap = Math.max(Math.min(opts.budget, 1), Math.floor(opts.budget * 0.4));
   for (const t of ordered) {
     for (const kind of t.kinds) {
       if (tried >= singleCap) break;
