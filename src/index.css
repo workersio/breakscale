@@ -1938,6 +1938,14 @@ h4 {
     position: absolute;
     inset: calc(-9px - var(--bw)) calc(-2px - var(--bw));
   }
+
+  /* In the load control the extension only reaches up and down. Reaching
+     sideways, the speed button's poked 5px past the control, and useBarFit
+     read that overflow as a row that does not fit: the bar went compact at
+     1920 wide and the GitHub link went into the menu. */
+  .traffic .btn::before {
+    inset-inline: 0;
+  }
 }
 
 @media (pointer: coarse) {

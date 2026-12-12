@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /*
  * A :hover rule that changes appearance must sit behind
@@ -11,7 +12,9 @@ import { join } from 'node:path';
  */
 
 const GATE = '(hover: hover) and (pointer: fine)';
-const root = new URL('.', import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows the pathname is "/D:/..." and
+// the scan would read "D:\D:\...".
+const root = fileURLToPath(new URL('.', import.meta.url));
 
 const cssFiles = (dir: string): string[] =>
   readdirSync(dir).flatMap((n) => {
