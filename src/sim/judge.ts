@@ -651,6 +651,12 @@ export function slotsOf(node: SimNode, peakFleet = 0): number {
       return whole(c.shardCount) * Math.max(whole(c.shardCapacity), peakFleet);
     case 'replica':
       return whole(c.capacity) * (whole(c.replicaCount) + 1);
+    case 'lambda':
+      // `capacity` is unused here; the invocations it can run at once are
+      // its concurrency limit, and the engine's default when none is set.
+      return c.maxConcurrency !== undefined && Number.isFinite(c.maxConcurrency)
+        ? whole(c.maxConcurrency)
+        : 40;
     default:
       return whole(c.capacity) * Math.max(whole(c.instances), peakFleet);
   }
