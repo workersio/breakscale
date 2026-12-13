@@ -3820,7 +3820,7 @@ function SingleInspector({
                   </>
                 }
                 about="idempotency keys"
-                hint="Retries with the same key are answered from memory instead of charging again. Every request carries a key, the same on each retry. A key whose call succeeded here gets that answer again instead of doing the work twice. One still being worked on is refused, so the caller tries again, and one whose call failed is forgotten, so a retry does the work. Turn this on where the card is charged. On a part in front of it, a call that charged and then failed on the way back is forgotten, and the retry charges again. Keys are forgotten after 65,536 newer requests."
+                hint="Retries with the same key are answered from memory instead of charging again. Every request carries a key, the same on each retry. A key whose call succeeded here gets that answer again instead of doing the work twice. One still being worked on is refused, so the caller tries again, and one that did its work and then failed downstream keeps that work, so a retry only calls downstream again. Turn this on where the card is charged. A part in front of it only keeps its own work, so a call that charged behind it and then failed on the way back is sent down again, and the retry charges again. Keys are forgotten after 65,536 newer requests."
                 checked={node.config.idempotencyKeys === 1}
                 locked={
                   lockedFields?.includes('idempotencyKeys') ? lockNote : undefined

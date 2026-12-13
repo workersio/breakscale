@@ -268,6 +268,10 @@ export interface ComponentBehaviour {
    * Purely observational -- the return value is ignored and the outcome is
    * joined exactly as it would have been. Only called for nodes whose
    * behaviour sets `observesOutcome`, so nothing pays for it by default.
+   *
+   * `call` is the request this node was handling when it made the downstream
+   * call. `req.parent` is the same request, except on a timeout, where the
+   * engine has already cut the link.
    */
   onDownstreamResult?(
     ctx: BehaviourCtx,
@@ -275,6 +279,7 @@ export interface ComponentBehaviour {
     req: ReqLike,
     ok: boolean,
     reason: FailureReason,
+    call: ReqLike,
   ): void;
   /**
    * The node went down and lost what it held in memory: a crash or a restart

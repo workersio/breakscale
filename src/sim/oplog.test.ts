@@ -178,9 +178,10 @@ describe('at most once', () => {
     expect(checkAtMostOnce(log, 0, 3000).count).toBe(0);
   });
 
-  it('a call that failed after doing its work frees its key, so a retry does it again', () => {
+  it('a call that failed after doing its work keeps that work, so a retry does not charge again', () => {
     // The provider charges, then its bank refuses everything, so each try
-    // fails after the charge and checkout tries again.
+    // fails after the charge and checkout tries again. The key keeps the
+    // charge, so the retries only call the bank again (#160 BS-04).
     const t: Topology = {
       nodes: [
         node('client', 'client', { rps: 20 }),
@@ -201,8 +202,8 @@ describe('at most once', () => {
     const log = engine.readOpLog();
     if (log === null) throw new Error('no log');
     const found = checkAtMostOnce(log, 0, 2000);
-    expect(found.count).toBe(found.checked);
-    expect(found.violations[0].chargedMs).toHaveLength(3);
+    expect(found.checked).toBeGreaterThan(0);
+    expect(found.count).toBe(0);
   });
 
   it('one request reaching the provider down two paths is not a double charge', () => {

@@ -295,7 +295,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'idempotency-key',
     term: 'Idempotency key',
     short: 'A label on a request that lets a server spot a repeat',
-    why: 'The client picks it once and sends the same one on every retry. The server remembers each key whose call succeeded, so a retry gets that answer back instead of charging again. A key whose call failed is forgotten so the retry can do the work, so keep the keys where the card is charged. A part in front of it forgets a call that charged and then failed on the way back, and the retry charges again.',
+    why: 'The client picks it once and sends the same one on every retry. The server remembers each key whose call succeeded, so a retry gets that answer back instead of charging again. A key whose call did its work and then failed downstream keeps that work, so a retry only calls downstream again. Keep the keys where the card is charged: a part in front of it only keeps its own work, so a call that charged behind it and then failed on the way back is sent down again, and the retry charges again.',
     category: 'failure',
     aliases: ['idempotent', 'idempotency', 'dedupe'],
     see: ['at-most-once', 'retry', 'duplicate-delivery'],
