@@ -283,6 +283,11 @@ export interface ComponentBehaviour {
    */
   onMemoryLost?(state: NodeStateLike): void;
   /**
+   * The node crashed or restarted. Fail, with ctx.reject(), every request this
+   * kind holds in `ext` where the engine cannot see it, such as a store's line.
+   */
+  onKill?(ctx: BehaviourCtx, state: NodeStateLike): void;
+  /**
    * A call that took a pool slot with `ctx.holdPool` resolved without giving
    * it back through `ctx.releasePool`: it failed here, or its node went down
    * under it. Hand the slot back.
