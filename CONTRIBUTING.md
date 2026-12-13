@@ -215,6 +215,8 @@ generated rather than designed:
 - One logical change per pull request. If you find an unrelated bug, mention it in an issue.
 - Say what the change does and why. If it changes behaviour, include before and after numbers.
 - For anything visible, include a screenshot.
+- If you work with an AI agent, have it drive the changed feature with the verification skill in
+  `.claude/skills/verify/` and paste its output (or say which feature it could not drive, and why).
 - Run `bun run build` and `bun run test` before opening. Use `bun run test`, not `bun test`: the
   latter bypasses the jsdom setup and reports failures that are not real.
 

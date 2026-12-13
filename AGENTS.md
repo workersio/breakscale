@@ -18,6 +18,8 @@ simulation engine with no React, no DOM and no I/O; everything else is the inter
 - A component with no meaningful value for a metric shows something else, or nothing. Never a
   plausible-looking number.
 - A behaviour is not finished until a script has printed its real output. Paste the numbers.
+- To prove a change works, follow `.claude/skills/verify/SKILL.md`: launch, drive the feature, keep
+  the evidence.
 - Determinism is a contract: same seed and topology means byte-identical snapshots.
 - Never modify `src/sim` to make a UI problem go away.
 

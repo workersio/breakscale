@@ -1,0 +1,665 @@
+#!/usr/bin/env bun
+/**
+ * breakscale-ctl: launch, inspect, drive and tear down a headless Breakscale.
+ *
+ * Every subcommand prints one JSON object on stdout. Errors are JSON too
+ * ({ok:false, error, next}) and exit non-zero, and `next` says what to run.
+ * The browser is always headless; nothing here opens a visible window.
+ * It only ever kills the process group it started itself (see state.json).
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, openSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..', '..', '..', '..');
+const ARTIFACTS = join(ROOT, '.verify-artifacts');
+const RUN_DIR = join(ARTIFACTS, '.run');
+const STATE_FILE = join(RUN_DIR, 'state.json');
+const LOG_FILE = join(RUN_DIR, 'dev-server.log');
+
+interface State {
+  readonly pid: number;
+  readonly port: number;
+  readonly url: string;
+  readonly startedAt: string;
+  readonly root: string;
+}
+
+class CtlError extends Error {
+  constructor(
+    message: string,
+    readonly next: string,
+  ) {
+    super(message);
+  }
+}
+
+const FEATURES = [
+  'build-topology',
+  'run-simulation',
+  'seed-determinism',
+  'share-export',
+] as const;
+type Feature = (typeof FEATURES)[number];
+
+const HELP = `breakscale-ctl <command> [options]
+
+Commands
+  launch [--port N] [--dry-run]   Start the dev server on a free port, wait until the app is usable.
+  doctor                          Read-only: is the instance ours, alive, and the right build?
+  drive <feature> [--out DIR]     Run one journey headless, write evidence, exit 1 on a failed check.
+  screenshot [path] [--name N]    Screenshot any app path (default "/?preset=single-server&paused=1&warmup=3000").
+  cleanup [--dry-run]             Stop the server this tool started. Evidence is never deleted.
+
+Features: ${FEATURES.join(', ')}
+
+Evidence goes to .verify-artifacts/<date>-<feature>/ (gitignored).
+Env: BREAKSCALE_BROWSER=chrome|chromium forces the browser (default: bundled if installed, else system Chrome).
+Every command accepts --help.`;
+
+const COMMAND_HELP: Record<string, string> = {
+  launch: `breakscale-ctl launch [--port N] [--dry-run]
+Starts "bun run dev" on 127.0.0.1 with --strictPort on a free port (or --port N), records the
+PID in .verify-artifacts/.run/state.json, then loads the app in headless Chrome and waits for the
+canvas (.cv-surface) to render. Refuses if an instance from this checkout is already running.
+--dry-run prints what would start and starts nothing.`,
+  doctor: `breakscale-ctl doctor
+Read-only. Checks: state file, PID alive, port listener belongs to our process group, HTTP 200 with
+the Breakscale title, node_modules installed, a headless browser available, git HEAD of this checkout.
+Exit 0 only if every check passes.`,
+  drive: `breakscale-ctl drive <feature> [--out DIR]
+Features: ${FEATURES.join(', ')}.
+Needs a launched instance. Writes screenshots, an ARIA snapshot and result.json (measured numbers
+and every check) to .verify-artifacts/<date>-<feature>/. Exit 1 if any check fails.`,
+  screenshot: `breakscale-ctl screenshot [path] [--name N]
+Loads <instance><path> headless (tour skipped, off-origin requests blocked) and saves
+.verify-artifacts/<date>-adhoc/<name>.png. Add ?paused=1&warmup=3000 for a deterministic frame.`,
+  cleanup: `breakscale-ctl cleanup [--dry-run]
+Kills only the process group recorded in state.json, then removes the state file and server log.
+.verify-artifacts/<date>-* evidence is left in place.`,
+};
+
+function out(value: unknown): void {
+  process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
+}
+
+function flag(args: readonly string[], name: string): string | undefined {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readState(): State | null {
+  if (!existsSync(STATE_FILE)) return null;
+  try {
+    return JSON.parse(readFileSync(STATE_FILE, 'utf8')) as State;
+  } catch {
+    return null;
+  }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const srv = createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      srv.close(() => resolvePort(port));
+    });
+  });
+}
+
+/** Which browser to use, without downloading anything. */
+function browserChoice(): { readonly channel: 'chrome' | undefined; readonly label: string } {
+  const forced = process.env.BREAKSCALE_BROWSER;
+  if (forced === 'chrome') return { channel: 'chrome', label: 'system Chrome (forced)' };
+  const bundled = chromium.executablePath();
+  const bundledOk = existsSync(bundled);
+  if (forced === 'chromium' || bundledOk) return { channel: undefined, label: `bundled ${bundled}` };
+  return { channel: 'chrome', label: 'system Chrome (bundled Playwright browser is not installed)' };
+}
+
+async function openBrowser(): Promise<Browser> {
+  const { channel } = browserChoice();
+  try {
+    return await chromium.launch({ headless: true, channel });
+  } catch (e) {
+    throw new CtlError(
+      `Could not start a headless browser: ${(e as Error).message.split('\n')[0]}`,
+      'Install Google Chrome, or run `bunx playwright install chromium` once, then retry. Do not use a visible browser.',
+    );
+  }
+}
+
+async function newPage(
+  browser: Browser,
+  baseUrl: string,
+  opts: { readonly clipboard?: boolean } = {},
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'light',
+    acceptDownloads: true,
+    permissions: opts.clipboard ? ['clipboard-read', 'clipboard-write'] : [],
+  });
+  // Returning visitor: first-visit tour done, so it cannot cover the UI under test.
+  await context.addInitScript(() => {
+    localStorage.setItem('breakscale.tour.v1', '1');
+  });
+  // The app phones home for stars and analytics; block everything off-origin.
+  await context.route('**/*', (route) =>
+    route.request().url().startsWith(baseUrl) ? route.continue() : route.abort(),
+  );
+  const page = await context.newPage();
+  return { context, page };
+}
+
+async function waitUsable(page: Page, baseUrl: string, path: string): Promise<void> {
+  await page.goto(`${baseUrl}${path}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('.cv-surface').waitFor({ state: 'visible', timeout: 60_000 });
+  await page.evaluate(() => document.fonts.ready);
+}
+
+function requireState(): State {
+  const state = readState();
+  if (!state || !alive(state.pid)) {
+    throw new CtlError(
+      'No running instance started by this tool.',
+      'Run `.claude/skills/verify/bin/breakscale-ctl launch` first.',
+    );
+  }
+  return state;
+}
+
+/* ------------------------------ launch ------------------------------ */
+
+async function launch(args: readonly string[]): Promise<void> {
+  const existing = readState();
+  if (existing && alive(existing.pid)) {
+    throw new CtlError(
+      `An instance is already running at ${existing.url} (pid ${existing.pid}).`,
+      'Reuse it (run `doctor`), or run `cleanup` and launch again.',
+    );
+  }
+  if (!existsSync(join(ROOT, 'node_modules'))) {
+    throw new CtlError(
+      'node_modules is missing.',
+      'Run `bun install --frozen-lockfile` at the repo root once, then retry.',
+    );
+  }
+  const port = Number(flag(args, '--port') ?? (await freePort()));
+  if (args.includes('--dry-run')) {
+    out({
+      ok: true,
+      dryRun: true,
+      wouldRun: `bun run dev --port ${port} --strictPort --host 127.0.0.1`,
+      cwd: ROOT,
+    });
+    return;
+  }
+  mkdirSync(RUN_DIR, { recursive: true });
+  const logFd = openSync(LOG_FILE, 'w');
+  const child = spawn('bun', ['run', 'dev', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+    cwd: ROOT,
+    detached: true,
+    stdio: ['ignore', logFd, logFd],
+  });
+  child.unref();
+  const pid = child.pid;
+  if (pid === undefined) throw new CtlError('The dev server did not start.', `Read ${LOG_FILE}.`);
+  const url = `http://127.0.0.1:${port}`;
+  const state: State = { pid, port, url, startedAt: new Date().toISOString(), root: ROOT };
+  writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+
+  // Ready means usable: HTTP answers AND the canvas renders in a real (headless) page.
+  const deadline = Date.now() + 90_000;
+  let httpOk = false;
+  while (Date.now() < deadline && !httpOk) {
+    if (!alive(pid)) {
+      throw new CtlError(
+        `The dev server exited early. Last log lines: ${readFileSync(LOG_FILE, 'utf8').split('\n').slice(-6).join(' | ')}`,
+        'Fix the error above (port taken? missing deps?) and run `cleanup` then `launch` again.',
+      );
+    }
+    try {
+      httpOk = (await fetch(url)).ok;
+    } catch {
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (!httpOk) {
+    killGroup(pid);
+    throw new CtlError('The dev server never answered within 90s.', `Read ${LOG_FILE}, then retry. The machine may be overloaded (check uptime).`);
+  }
+  const browser = await openBrowser();
+  try {
+    const { page } = await newPage(browser, url);
+    await waitUsable(page, url, '/?preset=single-server&paused=1');
+  } catch (e) {
+    killGroup(pid);
+    rmSync(STATE_FILE, { force: true });
+    if (e instanceof CtlError) throw e;
+    throw new CtlError(`App did not render: ${(e as Error).message.split('\n')[0]}`, `Read ${LOG_FILE}; the server was stopped.`);
+  } finally {
+    await browser.close();
+  }
+  out({ ok: true, url, port, pid, log: LOG_FILE, browser: browserChoice().label });
+}
+
+function killGroup(pid: number): boolean {
+  // The server was spawned detached, so its pid is a process group leader. -pid signals only
+  // that group: the dev server and its children, nothing else on the machine.
+  try {
+    process.kill(-pid, 'SIGTERM');
+    return true;
+  } catch {
+    try {
+      process.kill(pid, 'SIGTERM');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/* ------------------------------ doctor ------------------------------ */
+
+interface Check {
+  readonly name: string;
+  readonly ok: boolean;
+  readonly detail: string;
+}
+
+async function doctor(): Promise<boolean> {
+  const checks: Check[] = [];
+  const add = (name: string, ok: boolean, detail: string): void => {
+    checks.push({ name, ok, detail });
+  };
+  add('node_modules', existsSync(join(ROOT, 'node_modules')), join(ROOT, 'node_modules'));
+  const browser = browserChoice();
+  const browserOk = browser.channel === 'chrome'
+    ? existsSync('/Applications/Google Chrome.app') || existsSync('/usr/bin/google-chrome')
+    : true;
+  add('browser', browserOk, browser.label);
+  const head = spawnSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' });
+  add('git-head', head.status === 0, head.stdout.trim());
+
+  const state = readState();
+  add('state-file', state !== null, state ? STATE_FILE : 'missing; run launch');
+  if (state) {
+    add('pid-alive', alive(state.pid), `pid ${state.pid}`);
+    add('same-checkout', state.root === ROOT, `state.root=${state.root} this=${ROOT}`);
+    const lsof = spawnSync('lsof', ['-nP', `-iTCP:${state.port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' });
+    const listeners = lsof.stdout.split('\n').filter(Boolean).map(Number);
+    let owned = false;
+    for (const lp of listeners) {
+      const pg = spawnSync('ps', ['-o', 'pgid=', '-p', String(lp)], { encoding: 'utf8' });
+      if (Number(pg.stdout.trim()) === state.pid || lp === state.pid) owned = true;
+    }
+    add('port-owned-by-us', owned, `port ${state.port} listeners ${listeners.join(',') || 'none'}`);
+    try {
+      const res = await fetch(state.url);
+      const html = await res.text();
+      add('http', res.ok && /Breakscale/i.test(html), `GET ${state.url} -> ${res.status}`);
+    } catch (e) {
+      add('http', false, (e as Error).message);
+    }
+  }
+  const ok = checks.every((c) => c.ok);
+  out({
+    ok,
+    checks,
+    next: ok ? 'Ready: run `drive <feature>`.' : 'Run `cleanup` then `launch`, then `doctor` again.',
+  });
+  return ok;
+}
+
+/* ------------------------------ helpers ------------------------------ */
+
+interface Result {
+  readonly feature: string;
+  readonly entry: string;
+  readonly checks: Check[];
+  readonly measured: Record<string, unknown>;
+  readonly artifacts: string[];
+}
+
+function evidenceDir(feature: string, args: readonly string[]): string {
+  const dir = flag(args, '--out') ?? join(ARTIFACTS, `${today()}-${feature}`);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function expectCheck(result: Result, name: string, ok: boolean, detail: string): void {
+  result.checks.push({ name, ok, detail });
+}
+
+/** "86ms" -> 86, "1.2s" -> 1200, "7.5 ms" -> 7.5. NaN when unparseable. */
+function parseMs(text: string): number {
+  const m = /([\d.]+)\s*(µs|us|ms|s)\b/.exec(text);
+  if (!m) return Number.NaN;
+  const n = Number(m[1]);
+  if (m[2] === 's') return n * 1000;
+  if (m[2] === 'ms') return n;
+  return n / 1000;
+}
+
+async function shot(page: Page, dir: string, result: Result, name: string): Promise<void> {
+  const path = join(dir, `${name}.png`);
+  await page.screenshot({ path });
+  result.artifacts.push(path);
+}
+
+async function ledger(page: Page): Promise<{ text: string; time: string }> {
+  return {
+    text: (await page.locator('.cv-ledger').innerText()).replace(/\s+/g, ' ').trim(),
+    time: (await page.locator('.cv-ledger-time').innerText()).trim(),
+  };
+}
+
+async function openCharts(page: Page): Promise<void> {
+  const show = page.getByRole('button', { name: 'Show charts' });
+  if (await show.count()) await show.click();
+  await page.getByRole('region', { name: /Latency over the last/ }).waitFor();
+}
+
+async function percentiles(page: Page): Promise<Record<'p50' | 'p95' | 'p99', string>> {
+  const items = await page
+    .getByRole('region', { name: /Latency over the last/ })
+    .getByRole('listitem')
+    .allInnerTexts();
+  const pick = (label: string): string =>
+    items.find((t) => t.trim().startsWith(label))?.replace(label, '').trim() ?? '';
+  return { p50: pick('p50'), p95: pick('p95'), p99: pick('p99') };
+}
+
+async function throughput(page: Page): Promise<string[]> {
+  return (
+    await page
+      .getByRole('region', { name: /Throughput over the last/ })
+      .getByRole('listitem')
+      .allInnerTexts()
+  ).map((t) => t.replace(/\s+/g, ' ').trim());
+}
+
+/* ------------------------------ features ------------------------------ */
+
+async function buildTopology(page: Page, base: string, dir: string, r: Result): Promise<void> {
+  await waitUsable(page, base, '/?preset=single-server&paused=1');
+  const before = await ledger(page);
+  expectCheck(r, 'starts-with-3-components', before.text.includes('3 components'), before.text);
+  await shot(page, dir, r, '1-before');
+
+  // Palette rows are buttons named for the component; a click adds one to the canvas.
+  await page.getByRole('navigation', { name: 'Components and examples' }).getByRole('button', { name: 'Cache', exact: true }).click();
+  await page.waitForTimeout(400);
+  const after = await ledger(page);
+  expectCheck(r, 'ledger-counts-4-components', after.text.includes('4 components'), after.text);
+  const caches = await page.getByRole('main').getByRole('button', { name: /^Cache,/ }).count();
+  expectCheck(r, 'cache-node-on-canvas', caches === 1, `Cache nodes on canvas: ${caches}`);
+  await shot(page, dir, r, '2-after-add');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.waitForTimeout(400);
+  const undone = await ledger(page);
+  expectCheck(r, 'undo-restores-3-components', undone.text.includes('3 components'), undone.text);
+  r.measured.ledger = { before: before.text, afterAdd: after.text, afterUndo: undone.text };
+}
+
+async function runSimulation(page: Page, base: string, dir: string, r: Result): Promise<void> {
+  await waitUsable(page, base, '/?preset=cache-aside&paused=1');
+  const vis = await page.evaluate(() => document.visibilityState);
+  expectCheck(r, 'tab-visible-so-rAF-runs', vis === 'visible', `visibilityState=${vis}`);
+  await openCharts(page);
+  await page.getByRole('button', { name: 'Play' }).click();
+  // Simulated seconds advance at 1x; wait for 8s of simulated time, not wall-clock guesses.
+  await page.waitForFunction(() => {
+    const t = document.querySelector('.cv-ledger-time')?.textContent ?? '';
+    return parseFloat(t) >= 8;
+  }, undefined, { timeout: 120_000 });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.waitForTimeout(400);
+  const p = await percentiles(page);
+  const ms = { p50: parseMs(p.p50), p95: parseMs(p.p95), p99: parseMs(p.p99) };
+  expectCheck(r, 'percentiles-parsed', [ms.p50, ms.p95, ms.p99].every(Number.isFinite), JSON.stringify(p));
+  expectCheck(r, 'p50<=p95<=p99', ms.p50 <= ms.p95 && ms.p95 <= ms.p99, JSON.stringify(ms));
+  expectCheck(r, 'p99-nonzero', ms.p99 > 0, `p99=${ms.p99}ms`);
+  const tp = await throughput(page);
+  const trace = await page.getByRole('region', { name: 'Request trace' }).innerText();
+  r.measured.latency = p;
+  r.measured.latencyMs = ms;
+  r.measured.throughput = tp;
+  r.measured.simClock = (await ledger(page)).time;
+  r.measured.requestTrace = trace.replace(/\s+/g, ' ').trim();
+  await shot(page, dir, r, 'charts-after-8s');
+  writeFileSync(join(dir, 'main.aria.txt'), await page.getByRole('main').ariaSnapshot());
+  r.artifacts.push(join(dir, 'main.aria.txt'));
+}
+
+async function readDeterministic(browser: Browser, base: string, query: string): Promise<{ page: Page; context: BrowserContext; reading: Record<string, unknown> }> {
+  const { context, page } = await newPage(browser, base);
+  await waitUsable(page, base, `/?${query}`);
+  await openCharts(page);
+  await page.waitForTimeout(500);
+  // The whole ARIA tree of the canvas and charts: every node readout and chart number in one string.
+  const reading = {
+    clock: (await ledger(page)).time,
+    percentiles: await percentiles(page),
+    throughput: await throughput(page),
+    mainAria: await page.getByRole('main').ariaSnapshot(),
+  };
+  return { page, context, reading };
+}
+
+async function seedDeterminism(browser: Browser, base: string, dir: string, r: Result): Promise<void> {
+  const q = 'preset=cache-aside&paused=1&warmup=10000';
+  const a = await readDeterministic(browser, base, q);
+  const b = await readDeterministic(browser, base, q);
+  const c = await readDeterministic(browser, base, 'preset=cache-aside&paused=1&warmup=9000');
+  const ja = JSON.stringify(a.reading);
+  const jb = JSON.stringify(b.reading);
+  const jc = JSON.stringify(c.reading);
+  expectCheck(r, 'clock-stopped-at-10.0s', a.reading.clock === '10.0s', String(a.reading.clock));
+  expectCheck(r, 'same-seed-identical-readings', ja === jb, ja === jb ? 'byte-identical' : `A=${ja} B=${jb}`);
+  expectCheck(r, 'control-different-warmup-differs', ja !== jc, 'a 9s run must differ from a 10s run, else the comparison proves nothing');
+  r.measured.runA = a.reading;
+  r.measured.runB = b.reading;
+  r.measured.controlWarmup9s = c.reading;
+  await shot(a.page, dir, r, 'run-a');
+  await shot(b.page, dir, r, 'run-b');
+  await a.context.close();
+  await b.context.close();
+  await c.context.close();
+}
+
+async function shareExport(browser: Browser, base: string, dir: string, r: Result): Promise<void> {
+  const { context, page } = await newPage(browser, base, { clipboard: true });
+  await waitUsable(page, base, '/?preset=cache-aside&paused=1');
+  // Edit the design first (4 -> 5 components) so the shared copy differs from the preset it started as.
+  await page.getByRole('navigation', { name: 'Components and examples' }).getByRole('button', { name: 'Load balancer', exact: true }).click();
+  await page.waitForTimeout(400);
+  const edited = await ledger(page);
+  expectCheck(r, 'edited-design-has-5-components', edited.text.includes('5 components'), edited.text);
+  await page.getByRole('button', { name: 'Share' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share' });
+  await dialog.waitFor();
+  await shot(page, dir, r, '1-share-dialog');
+
+  // Link: copy, read it back from the clipboard, open it in a fresh page.
+  await dialog.getByRole('button', { name: 'Copy link' }).click();
+  await page.waitForTimeout(500);
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expectCheck(r, 'link-copied-to-clipboard', link.startsWith(base) && link.includes('#'), link.slice(0, 80));
+  // Open ONLY the fragment, in a fresh context with no stored session and no ?preset=, so the
+  // design can only have come from the link itself.
+  const fragment = new URL(link).hash;
+  const fresh = await newPage(browser, base);
+  const opened = fresh.page;
+  await opened.goto(`${base}/${fragment}`, { waitUntil: 'domcontentloaded' });
+  await opened.locator('.cv-surface').waitFor();
+  await opened.waitForTimeout(600);
+  const reopened = await ledger(opened);
+  expectCheck(r, 'fragment-only-link-reopens-edited-design', reopened.text.includes('5 components'), reopened.text);
+  await shot(opened, dir, r, '2-link-reopened');
+
+  // File: save, read the bytes, check they hold the same design.
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Save to a file' }).click();
+  const file = await download;
+  const path = join(dir, file.suggestedFilename());
+  await file.saveAs(path);
+  r.artifacts.push(path);
+  const text = readFileSync(path, 'utf8');
+  let nodeCount = -1;
+  try {
+    nodeCount = (JSON.parse(text) as { topology: { nodes: unknown[] } }).topology.nodes.length;
+  } catch {
+    nodeCount = -1;
+  }
+  expectCheck(r, 'file-holds-the-5-node-design', nodeCount === 5, `${file.suggestedFilename()} ${text.length} bytes, nodes=${nodeCount}`);
+  r.measured.link = { prefix: link.slice(0, 40), length: link.length };
+  r.measured.file = { name: file.suggestedFilename(), bytes: text.length, sample: text.slice(0, 160) };
+  await fresh.context.close();
+  await context.close();
+}
+
+async function drive(args: readonly string[]): Promise<boolean> {
+  const feature = args[0] as Feature | undefined;
+  if (!feature || !FEATURES.includes(feature)) {
+    throw new CtlError(`Unknown feature "${feature ?? ''}".`, `Pick one of: ${FEATURES.join(', ')}.`);
+  }
+  const state = requireState();
+  const dir = evidenceDir(feature, args.slice(1));
+  const entry = {
+    'build-topology': 'palette button click',
+    'run-simulation': 'Play button in the simulation transport',
+    'seed-determinism': '?preset=...&paused=1&warmup=<ms> deep link',
+    'share-export': 'Share dialog: Copy link, Save to a file',
+  }[feature];
+  const result: Result = { feature, entry, checks: [], measured: {}, artifacts: [] };
+  const browser = await openBrowser();
+  const consoleErrors: string[] = [];
+  try {
+    if (feature === 'seed-determinism') {
+      await seedDeterminism(browser, state.url, dir, result);
+    } else if (feature === 'share-export') {
+      await shareExport(browser, state.url, dir, result);
+    } else {
+      const { context, page } = await newPage(browser, state.url);
+      page.on('pageerror', (e) => consoleErrors.push(e.message));
+      if (feature === 'build-topology') await buildTopology(page, state.url, dir, result);
+      else await runSimulation(page, state.url, dir, result);
+      await context.close();
+    }
+  } catch (e) {
+    expectCheck(result, 'journey-completed', false, (e as Error).message.split('\n').slice(0, 3).join(' '));
+  } finally {
+    await browser.close();
+  }
+  expectCheck(result, 'no-uncaught-page-errors', consoleErrors.length === 0, consoleErrors.join(' | ') || 'none');
+  const ok = result.checks.every((c) => c.ok);
+  writeFileSync(join(dir, 'result.json'), JSON.stringify({ ok, ...result }, null, 2));
+  out({
+    ok,
+    ...result,
+    evidenceDir: dir,
+    next: ok ? 'Read the screenshots, then cleanup.' : 'Open the failing check and its screenshot; fix, rerun. Run cleanup when done.',
+  });
+  return ok;
+}
+
+async function screenshotCmd(args: readonly string[]): Promise<void> {
+  const state = requireState();
+  const path = args[0] && !args[0].startsWith('--') ? args[0] : '/?preset=single-server&paused=1&warmup=3000';
+  const name = flag(args, '--name') ?? 'screenshot';
+  const dir = join(ARTIFACTS, `${today()}-adhoc`);
+  mkdirSync(dir, { recursive: true });
+  const browser = await openBrowser();
+  try {
+    const { page } = await newPage(browser, state.url);
+    await waitUsable(page, state.url, path);
+    await page.waitForTimeout(400);
+    const file = join(dir, `${name}.png`);
+    await page.screenshot({ path: file });
+    out({ ok: true, file, path });
+  } finally {
+    await browser.close();
+  }
+}
+
+function cleanup(args: readonly string[]): void {
+  const state = readState();
+  const dry = args.includes('--dry-run');
+  if (!state) {
+    out({ ok: true, note: 'Nothing to clean up: no state file.', evidenceKept: ARTIFACTS });
+    return;
+  }
+  if (dry) {
+    out({ ok: true, dryRun: true, wouldKillProcessGroup: state.pid, wouldRemove: [STATE_FILE, LOG_FILE] });
+    return;
+  }
+  const wasAlive = alive(state.pid);
+  if (wasAlive) killGroup(state.pid);
+  rmSync(STATE_FILE, { force: true });
+  rmSync(LOG_FILE, { force: true });
+  out({ ok: true, killedPid: wasAlive ? state.pid : null, port: state.port, evidenceKept: ARTIFACTS });
+}
+
+/* ------------------------------ main ------------------------------ */
+
+async function main(): Promise<number> {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
+    process.stdout.write(`${HELP}\n`);
+    return 0;
+  }
+  if (rest.includes('--help') || rest.includes('-h')) {
+    process.stdout.write(`${COMMAND_HELP[cmd] ?? HELP}\n`);
+    return 0;
+  }
+  try {
+    switch (cmd) {
+      case 'launch':
+        await launch(rest);
+        return 0;
+      case 'doctor':
+        return (await doctor()) ? 0 : 1;
+      case 'drive':
+        return (await drive(rest)) ? 0 : 1;
+      case 'screenshot':
+        await screenshotCmd(rest);
+        return 0;
+      case 'cleanup':
+        cleanup(rest);
+        return 0;
+      default:
+        throw new CtlError(`Unknown command "${cmd}".`, 'Run `breakscale-ctl --help`.');
+    }
+  } catch (e) {
+    if (e instanceof CtlError) {
+      out({ ok: false, error: e.message, next: e.next });
+    } else {
+      out({ ok: false, error: (e as Error).message, next: 'Run `doctor`, then `cleanup` and retry.' });
+    }
+    return 1;
+  }
+}
+
+process.exit(await main());

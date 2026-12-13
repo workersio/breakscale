@@ -33,3 +33,6 @@ extension/*.vsix
 # platform, and tests/visual/README.md is the contract for refreshing them.
 test-results/
 playwright-report/
+
+# Evidence and run state written by .claude/skills/verify
+.verify-artifacts/

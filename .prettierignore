@@ -2,3 +2,5 @@ bun.lock
 dist
 node_modules
 public/__harness.js
+# Extensionless bun script with a TypeScript body; prettier reads the shebang as JS
+.claude/skills/verify/bin/breakscale-ctl
