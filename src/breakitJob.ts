@@ -98,6 +98,9 @@ export function pumpJob(
         break;
       }
     }
+    // onProgress may have called stop(), pause() or resume(); resume()
+    // queues its own slice, so only queue here if nothing else did.
+    if (stopped || paused || queued) return;
     queued = true;
     schedule(slice);
   };

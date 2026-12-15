@@ -195,6 +195,26 @@ describe('fetchStored', () => {
     expect(res.message).toMatch(/could not reach/i);
   });
 
+  it('reports a body that fails mid-read instead of rejecting', async () => {
+    const failures = [
+      new DOMException('The operation was aborted.', 'AbortError'),
+      new TypeError('network error'),
+    ];
+    for (const failure of failures) {
+      vi.stubGlobal('fetch', () =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          arrayBuffer: () => Promise.reject(failure),
+        } as unknown as Response),
+      );
+      const res = await fetchStored('?s=abcdefghijklmn', '#k=7FT3tbd51aRuTZRXPhrLug');
+      expect(res.status).toBe('invalid');
+      if (res.status !== 'invalid') return;
+      expect(res.message).toMatch(/could not reach/i);
+    }
+  });
+
   it('reports an id the store does not have', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 404 })));
     const res = await fetchStored('?s=abcdefghijklmn', '#k=7FT3tbd51aRuTZRXPhrLug');
