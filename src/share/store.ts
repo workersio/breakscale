@@ -225,19 +225,21 @@ export async function fetchStored(search: string, hash: string): Promise<ShareRe
   if (key === null || key.length !== 16) return { status: 'invalid', message: bad };
 
   let res: Response;
+  let raw: ArrayBuffer;
   try {
     res = await fetch(`${resolved()}/v1/${encodeURIComponent(id)}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // A bad status is not a read worth waiting for, and the timeout also
+    // covers the body: an abort or a dropped connection lands here.
+    if (!res.ok) return { status: 'invalid', message: bad };
+    raw = await res.arrayBuffer();
   } catch {
     return {
       status: 'invalid',
       message: 'Could not reach the link store, so your own design was opened instead.',
     };
   }
-  if (!res.ok) return { status: 'invalid', message: bad };
-
-  const raw = await res.arrayBuffer();
   if (raw.byteLength === 0 || raw.byteLength > MAX_BLOB_BYTES) {
     return { status: 'invalid', message: bad };
   }
