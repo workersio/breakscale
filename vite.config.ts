@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 import { renderGlossaryPage } from './tools/glossary-page.ts';
 import { renderPrivacyPage } from './tools/privacy-page.ts';
 import { SITE_ORIGIN } from './tools/site.ts';
+import vibegarden from 'vibegarden/vite';
 
 /**
  * Emit a static HTML page at `/<name>`, rendered at build time.
@@ -111,6 +112,7 @@ export default defineConfig({
     staticPage('glossary', renderGlossaryPage),
     staticPage('privacy', renderPrivacyPage),
     siteOrigin(),
+    vibegarden(),
   ],
   build: {
     /*
